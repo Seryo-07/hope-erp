@@ -53,13 +53,15 @@ export default function Customers({ onNavigate, currentUser }) {
     const [activeTab, setActiveTab] = useState('Active');
     const [searchQuery, setSearchQuery] = useState('');
 
+    // Create / Edit Modal States
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState('create');
     const [editingCustomer, setEditingCustomer] = useState(null);
 
+    // Soft Delete / Restore Modal States
     const [confirmModal, setConfirmModal] = useState({
         isOpen: false,
-        actionType: 'delete',
+        actionType: 'delete', // 'delete' | 'restore'
         customer: null
     });
     const [isActionLoading, setIsActionLoading] = useState(false);
@@ -94,6 +96,7 @@ export default function Customers({ onNavigate, currentUser }) {
         return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
     };
 
+    // Auto-generate next CUST NO (e.g., C-006)
     const getNextCustNo = () => {
         const maxNum = customers.reduce((max, c) => {
             const match = String(c.id).match(/\d+/);
@@ -164,6 +167,7 @@ export default function Customers({ onNavigate, currentUser }) {
         }
     };
 
+    // Dynamic counts for the segmented tabs
     const activeCount = customers.filter((c) => c.status?.toLowerCase() === 'active').length;
     const inactiveCount = customers.filter((c) => c.status?.toLowerCase() === 'inactive').length;
     const allCount = customers.length;
@@ -456,16 +460,16 @@ export default function Customers({ onNavigate, currentUser }) {
                                                 <td style={{ padding: '16px 20px', color: '#334155' }}>{cust.address}</td>
                                                 <td style={{ padding: '16px 20px', color: '#334155' }}>{cust.pay_terms}</td>
                                                 <td style={{ padding: '16px 20px' }}>
-                                                        <span style={{
-                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                            padding: '3px 10px',
-                                                            borderRadius: '999px',
-                                                            fontSize: '0.72rem',
-                                                            fontWeight: 700
-                                                        }}>
-                                                            {cust.status}
-                                                        </span>
+                                                    <span style={{
+                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                        color: isInactive ? '#B91C1C' : '#15803D',
+                                                        padding: '3px 10px',
+                                                        borderRadius: '999px',
+                                                        fontSize: '0.72rem',
+                                                        fontWeight: 700
+                                                    }}>
+                                                        {cust.status}
+                                                    </span>
                                                 </td>
                                                 <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '180px', lineHeight: 1.4 }}>
                                                     {cust.stamp}
@@ -512,13 +516,6 @@ export default function Customers({ onNavigate, currentUser }) {
                                             </tr>
                                         );
                                     })}
-                                    {filteredCustomers.length === 0 && (
-                                        <tr>
-                                            <td colSpan="7" style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
-                                                No customers found matching your filter.
-                                            </td>
-                                        </tr>
-                                    )}
                                     </tbody>
                                 </table>
                             </div>
@@ -530,9 +527,9 @@ export default function Customers({ onNavigate, currentUser }) {
             <CustomerFormModal
                 isOpen={isFormOpen}
                 mode={formMode}
-                initialData={editingCustomer}
+                customer={editingCustomer}
                 nextCustNo={getNextCustNo()}
-                currentUser={loggedInUser}
+                actorName={loggedInUser.full_name}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveCustomer}
             />
@@ -541,7 +538,7 @@ export default function Customers({ onNavigate, currentUser }) {
                 isOpen={confirmModal.isOpen}
                 actionType={confirmModal.actionType}
                 customer={confirmModal.customer}
-                isLoading={isActionLoading}
+                isProcessing={isActionLoading}
                 onClose={() => setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
                 onConfirm={handleConfirmStatusAction}
             />
