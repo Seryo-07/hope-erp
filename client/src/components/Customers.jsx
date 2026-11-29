@@ -45,6 +45,8 @@ export default function Customers({ onNavigate, currentUser }) {
         customer: null
     });
     const [isActionLoading, setIsActionLoading] = useState(false);
+    const [activeTab, setActiveTab] = useState('Active'); // 'Active' | 'Inactive' | 'All'
+    const [searchQuery, setSearchQuery] = useState('');
 
     useEffect(() => {
         const fetchCustomers = async () => {
@@ -229,6 +231,7 @@ export default function Customers({ onNavigate, currentUser }) {
                         </div>
 
                         <div onClick={() => onNavigate('products')} style={navItemStyle}>
+                        <div style={navItemStyle}>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 17 22 12"></polyline></svg>
                             <span>Products</span>
                         </div>
@@ -393,6 +396,10 @@ export default function Customers({ onNavigate, currentUser }) {
                                     {canCreate && (
                                         <button
                                             onClick={handleOpenCreate}
+                                    {/* + Add Customer Button (Permission-Checked) */}
+                                    {canCreate && (
+                                        <button
+                                            onClick={() => alert('Add Customer modal ready for next task')}
                                             style={{
                                                 background: '#1D4ED8',
                                                 color: '#FFFFFF',
@@ -430,6 +437,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                         const isInactive = cust.status?.toLowerCase() === 'inactive';
                                         return (
                                             <tr key={cust.id} style={{ borderBottom: '1px solid #F1F5F9', background: isInactive ? '#FAFAFA' : '#FFFFFF' }}>
+                                            <tr key={cust.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                                 <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A' }}>{cust.id}</td>
                                                 <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500 }}>{cust.name}</td>
                                                 <td style={{ padding: '16px 20px', color: '#334155' }}>{cust.address}</td>
@@ -484,6 +492,14 @@ export default function Customers({ onNavigate, currentUser }) {
                                                                         Delete
                                                                     </button>
                                                                 )
+                                                                <button onClick={() => alert(`Edit ${cust.name}`)} style={rowActionBtnStyle}>
+                                                                    Edit
+                                                                </button>
+                                                            )}
+                                                            {canDelete && (
+                                                                <button onClick={() => handleDelete(cust)} style={rowActionBtnStyle}>
+                                                                    Delete
+                                                                </button>
                                                             )}
                                                         </div>
                                                     </td>
