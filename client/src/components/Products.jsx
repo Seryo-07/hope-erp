@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ProductFormModal } from './ProductFormModal';
 
 export default function Products({ onNavigate, currentUser }) {
     const loggedInUser = currentUser || {
@@ -31,6 +32,11 @@ export default function Products({ onNavigate, currentUser }) {
     const [selectedCategory, setSelectedCategory] = useState('All');
     const [searchQuery, setSearchQuery] = useState('');
 
+    // Create / Edit Modal States
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [formMode, setFormMode] = useState('create');
+    const [editingProduct, setEditingProduct] = useState(null);
+
     useEffect(() => {
         const fetchProducts = async () => {
             try {
@@ -47,6 +53,37 @@ export default function Products({ onNavigate, currentUser }) {
         };
         if (canView) fetchProducts();
     }, [canView]);
+
+    const getNextProdNo = () => {
+        const maxNum = products.reduce((max, p) => {
+            const match = String(p.id).match(/\d+/);
+            const num = match ? parseInt(match[0], 10) : 0;
+            return num > max ? num : max;
+        }, 0);
+        return `P-${String(maxNum + 1).padStart(3, '0')}`;
+    };
+
+    const handleOpenCreate = () => {
+        if (!canCreate) return;
+        setFormMode('create');
+        setEditingProduct(null);
+        setIsFormOpen(true);
+    };
+
+    const handleOpenEdit = (prod) => {
+        if (!canEdit) return;
+        setFormMode('edit');
+        setEditingProduct(prod);
+        setIsFormOpen(true);
+    };
+
+    const handleSaveProduct = (savedProduct, mode) => {
+        if (mode === 'edit') {
+            setProducts(products.map((p) => (p.id === savedProduct.id ? savedProduct : p)));
+        } else {
+            setProducts([...products, savedProduct]);
+        }
+    };
 
     const categories = ['All', ...Array.from(new Set(products.map(p => p.category).filter(Boolean)))];
 
@@ -307,7 +344,7 @@ export default function Products({ onNavigate, currentUser }) {
 
                                     {canCreate && (
                                         <button
-                                            onClick={() => alert('Product form coming in S2-DEV-05!')}
+                                            onClick={handleOpenCreate}
                                             style={{
                                                 background: '#1D4ED8',
                                                 color: '#FFFFFF',
@@ -372,7 +409,7 @@ export default function Products({ onNavigate, currentUser }) {
                                                     <td style={{ padding: '16px 20px' }}>
                                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                                             {canEdit && (
-                                                                <button onClick={() => alert('Edit product form coming in S2-DEV-05!')} style={rowActionBtnStyle}>
+                                                                <button onClick={() => handleOpenEdit(prod)} style={rowActionBtnStyle}>
                                                                     Edit
                                                                 </button>
                                                             )}
@@ -408,6 +445,17 @@ export default function Products({ onNavigate, currentUser }) {
                         </>
                     )}
                 </div>
+
+                {/* Create / Edit Modal */}
+                <ProductFormModal
+                    isOpen={isFormOpen}
+                    onClose={() => setIsFormOpen(false)}
+                    mode={formMode}
+                    product={editingProduct}
+                    nextProdNo={getNextProdNo()}
+                    currentUserName={loggedInUser.full_name}
+                    onSave={handleSaveProduct}
+                />
             </main>
         </div>
     );
