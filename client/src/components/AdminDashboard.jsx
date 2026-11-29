@@ -21,7 +21,9 @@ export default function AdminDashboard({ onNavigate, user }) {
                 <div>
                     {/* Logo Header (LOCKED 64px height) */}
                     <div style={{ height: '64px', minHeight: '64px', padding: '0 20px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
-                                <div style={{ width: '32px', height: '32px', background: '#4F46E5', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                            <div style={{ width: '32px', height: '32px', background: '#4F46E5', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                                     <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                     <polyline points="2 17 12 22 22 17"></polyline>
                                     <polyline points="2 12 17 22 12"></polyline>
@@ -30,6 +32,7 @@ export default function AdminDashboard({ onNavigate, user }) {
                             <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap' }}>HOPE, Inc. ERP</span>
                         </div>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" style={{ cursor: 'pointer', flexShrink: 0 }}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                    </div>
 
                     {/* Nav Links (Matched exact spacing & font sizes) */}
                     <nav style={{ padding: '20px 12px', fontSize: '0.85rem', boxSizing: 'border-box' }}>
@@ -90,40 +93,42 @@ export default function AdminDashboard({ onNavigate, user }) {
 
                 {/* Footer Profile (Fixed Purple Avatar Circle) */}
                 <div style={{ padding: '16px 20px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', boxSizing: 'border-box' }}>
-                        <div style={{
-                            width: '36px',
-                            height: '36px',
-                            minWidth: '36px',
-                            minHeight: '36px',
-                            flexShrink: 0,
-                            background: '#9333EA',
-                            color: '#FFFFFF',
-                            borderRadius: '50%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 800,
-                            fontSize: '0.82rem',
-                            lineHeight: 1,
-                            letterSpacing: '0px'
-                        }}>
-                            {userInitials}
+                    <div style={{
+                        width: '36px',
+                        height: '36px',
+                        minWidth: '36px',
+                        minHeight: '36px',
+                        flexShrink: 0,
+                        background: '#9333EA',
+                        color: '#FFFFFF',
+                        borderRadius: '50%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 800,
+                        fontSize: '0.82rem',
+                        lineHeight: 1,
+                        letterSpacing: '0px'
+                    }}>
+                        {userInitials}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                        <div style={{ color: '#FFFFFF', fontWeight: 600, fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {userName}
                         </div>
-                        <div style={{ minWidth: 0 }}>
-                                {userName}
-                            </div>
-                            <span style={{
-                                display: 'inline-block',
-                                fontSize: '0.62rem',
-                                fontWeight: 800,
-                                background: '#F3E8FF',
-                                color: '#7E22CE',
-                                padding: '2px 6px',
-                                borderRadius: '4px',
-                                lineHeight: 1.2
-                            }}>
-                                ADMIN
-                            </span>
+                        <span style={{
+                            display: 'inline-block',
+                            fontSize: '0.62rem',
+                            fontWeight: 800,
+                            background: '#F3E8FF',
+                            color: '#7E22CE',
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            lineHeight: 1.2
+                        }}>
+                            ADMIN
+                        </span>
+                    </div>
                     <button
                         onClick={() => onNavigate('landing')}
                         style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', cursor: 'pointer', flexShrink: 0, padding: '4px' }}
@@ -159,18 +164,17 @@ export default function AdminDashboard({ onNavigate, user }) {
 
                     {/* Stat Cards Row */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '32px' }}>
+                        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+                            <span style={{ fontSize: '0.9rem' }}>📈</span> 5 new this month
+                        </div>
 
                         <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                                <span style={{ fontSize: '0.9rem' }}>📈</span> 5 new this month
-                            </div>
+                            <span style={{ fontSize: '0.9rem' }}>📈</span> 0% vs last week
+                        </div>
 
                         <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                                <span style={{ fontSize: '0.9rem' }}>📈</span> 0% vs last week
-                            </div>
-
-                        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                                <span style={{ fontSize: '0.9rem' }}>📈</span> 0% vs last week
-                            </div>
+                            <span style={{ fontSize: '0.9rem' }}>📈</span> 0% vs last week
+                        </div>
                     </div>
 
                     {/* Quick Actions Container */}
@@ -189,8 +193,6 @@ export default function AdminDashboard({ onNavigate, user }) {
                                 onClick={() => onNavigate('products')}
                                 style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 20px', fontWeight: 700, fontSize: '0.85rem', color: '#334155', cursor: 'pointer' }}
                             >
-                            </button>
-                            <button style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 20px', fontWeight: 700, fontSize: '0.85rem', color: '#334155', cursor: 'pointer' }}>
                                 📦 Manage Product
                             </button>
                             <button style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 20px', fontWeight: 700, fontSize: '0.85rem', color: '#334155', cursor: 'pointer' }}>

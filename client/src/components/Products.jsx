@@ -139,6 +139,7 @@ export default function Products({ onNavigate, currentUser }) {
                 <div>
                     <div style={{ height: '64px', minHeight: '64px', padding: '0 20px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                            <div style={{ width: '28px', height: '28px', minWidth: '28px', flexShrink: 0, background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                                     <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                     <polyline points="2 17 12 22 22 17"></polyline>
@@ -148,6 +149,7 @@ export default function Products({ onNavigate, currentUser }) {
                             <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap' }}>HOPE, Inc. ERP</span>
                         </div>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" style={{ cursor: 'pointer', flexShrink: 0 }}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                    </div>
 
                     <nav style={{ padding: '20px 12px', fontSize: '0.85rem', boxSizing: 'border-box' }}>
                         <div style={{ padding: '0 12px 12px', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.5px' }}>WORKSPACE</div>
@@ -195,6 +197,7 @@ export default function Products({ onNavigate, currentUser }) {
                 </div>
 
                 <div style={{ padding: '16px 20px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', boxSizing: 'border-box' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
                         <div style={{
                             width: '36px',
                             height: '36px',
@@ -214,7 +217,9 @@ export default function Products({ onNavigate, currentUser }) {
                             {getInitials(loggedInUser.full_name)}
                         </div>
                         <div style={{ minWidth: 0 }}>
+                            <div style={{ color: '#FFFFFF', fontWeight: 700, fontSize: '0.85rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {loggedInUser.full_name}
+                            </div>
                             <span style={{
                                 display: 'inline-block',
                                 background: avatarColors.badgeBg,
@@ -227,10 +232,11 @@ export default function Products({ onNavigate, currentUser }) {
                             }}>
                                 {loggedInUser.role.toUpperCase()}
                             </span>
+                        </div>
+                    </div>
                     <button onClick={() => onNavigate('landing')} style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', cursor: 'pointer', flexShrink: 0, padding: '4px' }}>
                         Logout
                     </button>
-                        </div>
                 </div>
             </aside>
 
@@ -385,16 +391,16 @@ export default function Products({ onNavigate, currentUser }) {
                                                     {prod.stock}
                                                 </td>
                                                 <td style={{ padding: '16px 20px' }}>
-                                                        <span style={{
-                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                            padding: '3px 10px',
-                                                            borderRadius: '999px',
-                                                            fontSize: '0.72rem',
-                                                            fontWeight: 700
-                                                        }}>
-                                                            {prod.status}
-                                                        </span>
+                                                    <span style={{
+                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                        color: isInactive ? '#B91C1C' : '#15803D',
+                                                        padding: '3px 10px',
+                                                        borderRadius: '999px',
+                                                        fontSize: '0.72rem',
+                                                        fontWeight: 700
+                                                    }}>
+                                                        {prod.status}
+                                                    </span>
                                                 </td>
                                                 <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '180px', lineHeight: 1.4 }}>
                                                     {prod.stamp}
