@@ -49,6 +49,14 @@ export default function Customers({ onNavigate, currentUser }) {
         { id: 'C-005', name: 'Stark Enterprises', address: '200 Park Avenue, New York', pay_terms: 'Net 15', status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM' },
     ]);
 
+    const [activeTab, setActiveTab] = useState('Active');
+    const [searchQuery, setSearchQuery] = useState('');
+
+    // Create / Edit Modal States
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [formMode, setFormMode] = useState('create');
+    const [editingCustomer, setEditingCustomer] = useState(null);
+
     const [activeTab, setActiveTab] = useState('Active'); // 'Active' | 'Inactive' | 'All'
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -82,6 +90,7 @@ export default function Customers({ onNavigate, currentUser }) {
         return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
     };
 
+    // Auto-generate next CUST NO (e.g., C-006)
     const getNextCustNo = () => {
         const maxNum = customers.reduce((max, c) => {
             const match = String(c.id).match(/\d+/);
