@@ -26,6 +26,7 @@ export default function Customers({ onNavigate, currentUser }) {
         { id: 'C-002', name: 'Globex Industries', address: '456 Oak Ave, Harbor Town', pay_terms: 'Net 45', status: 'Active', stamp: 'CREATED system 2026-10-02 10:15 AM' },
         { id: 'C-003', name: 'Initech LLC', address: '789 Pine Rd, Silicon Valley', pay_terms: 'COD', status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM' },
         { id: 'C-004', name: 'Wayne Enterprises', address: '1007 Mountain Dr, Gotham', pay_terms: 'Net 30', status: 'Inactive', stamp: 'DELETED system 2026-10-05 2:30 PM' },
+        { id: 'C-004', name: 'Wayne Enterprises', address: '1007 Mountain Dr, Gotham', pay_terms: 'Net 30', status: 'Inactive', stamp: 'CREATED system 2026-10-05 2:30 PM' },
         { id: 'C-005', name: 'Stark Enterprises', address: '200 Park Avenue, New York', pay_terms: 'Net 15', status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM' },
     ]);
 
@@ -44,19 +45,6 @@ export default function Customers({ onNavigate, currentUser }) {
         customer: null
     });
     const [isActionLoading, setIsActionLoading] = useState(false);
-
-        { id: 'C-004', name: 'Wayne Enterprises', address: '1007 Mountain Dr, Gotham', pay_terms: 'Net 30', status: 'Inactive', stamp: 'CREATED system 2026-10-05 2:30 PM' },
-        { id: 'C-005', name: 'Stark Enterprises', address: '200 Park Avenue, New York', pay_terms: 'Net 15', status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM' },
-    ]);
-
-    const [activeTab, setActiveTab] = useState('Active');
-    const [searchQuery, setSearchQuery] = useState('');
-
-    // Create / Edit Modal States
-    const [isFormOpen, setIsFormOpen] = useState(false);
-    const [formMode, setFormMode] = useState('create');
-    const [editingCustomer, setEditingCustomer] = useState(null);
-
     const [activeTab, setActiveTab] = useState('Active'); // 'Active' | 'Inactive' | 'All'
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -242,6 +230,7 @@ export default function Customers({ onNavigate, currentUser }) {
                             <span>Customers</span>
                         </div>
 
+                        <div onClick={() => onNavigate('products')} style={navItemStyle}>
                         <div style={navItemStyle}>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 17 22 12"></polyline></svg>
                             <span>Products</span>
