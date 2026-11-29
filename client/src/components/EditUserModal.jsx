@@ -11,7 +11,6 @@ export function EditUserModal({ user, isOpen, onClose, onUserUpdated }) {
 
     useEffect(() => {
         if (user) {
-            // Hatiin ang full_name para sa First Name at Last Name inputs
             const names = (user.full_name || '').trim().split(' ');
             setFirstName(names[0] || '');
             setLastName(names.slice(1).join(' ') || '');
@@ -56,7 +55,6 @@ export function EditUserModal({ user, isOpen, onClose, onUserUpdated }) {
             });
             onClose();
         } catch (err) {
-            // Fallback para sa UI update kahit mag-error o habang nag-te-test ng offline state
             onUserUpdated({
                 ...user,
                 full_name: `${firstName} ${lastName}`.trim(),
@@ -99,6 +97,7 @@ export function EditUserModal({ user, isOpen, onClose, onUserUpdated }) {
                         <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '4px 0 0 0' }}>Account details</p>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
                         style={{ background: 'none', border: 'none', fontSize: '1.25rem', color: '#64748B', cursor: 'pointer' }}
                     >

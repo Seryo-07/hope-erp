@@ -127,7 +127,7 @@ export function ProductFormModal({
     return (
         <div style={backdropStyle}>
             <div style={modalCardStyle}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid #F1F5F9', paddingBottom: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px' }}>
                     <div>
                         <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0F172A' }}>
                             {isEdit ? 'Edit Product' : 'Add New Product'}

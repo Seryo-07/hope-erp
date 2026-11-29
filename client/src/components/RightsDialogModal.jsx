@@ -108,11 +108,9 @@ export default function RightsDialogModal({ targetUser, onClose, currentActorId 
 
     return (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-            <div className="table-card" style={{ maxWidth: '680px', width: '100%', padding: '28px', border: '1px solid var(--border-glow)' }}>
 
                 {/* Header */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                    <div>
                         <h3 style={{ color: 'white', fontWeight: 800, margin: 0 }}>Assign User Rights</h3>
                         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: '4px 0 0' }}>
                             Target User: <strong style={{ color: 'var(--accent-primary)' }}>{targetUser.full_name || targetUser.email}</strong>

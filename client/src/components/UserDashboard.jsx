@@ -22,9 +22,7 @@ export default function UserDashboard({ onNavigate, user }) {
                 <div>
                     {/* Logo Header (LOCKED 64px height) */}
                     <div style={{ height: '64px', minHeight: '64px', padding: '0 20px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                            <div style={{ width: '28px', height: '28px', minWidth: '28px', flexShrink: 0, background: '#FFFFFF', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0F172A" strokeWidth="2.5">
+                                <div style={{ width: '32px', height: '32px', background: '#4F46E5', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0F172A" strokeWidth="2.5">
                                     <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                     <polyline points="2 17 12 22 22 17"></polyline>
                                     <polyline points="2 12 17 22 12"></polyline>
@@ -33,7 +31,6 @@ export default function UserDashboard({ onNavigate, user }) {
                             <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap' }}>HOPE, Inc. ERP</span>
                         </div>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" style={{ cursor: 'pointer', flexShrink: 0 }}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
-                    </div>
 
                     {/* Workspace Nav (No ADMINISTRATION section for standard Users) */}
                     <nav style={{ padding: '20px 12px', fontSize: '0.85rem', boxSizing: 'border-box' }}>
@@ -59,7 +56,6 @@ export default function UserDashboard({ onNavigate, user }) {
                             onClick={() => onNavigate('products')}
                             style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', marginBottom: '2px' }}
                         >
-                        <div style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', marginBottom: '2px' }}>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 17 22 12"></polyline></svg>
                             <span>Products</span>
                         </div>
@@ -82,7 +78,6 @@ export default function UserDashboard({ onNavigate, user }) {
 
                 {/* Footer Profile (Fixed Green Avatar Circle) */}
                 <div style={{ padding: '16px 20px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', boxSizing: 'border-box' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
                         <div style={{
                             width: '36px',
                             height: '36px',
@@ -103,7 +98,6 @@ export default function UserDashboard({ onNavigate, user }) {
                             {userInitials}
                         </div>
                         <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {userName}
                             </div>
                             <span style={{
@@ -118,8 +112,6 @@ export default function UserDashboard({ onNavigate, user }) {
                             }}>
                                 User
                             </span>
-                        </div>
-                    </div>
                     <button
                         onClick={() => onNavigate('landing')}
                         style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', cursor: 'pointer', flexShrink: 0, padding: '4px' }}
@@ -155,35 +147,18 @@ export default function UserDashboard({ onNavigate, user }) {
 
                     {/* Stat Cards Row */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '32px' }}>
-                        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                            <div style={{ fontSize: '0.85rem', color: '#64748B', fontWeight: 500, marginBottom: '12px' }}>Total Customers</div>
-                            <div style={{ fontSize: '2.4rem', fontWeight: 800, color: '#0F172A', lineHeight: 1, marginBottom: '12px' }}>0</div>
-                            <div style={{ fontSize: '0.78rem', color: '#10B981', fontWeight: 600 }}>+24 this month</div>
-                        </div>
 
                         <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                            <div style={{ fontSize: '0.85rem', color: '#64748B', fontWeight: 500, marginBottom: '12px' }}>Products</div>
-                            <div style={{ fontSize: '2.4rem', fontWeight: 800, color: '#0F172A', lineHeight: 1, marginBottom: '12px' }}>0</div>
-                            <div style={{ fontSize: '0.78rem', color: '#10B981', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                                 <span style={{ fontSize: '0.9rem' }}>📈</span> 5 new this month
                             </div>
-                        </div>
 
                         <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                            <div style={{ fontSize: '0.85rem', color: '#64748B', fontWeight: 500, marginBottom: '12px' }}>Open Orders</div>
-                            <div style={{ fontSize: '2.4rem', fontWeight: 800, color: '#0F172A', lineHeight: 1, marginBottom: '12px' }}>0</div>
-                            <div style={{ fontSize: '0.78rem', color: '#10B981', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                                 <span style={{ fontSize: '0.9rem' }}>📈</span> 0% vs last week
                             </div>
-                        </div>
 
                         <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '20px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                            <div style={{ fontSize: '0.85rem', color: '#64748B', fontWeight: 500, marginBottom: '12px' }}>Revenue (MTD)</div>
-                            <div style={{ fontSize: '2.4rem', fontWeight: 800, color: '#0F172A', lineHeight: 1, marginBottom: '12px' }}>$00.00</div>
-                            <div style={{ fontSize: '0.78rem', color: '#10B981', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                                 <span style={{ fontSize: '0.9rem' }}>📈</span> 0% vs last week
                             </div>
-                        </div>
                     </div>
 
                     {/* Quick Actions Container (4 User Module Buttons) */}
@@ -206,6 +181,7 @@ export default function UserDashboard({ onNavigate, user }) {
                                 onClick={() => onNavigate('products')}
                                 style={quickActionBtnStyle}
                             >
+                            </button>
                             <button style={quickActionBtnStyle}>
                                 <span style={quickActionIconBox}>
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>

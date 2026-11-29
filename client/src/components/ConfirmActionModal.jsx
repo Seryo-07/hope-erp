@@ -15,7 +15,7 @@ export function ConfirmActionModal({
     return (
         <div style={backdropStyle}>
             <div style={modalCardStyle}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', marginBottom: '18px' }}>
+                <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start', marginBottom: '20px' }}>
                     <div style={{
                         width: '40px',
                         height: '40px',

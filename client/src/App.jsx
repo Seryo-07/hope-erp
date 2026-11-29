@@ -143,7 +143,6 @@ export default function App() {
             </div>
         );
     }
-    }
 
     // -------------------------------------------------------------
     // RENDER: FORGOT PASSWORD VIEW
@@ -217,7 +216,7 @@ export default function App() {
             <div style={{ minHeight: '100vh', background: '#F8FAFC', display: 'flex', flexDirection: 'column', color: '#0F172A', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                 <header style={{ height: '70px', borderBottom: '1px solid #E2E8F0', background: '#FFFFFF', padding: '0 40px', display: 'flex', alignItems: 'center' }}>
                     <div onClick={() => setCurrentView('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                        <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                 <polyline points="2 17 12 22 22 17"></polyline>
@@ -291,7 +290,7 @@ export default function App() {
 
             <footer style={{ padding: '24px 40px', borderTop: '1px solid #F1F5F9', background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#94A3B8' }}>
                 <div>© 2026 HOPE ERP. All rights reserved.</div>
-                <div style={{ display: 'flex', gap: '32px' }}>
+                    <div style={{ display: 'flex', gap: '32px' }}>
                     <span style={{ cursor: 'pointer' }}>Privacy policy</span>
                     <span style={{ cursor: 'pointer' }}>Contact support</span>
                 </div>
