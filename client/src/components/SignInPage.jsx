@@ -82,7 +82,7 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
 
     return (
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
-            <div style={{ background: '#FFFFFF', borderRadius: '16px', padding: '36px', maxWidth: '440px', width: '100%', boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.05)', border: '1px solid #F1F5F9' }}>
+            <div style={{ background: '#FFFFFF', borderRadius: '16px', padding: '36px 40px', maxWidth: '480px', width: '100%', boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.05)', border: '1px solid #F1F5F9' }}>
 
                 {/* Header Icon Badge (Click to return to Landing Page) */}
                 <div
@@ -101,13 +101,13 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
                         transition: 'all 0.2s ease'
                     }}
                 >
-                        <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4338CA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
-                        <polyline points="10 17 15 12 10 7"></polyline>
-                        <line x1="15" y1="12" x2="3" y2="12"></line>
-                    </svg>
-                </div>
+                    <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                            <polyline points="10 17 15 12 10 7"></polyline>
+                            <line x1="15" y1="12" x2="3" y2="12"></line>
+                        </svg>
+                    </div>
                 </div>
 
                 <h2 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0F172A', marginBottom: '20px', letterSpacing: '-0.5px' }}>
@@ -115,18 +115,26 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
                 </h2>
 
                 {/* Demo Accounts Box */}
-                <div style={{ background: '#F8FAFC', border: '1px solid #F1F5F9', borderRadius: '10px', padding: '16px', marginBottom: '24px' }}>
+                <div style={{ background: '#F8FAFC', border: '1px solid #F1F5F9', borderRadius: '10px', padding: '16px', marginBottom: '24px', fontSize: '0.82rem', color: '#EAB308', lineHeight: '1.65' }}>
+                    <div style={{ fontWeight: 700, marginBottom: '2px' }}>
                         Demo accounts (any password works):
-                    <div style={{ fontSize: '0.82rem', color: '#D97706', lineHeight: '1.6' }}>
-                            superadmin@hope.com/ceo@hope.com &rarr; <span style={{ fontWeight: 600 }}>Superadmin</span>
-                        </div>
-                        <div style={{ cursor: 'pointer' }} onClick={() => fillDemoAccount('admin@hope.com')}>
-                            admin@hope.com/manager@hope.com &rarr; <span style={{ fontWeight: 600 }}>Admin</span>
-                        </div>
-                        <div style={{ marginTop: '4px', opacity: 0.9 }}>
-                            Or register a new account (starts as User)
-                        </div>
                     </div>
+                    <div
+                        style={{ cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        onClick={() => fillDemoAccount('superadmin@hope.com')}
+                    >
+                        superadmin@hope.com/ceo@hope.com &rarr; Superadmin
+                    </div>
+                    <div
+                        style={{ cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        onClick={() => fillDemoAccount('admin@hope.com')}
+                    >
+                        admin@hope.com/manager@hope.com &rarr; Admin
+                    </div>
+                    <div style={{ marginTop: '2px' }}>
+                        Or register a new account (starts as User)
+                    </div>
+                </div>
 
                 {loginError && (
                     <p style={{ color: '#DC2626', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', padding: '10px', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '16px' }}>
@@ -142,8 +150,7 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
                             type="email"
                             value={loginEmail}
                             onChange={(e) => setLoginEmail(e.target.value)}
-                            placeholder="your@email.com"
-                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A' }}
+                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A', boxSizing: 'border-box' }}
                             required
                         />
                     </div>
@@ -156,7 +163,7 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
                                 value={loginPassword}
                                 onChange={(e) => setLoginPassword(e.target.value)}
                                 placeholder="Create a password"
-                                style={{ width: '100%', padding: '12px 40px 12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A' }}
+                                style={{ width: '100%', padding: '12px 40px 12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A', boxSizing: 'border-box' }}
                                 required
                             />
                             <svg
@@ -167,9 +174,9 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                                 <circle cx="12" cy="12" r="3"></circle>
                             </svg>
+                        </div>
                     </div>
 
-                    </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem' }}>
                         <label style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                             <span>Remember Me</span>
@@ -204,7 +211,7 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
                     </span>
                 </div>
 
-                <button style={{ width: '100%', padding: '10px', borderRadius: '8px', background: '#FFFFFF', border: '1px solid #CBD5E1', color: '#334155', fontWeight: 600, fontSize: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', cursor: 'pointer' }}>
+                <button style={{ width: '100%', padding: '11px', borderRadius: '8px', background: '#FFFFFF', border: '1px solid #CBD5E1', color: '#334155', fontWeight: 600, fontSize: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', cursor: 'pointer' }}>
                     <svg width="18" height="18" viewBox="0 0 24 24">
                         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                         <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -217,8 +224,8 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
 
             <div style={{ marginTop: '24px', fontSize: '0.9rem', color: '#64748B' }}>
                 New to HOPE ERP?{' '}
-                <button onClick={() => onNavigate('register')} style={{ background: 'none', border: 'none', color: '#4F46E5', fontWeight: 600, cursor: 'pointer' }}>
-                    Create an account
+                <button onClick={() => onNavigate('register')} style={{ background: 'none', border: 'none', color: '#4F46E5', fontWeight: 600, cursor: 'pointer', padding: 0 }}>
+                    Register
                 </button>
             </div>
         </main>

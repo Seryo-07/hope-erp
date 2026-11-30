@@ -2,114 +2,120 @@ import React from 'react';
 
 export function ConfirmActionModal({
                                        isOpen,
-                                       onClose,
+                                       title,
+                                       message,
+                                       confirmLabel = 'Confirm',
+                                       cancelLabel = 'Cancel',
+                                       variant = 'danger',
+                                       isSubmitting = false,
                                        onConfirm,
-                                       actionType = 'delete', // 'delete' | 'restore'
-                                       customer = null,
-                                       isProcessing = false
+                                       onClose,
                                    }) {
-    if (!isOpen || !customer) return null;
+    if (!isOpen) return null;
 
-    const isDelete = actionType === 'delete';
+    const isDanger = variant === 'danger';
 
     return (
-        <div style={backdropStyle}>
-            <div style={modalCardStyle}>
-                <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start', marginBottom: '20px' }}>
-                    <div style={{
+        <div
+            onClick={onClose}
+            style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(15, 23, 42, 0.55)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px',
+                zIndex: 1000,
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+            }}
+        >
+            <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                    width: '100%',
+                    maxWidth: '420px',
+                    background: '#FFFFFF',
+                    borderRadius: '14px',
+                    padding: '24px',
+                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15)',
+                    border: '1px solid #E2E8F0',
+                    boxSizing: 'border-box',
+                }}
+            >
+                <div
+                    style={{
                         width: '40px',
                         height: '40px',
-                        minWidth: '40px',
                         borderRadius: '10px',
-                        background: isDelete ? '#FEE2E2' : '#DCFCE7',
-                        color: isDelete ? '#B91C1C' : '#15803D',
+                        background: isDanger ? '#FEF2F2' : '#F0FDF4',
+                        color: isDanger ? '#B91C1C' : '#15803D',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontWeight: 800,
-                        fontSize: '1.1rem'
-                    }}>
-                        {isDelete ? '!' : '↺'}
-                    </div>
-                    <div>
-                        <h3 style={{ margin: '0 0 6px 0', fontSize: '1.05rem', fontWeight: 800, color: '#0F172A' }}>
-                            {isDelete ? 'Deactivate Customer?' : 'Restore Customer?'}
-                        </h3>
-                        <p style={{ margin: 0, fontSize: '0.84rem', color: '#475569', lineHeight: 1.5 }}>
-                            {isDelete ? (
-                                <>
-                                    Are you sure you want to deactivate <strong>{customer.name}</strong> ({customer.id})?
-                                    Their status will be set to <strong>Inactive</strong> and can be restored anytime.
-                                </>
-                            ) : (
-                                <>
-                                    Restore <strong>{customer.name}</strong> ({customer.id}) back to <strong>Active</strong> status?
-                                </>
-                            )}
-                        </p>
-                    </div>
+                        marginBottom: '14px',
+                    }}
+                >
+                    {isDanger ? (
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                        </svg>
+                    ) : (
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="1 4 1 10 7 10" />
+                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                        </svg>
+                    )}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', borderTop: '1px solid #F1F5F9', paddingTop: '16px' }}>
-                    <button type="button" onClick={onClose} disabled={isProcessing} style={cancelBtnStyle}>
-                        Cancel
+                <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: 800, color: '#0F172A' }}>
+                    {title}
+                </h3>
+                <p style={{ margin: '0 0 22px 0', fontSize: '0.86rem', color: '#64748B', lineHeight: 1.5 }}>
+                    {message}
+                </p>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={isSubmitting}
+                        style={{
+                            padding: '9px 16px',
+                            borderRadius: '8px',
+                            border: '1px solid #E2E8F0',
+                            background: '#FFFFFF',
+                            color: '#334155',
+                            fontSize: '0.82rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        {cancelLabel}
                     </button>
                     <button
                         type="button"
                         onClick={onConfirm}
-                        disabled={isProcessing}
+                        disabled={isSubmitting}
                         style={{
-                            background: isDelete ? '#DC2626' : '#16A34A',
-                            border: 'none',
+                            padding: '9px 16px',
                             borderRadius: '8px',
-                            padding: '8px 18px',
+                            border: 'none',
+                            background: isDanger ? '#DC2626' : '#16A34A',
+                            color: '#FFFFFF',
                             fontSize: '0.82rem',
                             fontWeight: 700,
-                            color: '#FFFFFF',
-                            cursor: 'pointer'
+                            cursor: 'pointer',
                         }}
                     >
-                        {isProcessing
-                            ? 'Processing...'
-                            : isDelete
-                                ? 'Yes, Deactivate'
-                                : 'Yes, Restore'}
+                        {isSubmitting ? 'Processing...' : confirmLabel}
                     </button>
                 </div>
             </div>
         </div>
     );
 }
-
-const backdropStyle = {
-    position: 'fixed',
-    inset: 0,
-    background: 'rgba(15, 23, 42, 0.45)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 60,
-    padding: '16px'
-};
-
-const modalCardStyle = {
-    background: '#FFFFFF',
-    borderRadius: '12px',
-    border: '1px solid #E2E8F0',
-    width: '100%',
-    maxWidth: '430px',
-    padding: '24px',
-    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
-    boxSizing: 'border-box'
-};
-
-const cancelBtnStyle = {
-    background: '#FFFFFF',
-    border: '1px solid #CBD5E1',
-    borderRadius: '8px',
-    padding: '8px 16px',
-    fontSize: '0.82rem',
-    fontWeight: 600,
-    color: '#475569',
-    cursor: 'pointer'
-};
