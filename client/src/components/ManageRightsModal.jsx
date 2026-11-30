@@ -33,14 +33,12 @@ export function ManageRightsModal({ user, isOpen, onClose, onSaveRights }) {
 
     useEffect(() => {
         if (user) {
-            // Kung may existing permissions ang user, gamitin ito; kung wala, default sa empty object
             setSelectedRights(user.rights || {});
         }
     }, [user]);
 
     if (!isOpen || !user) return null;
 
-    // Toggle single permission
     const handleTogglePermission = (perm) => {
         setSelectedRights((prev) => ({
             ...prev,
@@ -48,7 +46,6 @@ export function ManageRightsModal({ user, isOpen, onClose, onSaveRights }) {
         }));
     };
 
-    // Toggle category header checkbox
     const handleCategoryToggle = (categoryKey) => {
         const permList = MODULE_PERMISSIONS[categoryKey].permissions;
         const allChecked = permList.every((perm) => selectedRights[perm]);
@@ -60,7 +57,6 @@ export function ManageRightsModal({ user, isOpen, onClose, onSaveRights }) {
         setSelectedRights(updated);
     };
 
-    // Select all inside category
     const handleSelectAllCategory = (categoryKey) => {
         const permList = MODULE_PERMISSIONS[categoryKey].permissions;
         const updated = { ...selectedRights };
@@ -70,7 +66,6 @@ export function ManageRightsModal({ user, isOpen, onClose, onSaveRights }) {
         setSelectedRights(updated);
     };
 
-    // Select none inside category
     const handleSelectNoneCategory = (categoryKey) => {
         const permList = MODULE_PERMISSIONS[categoryKey].permissions;
         const updated = { ...selectedRights };
@@ -83,7 +78,6 @@ export function ManageRightsModal({ user, isOpen, onClose, onSaveRights }) {
     const handleSave = async () => {
         setLoading(true);
         try {
-            // Save rights sa backend API
             const res = await fetch(`http://localhost:5000/api/auth/users/${user.id}/rights`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -93,7 +87,6 @@ export function ManageRightsModal({ user, isOpen, onClose, onSaveRights }) {
             if (res.ok) {
                 onSaveRights && onSaveRights(user.id, selectedRights);
             } else {
-                // Fallback UI update
                 onSaveRights && onSaveRights(user.id, selectedRights);
             }
         } catch (err) {
@@ -142,6 +135,7 @@ export function ManageRightsModal({ user, isOpen, onClose, onSaveRights }) {
                         </p>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
                         style={{ background: 'none', border: 'none', fontSize: '1.25rem', color: '#64748B', cursor: 'pointer' }}
                     >

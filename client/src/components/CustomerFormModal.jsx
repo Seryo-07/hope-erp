@@ -119,7 +119,7 @@ export function CustomerFormModal({
                                 : 'Fill in the customer details below.'}
                         </p>
                     </div>
-                    <button onClick={onClose} style={closeBtnStyle} aria-label="Close modal">
+                    <button type="button" onClick={onClose} style={closeBtnStyle} aria-label="Close modal">
                         ✕
                     </button>
                 </div>

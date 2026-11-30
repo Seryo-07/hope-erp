@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ProductFormModal } from './ProductFormModal';
 
 export default function Products({ onNavigate, currentUser }) {
     const loggedInUser = currentUser || {
@@ -31,6 +32,11 @@ export default function Products({ onNavigate, currentUser }) {
     const [selectedCategory, setSelectedCategory] = useState('All');
     const [searchQuery, setSearchQuery] = useState('');
 
+    // Create / Edit Modal States
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [formMode, setFormMode] = useState('create');
+    const [editingProduct, setEditingProduct] = useState(null);
+
     useEffect(() => {
         const fetchProducts = async () => {
             try {
@@ -47,6 +53,37 @@ export default function Products({ onNavigate, currentUser }) {
         };
         if (canView) fetchProducts();
     }, [canView]);
+
+    const getNextProdNo = () => {
+        const maxNum = products.reduce((max, p) => {
+            const match = String(p.id).match(/\d+/);
+            const num = match ? parseInt(match[0], 10) : 0;
+            return num > max ? num : max;
+        }, 0);
+        return `P-${String(maxNum + 1).padStart(3, '0')}`;
+    };
+
+    const handleOpenCreate = () => {
+        if (!canCreate) return;
+        setFormMode('create');
+        setEditingProduct(null);
+        setIsFormOpen(true);
+    };
+
+    const handleOpenEdit = (prod) => {
+        if (!canEdit) return;
+        setFormMode('edit');
+        setEditingProduct(prod);
+        setIsFormOpen(true);
+    };
+
+    const handleSaveProduct = (savedProduct, mode) => {
+        if (mode === 'edit') {
+            setProducts(products.map((p) => (p.id === savedProduct.id ? savedProduct : p)));
+        } else {
+            setProducts([...products, savedProduct]);
+        }
+    };
 
     const categories = ['All', ...Array.from(new Set(products.map(p => p.category).filter(Boolean)))];
 
@@ -150,7 +187,7 @@ export default function Products({ onNavigate, currentUser }) {
                         {(isSuperadmin || isAdmin) && (
                             <>
                                 <div style={{ padding: '8px 12px', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.5px' }}>ADMINISTRATION</div>
-                                <div onClick={() => onNavigate('user-management')} style={navItemStyle}>
+                                <div onClick={() => onNavigate('user-management')} style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8' }}>
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                                     <span>User Management</span>
                                 </div>
@@ -307,7 +344,7 @@ export default function Products({ onNavigate, currentUser }) {
 
                                     {canCreate && (
                                         <button
-                                            onClick={() => alert('Product form coming in S2-DEV-05!')}
+                                            onClick={handleOpenCreate}
                                             style={{
                                                 background: '#1D4ED8',
                                                 color: '#FFFFFF',
@@ -354,16 +391,16 @@ export default function Products({ onNavigate, currentUser }) {
                                                     {prod.stock}
                                                 </td>
                                                 <td style={{ padding: '16px 20px' }}>
-                                                        <span style={{
-                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                            padding: '3px 10px',
-                                                            borderRadius: '999px',
-                                                            fontSize: '0.72rem',
-                                                            fontWeight: 700
-                                                        }}>
-                                                            {prod.status}
-                                                        </span>
+                                                    <span style={{
+                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                        color: isInactive ? '#B91C1C' : '#15803D',
+                                                        padding: '3px 10px',
+                                                        borderRadius: '999px',
+                                                        fontSize: '0.72rem',
+                                                        fontWeight: 700
+                                                    }}>
+                                                        {prod.status}
+                                                    </span>
                                                 </td>
                                                 <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '180px', lineHeight: 1.4 }}>
                                                     {prod.stamp}
@@ -372,7 +409,7 @@ export default function Products({ onNavigate, currentUser }) {
                                                     <td style={{ padding: '16px 20px' }}>
                                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                                             {canEdit && (
-                                                                <button onClick={() => alert('Edit product form coming in S2-DEV-05!')} style={rowActionBtnStyle}>
+                                                                <button onClick={() => handleOpenEdit(prod)} style={rowActionBtnStyle}>
                                                                     Edit
                                                                 </button>
                                                             )}
@@ -408,6 +445,17 @@ export default function Products({ onNavigate, currentUser }) {
                         </>
                     )}
                 </div>
+
+                {/* Create / Edit Modal */}
+                <ProductFormModal
+                    isOpen={isFormOpen}
+                    onClose={() => setIsFormOpen(false)}
+                    mode={formMode}
+                    product={editingProduct}
+                    nextProdNo={getNextProdNo()}
+                    currentUserName={loggedInUser.full_name}
+                    onSave={handleSaveProduct}
+                />
             </main>
         </div>
     );
