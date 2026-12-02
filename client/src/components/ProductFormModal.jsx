@@ -7,9 +7,12 @@ export function ProductFormModal({
                                      product = null,
                                      nextProdNo = 'P-006',
                                      currentUserName = 'Jose Marie',
+                                     canSubmit = true,
                                      onSave
                                  }) {
     const isEdit = mode === 'edit';
+    const isInactiveEdit = isEdit && product?.status?.toLowerCase() === 'inactive';
+    const isActionAllowed = Boolean(canSubmit) && !isInactiveEdit;
 
     const [formData, setFormData] = useState({
         id: nextProdNo,
@@ -64,6 +67,11 @@ export function ProductFormModal({
 
     const validate = () => {
         const nextErrors = {};
+        if (!isActionAllowed) {
+            nextErrors.name = isInactiveEdit
+                ? 'Inactive products cannot be edited unless restored.'
+                : 'You do not have permission to perform this action.';
+        }
         if (!formData.name.trim()) {
             nextErrors.name = 'Product name is required.';
         }
@@ -84,17 +92,22 @@ export function ProductFormModal({
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!validate()) return;
+        if (!isActionAllowed || !validate()) return;
 
         setIsSubmitting(true);
+        const nextPrice = parseFloat(Number(formData.unit_price).toFixed(2));
+        const prevPrice = isEdit && product?.unit_price !== undefined ? Number(product.unit_price) : nextPrice;
+        const priceChanged = isEdit && prevPrice !== nextPrice;
+
         const payload = {
             id: formData.id,
             name: formData.name.trim(),
             category: formData.category.trim(),
-            unit_price: parseFloat(Number(formData.unit_price).toFixed(2)),
+            unit_price: nextPrice,
             stock: parseInt(formData.stock, 10),
             status: formData.status,
-            stamp: formatStamp(isEdit ? 'EDITED' : 'CREATED')
+            stamp: formatStamp(isEdit ? 'EDITED' : 'CREATED'),
+            ...(priceChanged ? { previous_price: prevPrice, price_changed: true } : {})
         };
 
         try {
@@ -123,6 +136,8 @@ export function ProductFormModal({
             onClose();
         }
     };
+
+    const categoryOptions = ['Electronics', 'Furniture', 'Accessories', 'Office Supplies', 'Hardware', 'Software'];
 
     return (
         <div style={backdropStyle}>
@@ -158,11 +173,9 @@ export function ProductFormModal({
                                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                                 style={inputStyle}
                             >
-                                <option value="Electronics">Electronics</option>
-                                <option value="Furniture">Furniture</option>
-                                <option value="Office Supplies">Office Supplies</option>
-                                <option value="Hardware">Hardware</option>
-                                <option value="Software">Software</option>
+                                {categoryOptions.map((cat) => (
+                                    <option key={cat} value={cat}>{cat}</option>
+                                ))}
                             </select>
                             {errors.category && <span style={errorTextStyle}>{errors.category}</span>}
                         </div>
@@ -182,7 +195,7 @@ export function ProductFormModal({
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
                         <div>
-                            <label style={labelStyle}>Unit Price (₱) *</label>
+                            <label style={labelStyle}>Current / Unit Price (₱) *</label>
                             <input
                                 type="number"
                                 step="0.01"
@@ -226,7 +239,15 @@ export function ProductFormModal({
                         <button type="button" onClick={onClose} disabled={isSubmitting} style={cancelBtnStyle}>
                             Cancel
                         </button>
-                        <button type="submit" disabled={isSubmitting} style={submitBtnStyle}>
+                        <button
+                            type="submit"
+                            disabled={isSubmitting || !isActionAllowed}
+                            style={{
+                                ...submitBtnStyle,
+                                opacity: isSubmitting || !isActionAllowed ? 0.6 : 1,
+                                cursor: isSubmitting || !isActionAllowed ? 'not-allowed' : 'pointer'
+                            }}
+                        >
                             {isSubmitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Product'}
                         </button>
                     </div>

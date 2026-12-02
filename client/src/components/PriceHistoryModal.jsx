@@ -1,314 +1,575 @@
-import React, { useMemo, useState } from "react";
-import ConfirmActionModal from "./ConfirmActionModal";
+import React, { useState, useEffect, useMemo } from 'react';
 
-const EMPTY_FORM = {
-    price: "",
-    effectiveDate: new Date().toISOString().split("T")[0],
-    notes: "",
-};
+export function PriceHistoryModal({
+                                      isOpen,
+                                      onClose,
+                                      product = null,
+                                      currentUserName = 'Jose Marie',
+                                      canCreate = true,
+                                      canEdit = true,
+                                      canDelete = true,
+                                      onUpdateProductPrice
+                                  }) {
+    const [activeTab, setActiveTab] = useState('Active');
+    const [entries, setEntries] = useState([]);
+    const [isEditorOpen, setIsEditorOpen] = useState(false);
+    const [editingEntry, setEditingEntry] = useState(null);
+    const [formValues, setFormValues] = useState({
+        effective_date: '',
+        unit_price: '',
+        status: 'Active'
+    });
+    const [formError, setFormError] = useState('');
 
-function getEffectivePriceEntry(entries = []) {
-    const today = new Date().toISOString().split("T")[0];
-    const eligible = [...entries]
-        .filter((item) => item.effectiveDate && item.effectiveDate <= today)
-        .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate));
+    const formatStamp = (actionType) => {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        let hours = now.getHours();
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        const actor = currentUserName?.trim().split(' ')[0].toLowerCase() || 'user';
+        return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
+    };
 
-    return eligible[0] || null;
-}
+    const formatPeso = (amount) => {
+        const num = Number(amount) || 0;
+        return `₱${num.toLocaleString('en-PH', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
+    };
 
-export default function PriceHistoryModal({
-                                              isOpen,
-                                              product,
-                                              onClose,
-                                              onSaveHistory,
-                                          }) {
-    const [form, setForm] = useState(EMPTY_FORM);
-    const [editingId, setEditingId] = useState(null);
-    const [pendingDelete, setPendingDelete] = useState(null);
-    const [errorMsg, setErrorMsg] = useState("");
+    useEffect(() => {
+        if (!isOpen || !product) return;
 
-    const history = useMemo(() => {
-        const list = Array.isArray(product?.priceHistory) ? product.priceHistory : [];
-        return [...list].sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate));
-    }, [product]);
+        const basePrice = Number(product.unit_price) || 0;
+        const initialHistory = Array.isArray(product.priceHistory) && product.priceHistory.length > 0
+            ? product.priceHistory
+            : [
+                {
+                    id: `${product.id}-PH-1`,
+                    effective_date: '2026-06-01',
+                    unit_price: basePrice,
+                    status: 'Active',
+                    stamp: product.stamp || `CREATED system 2026-06-01 8:00 AM`
+                },
+                {
+                    id: `${product.id}-PH-2`,
+                    effective_date: '2026-01-01',
+                    unit_price: Math.max(0, Number((basePrice * 0.9).toFixed(2))),
+                    status: 'Active',
+                    stamp: `CREATED system 2026-01-01 8:00 AM`
+                }
+            ];
+
+        setEntries(initialHistory);
+        setActiveTab('Active');
+        setIsEditorOpen(false);
+        setEditingEntry(null);
+        setFormError('');
+    }, [isOpen, product]);
+
+    const activeCount = useMemo(
+        () => entries.filter((item) => item.status?.toLowerCase() === 'active').length,
+        [entries]
+    );
+    const inactiveCount = useMemo(
+        () => entries.filter((item) => item.status?.toLowerCase() === 'inactive').length,
+        [entries]
+    );
+    const allCount = entries.length;
+
+    const filteredEntries = useMemo(() => {
+        return entries.filter((item) => {
+            if (activeTab === 'All') return true;
+            return item.status?.toLowerCase() === activeTab.toLowerCase();
+        });
+    }, [entries, activeTab]);
 
     if (!isOpen || !product) return null;
 
-    const activeEntry = getEffectivePriceEntry(history);
-    const displayedCurrentPrice = activeEntry ? activeEntry.price : product.unit_price ?? product.price ?? 0;
+    const isProductInactive = product.status?.toLowerCase() === 'inactive';
+    const allowAddPrice = canCreate && !isProductInactive;
+    const allowEditPrice = canEdit && !isProductInactive;
+    const allowDeletePrice = canDelete && !isProductInactive;
 
-    const resetForm = () => {
-        setForm({
-            price: "",
-            effectiveDate: new Date().toISOString().split("T")[0],
-            notes: "",
-        });
-        setEditingId(null);
-        setErrorMsg("");
+    const syncCurrentPrice = (nextEntries) => {
+        if (!onUpdateProductPrice) return;
+        const latestActive = nextEntries.find((item) => item.status?.toLowerCase() === 'active');
+        onUpdateProductPrice(product.id, latestActive ? Number(latestActive.unit_price) : null, nextEntries);
     };
 
-    const handleEditClick = (entry) => {
-        setEditingId(entry.id);
-        setForm({
-            price: String(entry.price),
-            effectiveDate: entry.effectiveDate,
-            notes: entry.notes || "",
+    const openAddPrice = () => {
+        if (!allowAddPrice) return;
+        const today = new Date().toISOString().slice(0, 10);
+        setEditingEntry(null);
+        setFormValues({
+            effective_date: today,
+            unit_price: product.unit_price ?? '',
+            status: 'Active'
         });
-        setErrorMsg("");
+        setFormError('');
+        setIsEditorOpen(true);
     };
 
-    const handleSubmit = async (e) => {
+    const openEditPrice = (entry) => {
+        if (!allowEditPrice) return;
+        setEditingEntry(entry);
+        setFormValues({
+            effective_date: entry.effective_date || '',
+            unit_price: entry.unit_price ?? '',
+            status: entry.status || 'Active'
+        });
+        setFormError('');
+        setIsEditorOpen(true);
+    };
+
+    const handleSavePriceEntry = (e) => {
         e.preventDefault();
-        const numericPrice = Number(form.price);
+        if (editingEntry && !allowEditPrice) return;
+        if (!editingEntry && !allowAddPrice) return;
 
-        if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
-            setErrorMsg("Maglagay ng valid na presyong mas mataas sa 0.");
+        const priceNum = Number(formValues.unit_price);
+        if (!formValues.effective_date) {
+            setFormError('Effective date is required.');
             return;
         }
-        if (!form.effectiveDate) {
-            setErrorMsg("Piliin ang effective date.");
+        if (formValues.unit_price === '' || isNaN(priceNum) || priceNum < 0) {
+            setFormError('Enter a valid non-negative unit price.');
             return;
         }
 
-        const updatedList = editingId
-            ? history.map((item) =>
-                item.id === editingId
+        const formattedPrice = parseFloat(priceNum.toFixed(2));
+        const stamp = formatStamp(editingEntry ? 'EDITED' : 'CREATED');
+
+        let updatedList;
+        if (editingEntry) {
+            updatedList = entries.map((item) =>
+                item.id === editingEntry.id
                     ? {
                         ...item,
-                        price: numericPrice,
-                        effectiveDate: form.effectiveDate,
-                        notes: form.notes.trim(),
-                        updatedAt: new Date().toISOString(),
+                        effective_date: formValues.effective_date,
+                        unit_price: formattedPrice,
+                        status: formValues.status,
+                        stamp
                     }
                     : item
-            )
-            : [
-                ...history,
-                {
-                    id: `PH-${Date.now()}`,
-                    price: numericPrice,
-                    effectiveDate: form.effectiveDate,
-                    notes: form.notes.trim(),
-                    updatedAt: new Date().toISOString(),
-                },
-            ];
-
-        const sorted = [...updatedList].sort((a, b) =>
-            b.effectiveDate.localeCompare(a.effectiveDate)
-        );
-        const nextActive = getEffectivePriceEntry(sorted);
-        const nextProductPrice = nextActive ? nextActive.price : numericPrice;
-
-        try {
-            await fetch(`/api/products/${product.id}/price-history`, {
-                method: editingId ? "PATCH" : "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    entryId: editingId || undefined,
-                    price: numericPrice,
-                    effectiveDate: form.effectiveDate,
-                    notes: form.notes.trim(),
-                }),
-            });
-        } catch {
-            // Safe fallback while DB/backend endpoints are not yet merged
+            );
+        } else {
+            const newEntry = {
+                id: `${product.id}-PH-${Date.now()}`,
+                effective_date: formValues.effective_date,
+                unit_price: formattedPrice,
+                status: formValues.status,
+                stamp
+            };
+            updatedList = [newEntry, ...entries];
         }
 
-        onSaveHistory(product.id, sorted, nextProductPrice);
-        resetForm();
+        setEntries(updatedList);
+        syncCurrentPrice(updatedList);
+        setIsEditorOpen(false);
+        setEditingEntry(null);
+        setFormError('');
     };
 
-    const handleConfirmDelete = async () => {
-        if (!pendingDelete) return;
-
-        const remaining = history.filter((item) => item.id !== pendingDelete.id);
-        const sorted = [...remaining].sort((a, b) =>
-            b.effectiveDate.localeCompare(a.effectiveDate)
+    const handleDeletePriceEntry = (entry) => {
+        if (!allowDeletePrice) return;
+        const stamp = formatStamp('DELETED');
+        const updatedList = entries.map((item) =>
+            item.id === entry.id
+                ? { ...item, status: 'Inactive', stamp }
+                : item
         );
-        const nextActive = getEffectivePriceEntry(sorted);
-        const nextProductPrice =
-            nextActive?.price ?? product.unit_price ?? product.price ?? 0;
-
-        try {
-            await fetch(
-                `/api/products/${product.id}/price-history/${pendingDelete.id}`,
-                { method: "DELETE" }
-            );
-        } catch {
-            // Safe fallback while DB/backend endpoints are not yet merged
-        }
-
-        onSaveHistory(product.id, sorted, nextProductPrice);
-        if (editingId === pendingDelete.id) {
-            resetForm();
-        }
-        setPendingDelete(null);
+        setEntries(updatedList);
+        syncCurrentPrice(updatedList);
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl">
-                <div className="flex items-start justify-between border-b pb-3">
+        <div style={backdropStyle}>
+            <div style={modalCardStyle}>
+                {/* Header */}
+                <div style={headerStyle}>
                     <div>
-                        <h2 className="text-lg font-semibold text-gray-900">
-                            Price History — {product.name || product.id}
-                        </h2>
-                        <p className="text-sm text-gray-500">
-                            Current Active Price:{" "}
-                            <span className="font-semibold text-gray-800">
-                ₱{Number(displayedCurrentPrice).toFixed(2)}
-              </span>
+                        <h3 style={titleStyle}>Price History — {product.id}</h3>
+                        <p style={subtitleStyle}>
+                            {product.name} · Unit: {product.unit || 'pcs'}
                         </p>
                     </div>
                     <button
                         type="button"
-                        onClick={() => {
-                            resetForm();
-                            onClose();
-                        }}
-                        className="text-sm text-gray-500 hover:text-gray-800"
+                        onClick={onClose}
+                        aria-label="Close price history modal"
+                        style={closeBtnStyle}
                     >
-                        Close
+                        ×
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div>
-                        <label className="block text-xs font-medium text-gray-700">
-                            Price (₱)
-                        </label>
-                        <input
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            value={form.price}
-                            onChange={(e) => setForm((prev) => ({ ...prev, price: e.target.value }))}
-                            placeholder="0.00"
-                            className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
-                        />
+                {/* Filter Tabs + Add Price */}
+                <div style={toolbarStyle}>
+                    <div style={tabGroupStyle}>
+                        {[
+                            { key: 'Active', label: `Active (${activeCount})` },
+                            { key: 'Inactive', label: `Inactive (${inactiveCount})` },
+                            { key: 'All', label: `All (${allCount})` }
+                        ].map((tab) => {
+                            const selected = activeTab === tab.key;
+                            return (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setActiveTab(tab.key)}
+                                    style={{
+                                        padding: '6px 14px',
+                                        borderRadius: '7px',
+                                        border: 'none',
+                                        fontSize: '0.8rem',
+                                        fontWeight: selected ? 700 : 500,
+                                        background: selected ? '#FFFFFF' : 'transparent',
+                                        color: selected ? '#0F172A' : '#64748B',
+                                        boxShadow: selected ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    {tab.label}
+                                </button>
+                            );
+                        })}
                     </div>
 
-                    <div>
-                        <label className="block text-xs font-medium text-gray-700">
-                            Effective Date
-                        </label>
-                        <input
-                            type="date"
-                            value={form.effectiveDate}
-                            onChange={(e) =>
-                                setForm((prev) => ({ ...prev, effectiveDate: e.target.value }))
-                            }
-                            className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-medium text-gray-700">
-                            Notes (Optional)
-                        </label>
-                        <input
-                            type="text"
-                            value={form.notes}
-                            onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
-                            placeholder="e.g., Price adjustment"
-                            className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
-                        />
-                    </div>
-
-                    {errorMsg && (
-                        <p className="col-span-full text-xs text-red-600">{errorMsg}</p>
-                    )}
-
-                    <div className="col-span-full flex justify-end gap-2">
-                        {editingId && (
-                            <button
-                                type="button"
-                                onClick={resetForm}
-                                className="rounded-lg border px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
-                            >
-                                Cancel Edit
-                            </button>
-                        )}
+                    {allowAddPrice && (
                         <button
-                            type="submit"
-                            className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                            type="button"
+                            onClick={openAddPrice}
+                            style={addPriceBtnStyle}
                         >
-                            {editingId ? "Update Price Entry" : "Add Price Entry"}
+                            + Add Price
                         </button>
-                    </div>
-                </form>
-
-                <div className="mt-5 max-h-64 overflow-y-auto border-t pt-3">
-                    {history.length === 0 ? (
-                        <p className="py-6 text-center text-sm text-gray-500">
-                            Wala pang price history entries para sa produktong ito.
-                        </p>
-                    ) : (
-                        <table className="w-full text-left text-sm">
-                            <thead>
-                            <tr className="border-b text-xs text-gray-500">
-                                <th className="py-2">Effective Date</th>
-                                <th className="py-2">Price</th>
-                                <th className="py-2">Notes</th>
-                                <th className="py-2 text-right">Actions</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            {history.map((entry) => {
-                                const isActive = activeEntry?.id === entry.id;
-                                return (
-                                    <tr key={entry.id} className="border-b last:border-b-0">
-                                        <td className="py-2">
-                                            {entry.effectiveDate}{" "}
-                                            {isActive && (
-                                                <span className="ml-1 rounded bg-green-100 px-1.5 py-0.5 text-[11px] font-medium text-green-700">
-                            Active
-                          </span>
-                                            )}
-                                        </td>
-                                        <td className="py-2 font-medium">
-                                            ₱{Number(entry.price).toFixed(2)}
-                                        </td>
-                                        <td className="py-2 text-gray-600">{entry.notes || "—"}</td>
-                                        <td className="py-2 text-right">
-                                            <button
-                                                type="button"
-                                                onClick={() => handleEditClick(entry)}
-                                                className="mr-2 text-xs font-medium text-blue-600 hover:underline"
-                                            >
-                                                Edit
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setPendingDelete(entry)}
-                                                className="text-xs font-medium text-red-600 hover:underline"
-                                            >
-                                                Delete
-                                            </button>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                            </tbody>
-                        </table>
                     )}
                 </div>
 
-                <ConfirmActionModal
-                    isOpen={Boolean(pendingDelete)}
-                    title="Delete Price History Entry"
-                    message={
-                        pendingDelete
-                            ? `Sigurado ka bang gusto mong burahin ang price na ₱${Number(
-                                pendingDelete.price
-                            ).toFixed(2)} (Effective: ${pendingDelete.effectiveDate})?`
-                            : ""
-                    }
-                    confirmLabel="Delete"
-                    onCancel={() => setPendingDelete(null)}
-                    onConfirm={handleConfirmDelete}
-                />
+                {/* Inline Add/Edit Price Form */}
+                {isEditorOpen && (
+                    <form onSubmit={handleSavePriceEntry} style={editorBoxStyle}>
+                        <div style={editorGridStyle}>
+                            <div>
+                                <label style={labelStyle}>Effective Date *</label>
+                                <input
+                                    type="date"
+                                    value={formValues.effective_date}
+                                    onChange={(e) => setFormValues({ ...formValues, effective_date: e.target.value })}
+                                    style={inputStyle}
+                                />
+                            </div>
+                            <div>
+                                <label style={labelStyle}>Unit Price (₱) *</label>
+                                <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    value={formValues.unit_price}
+                                    onChange={(e) => setFormValues({ ...formValues, unit_price: e.target.value })}
+                                    style={inputStyle}
+                                />
+                            </div>
+                            <div>
+                                <label style={labelStyle}>Status</label>
+                                <select
+                                    value={formValues.status}
+                                    onChange={(e) => setFormValues({ ...formValues, status: e.target.value })}
+                                    style={inputStyle}
+                                >
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        {formError && <div style={errorTextStyle}>{formError}</div>}
+
+                        <div style={editorActionsStyle}>
+                            <button
+                                type="button"
+                                onClick={() => setIsEditorOpen(false)}
+                                style={smallBtnStyle}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                style={savePriceBtnStyle}
+                            >
+                                {editingEntry ? 'Save Price' : 'Add Entry'}
+                            </button>
+                        </div>
+                    </form>
+                )}
+
+                {/* History Table */}
+                <div style={tableWrapperStyle}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
+                        <thead>
+                        <tr style={theadRowStyle}>
+                            <th style={thStyle}>EFFECTIVE DATE</th>
+                            <th style={thStyle}>UNIT PRICE</th>
+                            <th style={thStyle}>STATUS</th>
+                            <th style={thStyle}>STAMP</th>
+                            {(allowEditPrice || allowDeletePrice) && (
+                                <th style={thStyle}>ACTIONS</th>
+                            )}
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {filteredEntries.map((entry) => {
+                            const isInactive = entry.status?.toLowerCase() === 'inactive';
+                            return (
+                                <tr key={entry.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                    <td style={{ ...tdStyle, color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                        {entry.effective_date}
+                                    </td>
+                                    <td style={{ ...tdStyle, color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                        {formatPeso(entry.unit_price)}
+                                    </td>
+                                    <td style={tdStyle}>
+                                            <span
+                                                style={{
+                                                    background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                    color: isInactive ? '#B91C1C' : '#15803D',
+                                                    padding: '3px 10px',
+                                                    borderRadius: '999px',
+                                                    fontSize: '0.72rem',
+                                                    fontWeight: 700
+                                                }}
+                                            >
+                                                {entry.status}
+                                            </span>
+                                    </td>
+                                    <td style={{ ...tdStyle, color: '#475569', fontSize: '0.75rem', lineHeight: 1.4 }}>
+                                        {entry.stamp}
+                                    </td>
+                                    {(allowEditPrice || allowDeletePrice) && (
+                                        <td style={tdStyle}>
+                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                {allowEditPrice && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEditPrice(entry)}
+                                                        style={smallBtnStyle}
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                )}
+                                                {allowDeletePrice && !isInactive && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeletePriceEntry(entry)}
+                                                        style={smallBtnStyle}
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    )}
+                                </tr>
+                            );
+                        })}
+                        {filteredEntries.length === 0 && (
+                            <tr>
+                                <td
+                                    colSpan={(allowEditPrice || allowDeletePrice) ? 5 : 4}
+                                    style={{ padding: '28px', textAlign: 'center', color: '#94A3B8' }}
+                                >
+                                    No price history entries found.
+                                </td>
+                            </tr>
+                        )}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     );
 }
+
+const backdropStyle = {
+    position: 'fixed',
+    inset: 0,
+    background: 'rgba(15, 23, 42, 0.45)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '20px',
+    zIndex: 60,
+    fontFamily: "'Plus Jakarta Sans', sans-serif",
+    boxSizing: 'border-box'
+};
+
+const modalCardStyle = {
+    background: '#FFFFFF',
+    borderRadius: '16px',
+    border: '1px solid #E2E8F0',
+    width: '100%',
+    maxWidth: '760px',
+    padding: '24px 28px',
+    boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.22)',
+    boxSizing: 'border-box'
+};
+
+const headerStyle = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: '18px'
+};
+
+const titleStyle = {
+    margin: 0,
+    fontSize: '1.2rem',
+    fontWeight: 800,
+    color: '#0F172A',
+    letterSpacing: '-0.02em'
+};
+
+const subtitleStyle = {
+    margin: '4px 0 0 0',
+    fontSize: '0.82rem',
+    color: '#64748B'
+};
+
+const closeBtnStyle = {
+    background: 'none',
+    border: 'none',
+    fontSize: '1.2rem',
+    color: '#64748B',
+    cursor: 'pointer',
+    padding: '4px 8px',
+    lineHeight: 1
+};
+
+const toolbarStyle = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '12px',
+    flexWrap: 'wrap',
+    marginBottom: '16px'
+};
+
+const tabGroupStyle = {
+    display: 'inline-flex',
+    background: '#F1F5F9',
+    padding: '4px',
+    borderRadius: '10px',
+    border: '1px solid #E2E8F0'
+};
+
+const addPriceBtnStyle = {
+    background: '#25329A',
+    color: '#FFFFFF',
+    border: 'none',
+    borderRadius: '8px',
+    padding: '9px 16px',
+    fontSize: '0.82rem',
+    fontWeight: 700,
+    cursor: 'pointer'
+};
+
+const editorBoxStyle = {
+    background: '#F8FAFC',
+    border: '1px solid #E2E8F0',
+    borderRadius: '10px',
+    padding: '14px 16px',
+    marginBottom: '16px'
+};
+
+const editorGridStyle = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+    gap: '12px'
+};
+
+const labelStyle = {
+    display: 'block',
+    fontSize: '0.75rem',
+    fontWeight: 700,
+    color: '#334155',
+    marginBottom: '5px'
+};
+
+const inputStyle = {
+    width: '100%',
+    height: '38px',
+    padding: '0 10px',
+    borderRadius: '8px',
+    border: '1px solid #CBD5E1',
+    background: '#FFFFFF',
+    fontSize: '0.82rem',
+    color: '#0F172A',
+    boxSizing: 'border-box'
+};
+
+const errorTextStyle = {
+    color: '#DC2626',
+    fontSize: '0.75rem',
+    fontWeight: 600,
+    marginTop: '8px'
+};
+
+const editorActionsStyle = {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '8px',
+    marginTop: '12px'
+};
+
+const savePriceBtnStyle = {
+    background: '#25329A',
+    color: '#FFFFFF',
+    border: 'none',
+    borderRadius: '6px',
+    padding: '6px 14px',
+    fontSize: '0.78rem',
+    fontWeight: 700,
+    cursor: 'pointer'
+};
+
+const tableWrapperStyle = {
+    border: '1px solid #E2E8F0',
+    borderRadius: '12px',
+    overflow: 'hidden',
+    background: '#FFFFFF'
+};
+
+const theadRowStyle = {
+    background: '#F8FAFC',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    fontSize: '0.7rem',
+    fontWeight: 700,
+    letterSpacing: '0.04em',
+    borderBottom: '1px solid #E2E8F0'
+};
+
+const thStyle = {
+    padding: '12px 16px'
+};
+
+const tdStyle = {
+    padding: '14px 16px'
+};
+
+const smallBtnStyle = {
+    padding: '5px 11px',
+    borderRadius: '6px',
+    border: '1px solid #E2E8F0',
+    background: '#FFFFFF',
+    color: '#334155',
+    fontSize: '0.75rem',
+    fontWeight: 600,
+    cursor: 'pointer'
+};
