@@ -65,10 +65,16 @@ const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
 );
 
 export default function UserManagement({ onNavigate, currentUser }) {
-    const loggedInUser = currentUser || {
-        full_name: 'Maria Clara',
-        email: 'superadmin@hope.com',
-        role: 'Admin'
+    const rawRole = currentUser?.role?.toLowerCase();
+    const fallbackName = rawRole === 'superadmin' ? 'Jose Marie' : 'Maria Clara';
+    const rawUserName = currentUser?.full_name?.trim();
+    const resolvedName =
+        rawUserName && rawUserName !== 'Admin User' ? rawUserName : fallbackName;
+
+    const loggedInUser = {
+        full_name: resolvedName,
+        email: currentUser?.email || 'superadmin@hope.com',
+        role: currentUser?.role || 'Admin',
     };
 
     const isSuperadmin = loggedInUser.role?.toLowerCase() === 'superadmin';
