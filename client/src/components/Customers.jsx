@@ -10,9 +10,7 @@ const navItemStyle = {
     alignItems: 'center',
     gap: '12px',
     color: '#94A3B8',
-    fontWeight: 500,
-    marginBottom: '4px',
-    boxSizing: 'border-box'
+    marginBottom: '2px'
 };
 
 const rowActionBtnStyle = {
@@ -59,9 +57,10 @@ export default function Customers({ onNavigate, currentUser }) {
     const [formMode, setFormMode] = useState('create');
     const [editingCustomer, setEditingCustomer] = useState(null);
 
+    // Soft Delete / Restore Modal States
     const [confirmModal, setConfirmModal] = useState({
         isOpen: false,
-        actionType: 'delete',
+        actionType: 'delete', // 'delete' | 'restore'
         customer: null
     });
     const [isActionLoading, setIsActionLoading] = useState(false);
@@ -96,6 +95,7 @@ export default function Customers({ onNavigate, currentUser }) {
         return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
     };
 
+    // Auto-generate next CUST NO (e.g., C-006)
     const getNextCustNo = () => {
         const maxNum = customers.reduce((max, c) => {
             const match = String(c.id).match(/\d+/);
@@ -166,6 +166,7 @@ export default function Customers({ onNavigate, currentUser }) {
         }
     };
 
+    // Dynamic counts for the segmented tabs
     const activeCount = customers.filter((c) => c.status?.toLowerCase() === 'active').length;
     const inactiveCount = customers.filter((c) => c.status?.toLowerCase() === 'inactive').length;
     const allCount = customers.length;
@@ -204,43 +205,40 @@ export default function Customers({ onNavigate, currentUser }) {
 
     return (
         <div style={{ display: 'flex', minHeight: '100vh', width: '100%', background: '#F8FAFC', fontFamily: "'Plus Jakarta Sans', sans-serif", boxSizing: 'border-box' }}>
-            <aside style={{ width: '256px', minWidth: '256px', maxWidth: '256px', background: '#0B1120', color: '#94A3B8', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flexShrink: 0, boxSizing: 'border-box' }}>
+            <aside style={{ width: '256px', minWidth: '256px', maxWidth: '256px', background: '#0F172A', color: '#94A3B8', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flexShrink: 0, boxSizing: 'border-box' }}>
                 <div>
-                    <div style={{ height: '64px', minHeight: '64px', padding: '0 18px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
-                        <div
-                            onClick={() => onNavigate && onNavigate('landing')}
-                            style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, cursor: 'pointer' }}
-                        >
-                            <div style={{ width: '32px', height: '32px', background: '#FFFFFF', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0B1120" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                                    <line x1="12" y1="22.08" x2="12" y2="12" />
+                    <div style={{ height: '64px', minHeight: '64px', padding: '0 20px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                            <div style={{ width: '32px', height: '32px', background: '#4F46E5', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
+                                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                                    <polyline points="2 17 12 22 22 17"></polyline>
+                                    <polyline points="2 12 17 22 12"></polyline>
                                 </svg>
                             </div>
                             <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}>HOPE, Inc. ERP</span>
                         </div>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ cursor: 'pointer', flexShrink: 0 }}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" style={{ cursor: 'pointer', flexShrink: 0 }}>
                             <rect x="3" y="3" width="18" height="18" rx="2" />
                             <line x1="9" y1="3" x2="9" y2="21" />
                         </svg>
                     </div>
 
-                    <nav style={{ padding: '16px 12px', fontSize: '0.86rem', boxSizing: 'border-box' }}>
-                        <div style={{ padding: '4px 12px 10px', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.6px' }}>WORKSPACE</div>
+                    <nav style={{ padding: '20px 12px', fontSize: '0.85rem', boxSizing: 'border-box' }}>
+                        <div style={{ padding: '0 12px 12px', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.5px' }}>WORKSPACE</div>
 
                         <div onClick={() => onNavigate('dashboard')} style={navItemStyle}>
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                <rect x="3" y="3" width="7" height="7" rx="1" />
-                                <rect x="14" y="3" width="7" height="7" rx="1" />
-                                <rect x="14" y="14" width="7" height="7" rx="1" />
-                                <rect x="3" y="14" width="7" height="7" rx="1" />
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                                <rect x="3" y="3" width="7" height="7" />
+                                <rect x="14" y="3" width="7" height="7" />
+                                <rect x="14" y="14" width="7" height="7" />
+                                <rect x="3" y="14" width="7" height="7" />
                             </svg>
                             <span>Dashboard</span>
                         </div>
 
-                        <div style={{ padding: '10px 12px', background: '#1E293B', borderRadius: '8px', color: '#FFFFFF', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px', boxSizing: 'border-box' }}>
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                        <div style={{ padding: '10px 12px', background: '#1E293B', borderRadius: '8px', color: '#FFFFFF', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '2px' }}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                                 <circle cx="12" cy="7" r="4" />
                             </svg>
@@ -248,16 +246,16 @@ export default function Customers({ onNavigate, currentUser }) {
                         </div>
 
                         <div onClick={() => onNavigate('products')} style={navItemStyle}>
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                                <line x1="12" y1="22.08" x2="12" y2="12" />
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                                <polyline points="2 17 12 22 22 17"></polyline>
+                                <polyline points="2 12 17 22 12"></polyline>
                             </svg>
                             <span>Products</span>
                         </div>
 
                         <div style={navItemStyle}>
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
                                 <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
                                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
                             </svg>
@@ -265,7 +263,7 @@ export default function Customers({ onNavigate, currentUser }) {
                         </div>
 
                         <div style={navItemStyle}>
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
                                 <line x1="18" y1="20" x2="18" y2="10" />
                                 <line x1="12" y1="20" x2="12" y2="4" />
                                 <line x1="6" y1="20" x2="6" y2="14" />
@@ -281,16 +279,20 @@ export default function Customers({ onNavigate, currentUser }) {
                                 <line x1="16" y1="17" x2="8" y2="17" />
                             </svg>
                             <span>Reports</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                            </svg>
                         </div>
 
                         {(isSuperadmin || isAdmin) && (
                             <>
-                                <div style={{ padding: '4px 12px 10px', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.6px' }}>ADMINISTRATION</div>
-                                <div onClick={() => onNavigate('user-management')} style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', fontWeight: 500, boxSizing: 'border-box' }}>
-                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                <div style={{ padding: '8px 12px', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.5px' }}>ADMINISTRATION</div>
+                                <div onClick={() => onNavigate('user-management')} style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8' }}>
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                                         <circle cx="9" cy="7" r="4" />
-                                        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
                                         <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                                     </svg>
                                     <span>User Management</span>
@@ -300,45 +302,41 @@ export default function Customers({ onNavigate, currentUser }) {
                     </nav>
                 </div>
 
-                <div style={{ padding: '16px 18px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', boxSizing: 'border-box' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                        <div style={{
-                            width: '38px',
-                            height: '38px',
-                            minWidth: '38px',
-                            minHeight: '38px',
-                            flexShrink: 0,
-                            background: avatarColors.bg,
-                            color: avatarColors.text,
+                <div style={{ padding: '16px 20px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', boxSizing: 'border-box' }}>
+                    <div style={{
+                        width: '36px',
+                        height: '36px',
+                        minWidth: '36px',
+                        minHeight: '36px',
+                        flexShrink: 0,
+                        background: avatarColors.bg,
+                        color: avatarColors.text,
+                        fontWeight: 800,
+                        borderRadius: '50%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '0.82rem',
+                        lineHeight: 1
+                    }}>
+                        {getInitials(loggedInUser.full_name)}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                        <div style={{ color: '#FFFFFF', fontWeight: 600, fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {loggedInUser.full_name}
+                        </div>
+                        <span style={{
+                            display: 'inline-block',
+                            background: avatarColors.badgeBg,
+                            color: avatarColors.badgeText,
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            fontSize: '0.62rem',
                             fontWeight: 800,
-                            borderRadius: '50%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '0.85rem',
-                            lineHeight: 1
+                            lineHeight: 1.2
                         }}>
-                            {getInitials(loggedInUser.full_name)}
-                        </div>
-                        <div style={{ minWidth: 0 }}>
-                            <div style={{ color: '#F8FAFC', fontWeight: 700, fontSize: '0.85rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.25 }}>
-                                {loggedInUser.full_name}
-                            </div>
-                            <span style={{
-                                display: 'inline-block',
-                                background: avatarColors.badgeBg,
-                                color: avatarColors.badgeText,
-                                padding: '2px 6px',
-                                borderRadius: '4px',
-                                fontSize: '0.62rem',
-                                fontWeight: 800,
-                                lineHeight: 1.2,
-                                marginTop: '3px',
-                                letterSpacing: '0.3px'
-                            }}>
-                                {loggedInUser.role.toUpperCase()}
-                            </span>
-                        </div>
+                            {loggedInUser.role.toUpperCase()}
+                        </span>
                     </div>
                     <button onClick={() => onNavigate('landing')} style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', fontWeight: 500, cursor: 'pointer', flexShrink: 0, padding: '4px' }}>
                         Logout
@@ -523,13 +521,6 @@ export default function Customers({ onNavigate, currentUser }) {
                                             </tr>
                                         );
                                     })}
-                                    {filteredCustomers.length === 0 && (
-                                        <tr>
-                                            <td colSpan="7" style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
-                                                No customers found matching your filter.
-                                            </td>
-                                        </tr>
-                                    )}
                                     </tbody>
                                 </table>
                             </div>
@@ -541,9 +532,9 @@ export default function Customers({ onNavigate, currentUser }) {
             <CustomerFormModal
                 isOpen={isFormOpen}
                 mode={formMode}
-                initialData={editingCustomer}
+                customer={editingCustomer}
                 nextCustNo={getNextCustNo()}
-                currentUser={loggedInUser}
+                actorName={loggedInUser.full_name}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveCustomer}
             />
@@ -552,7 +543,7 @@ export default function Customers({ onNavigate, currentUser }) {
                 isOpen={confirmModal.isOpen}
                 actionType={confirmModal.actionType}
                 customer={confirmModal.customer}
-                isLoading={isActionLoading}
+                isProcessing={isActionLoading}
                 onClose={() => setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
                 onConfirm={handleConfirmStatusAction}
             />

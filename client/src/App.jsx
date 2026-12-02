@@ -9,12 +9,9 @@ import ResetPassword from './components/ResetPassword';
 import UserDashboard from './components/UserDashboard';
 import Customers from './components/Customers';
 import Products from './components/Products';
-import ProductPriceHistory from './components/ProductPriceHistory';
-
 
 export default function App() {
-    // Navigation State: 'landing' | 'dashboard' | 'customers' | 'user-management' | 'register' | 'login' | 'forgot-password' | 'reset-password'
-    // Navigation State: 'landing' | 'dashboard' | 'customers' | 'products' | 'product-price-history' | 'user-management' | 'register' | 'login' | 'forgot-password' | 'reset-password'
+    // Navigation State: 'landing' | 'dashboard' | 'customers' | 'products' | 'user-management' | 'register' | 'login' | 'forgot-password' | 'reset-password'
     const [currentView, setCurrentView] = useState('landing');
     const [currentUser, setCurrentUser] = useState({ full_name: 'Jose Marie', email: 'superadmin@hope.com', role: 'Superadmin' });
     const [resetTokens, setResetTokens] = useState({ access_token: '', refresh_token: '' });
@@ -98,6 +95,13 @@ export default function App() {
     }
 
     // -------------------------------------------------------------
+    // RENDER: PRODUCTS VIEW (PERMISSION-CHECKED INSIDE COMPONENT)
+    // -------------------------------------------------------------
+    if (currentView === 'products') {
+        return <Products onNavigate={setCurrentView} currentUser={currentUser} />;
+    }
+
+    // -------------------------------------------------------------
     // RENDER: USER MANAGEMENT VIEW (RESTRICTED TO SUPERADMIN & ADMIN)
     // -------------------------------------------------------------
     if (currentView === 'user-management') {
@@ -128,6 +132,39 @@ export default function App() {
                 </header>
 
                 <SignInPage onNavigate={handleNavigate} setCurrentUser={setCurrentUser} />
+
+                <footer style={{ padding: '24px 40px', borderTop: '1px solid #F1F5F9', background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#94A3B8' }}>
+                    <div>© 2026 HOPE ERP. All rights reserved.</div>
+                    <div style={{ display: 'flex', gap: '32px' }}>
+                        <span style={{ cursor: 'pointer' }}>Privacy policy</span>
+                        <span style={{ cursor: 'pointer' }}>Contact support</span>
+                    </div>
+                </footer>
+            </div>
+        );
+    }
+
+
+    // -------------------------------------------------------------
+    // RENDER: FORGOT PASSWORD VIEW
+    // -------------------------------------------------------------
+    if (currentView === 'forgot-password') {
+        return (
+            <div style={{ minHeight: '100vh', background: '#F8FAFC', display: 'flex', flexDirection: 'column', color: '#0F172A', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                <header style={{ height: '70px', borderBottom: '1px solid #E2E8F0', background: '#FFFFFF', padding: '0 40px', display: 'flex', alignItems: 'center' }}>
+                    <div onClick={() => setCurrentView('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                        <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
+                                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                                <polyline points="2 17 12 22 22 17"></polyline>
+                                <polyline points="2 12 17 22 12"></polyline>
+                            </svg>
+                        </div>
+                        <span style={{ fontWeight: 800, fontSize: '1.1rem', color: '#1E1B4B' }}>HOPE, Inc. ERP</span>
+                    </div>
+                </header>
+
+                <ForgotPassword onNavigate={setCurrentView} />
 
                 <footer style={{ padding: '24px 40px', borderTop: '1px solid #F1F5F9', background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#94A3B8' }}>
                     <div>© 2026 HOPE ERP. All rights reserved.</div>
@@ -211,8 +248,8 @@ export default function App() {
         return (
             <div style={{ minHeight: '100vh', background: '#F8FAFC', display: 'flex', flexDirection: 'column', color: '#0F172A', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                 <header style={{ height: '70px', borderBottom: '1px solid #E2E8F0', background: '#FFFFFF', padding: '0 40px', display: 'flex', alignItems: 'center' }}>
-                    <div onClick={() => handleNavigate('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                        <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div onClick={() => setCurrentView('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                            <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                 <polyline points="2 17 12 22 22 17"></polyline>
@@ -286,7 +323,7 @@ export default function App() {
 
             <footer style={{ padding: '24px 40px', borderTop: '1px solid #F1F5F9', background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#94A3B8' }}>
                 <div>© 2026 HOPE ERP. All rights reserved.</div>
-                <div style={{ display: 'flex', gap: '32px' }}>
+                    <div style={{ display: 'flex', gap: '32px' }}>
                     <span style={{ cursor: 'pointer' }}>Privacy policy</span>
                     <span style={{ cursor: 'pointer' }}>Contact support</span>
                 </div>
