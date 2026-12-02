@@ -53,7 +53,6 @@ export default function Customers({ onNavigate, currentUser }) {
     const [activeTab, setActiveTab] = useState('Active');
     const [searchQuery, setSearchQuery] = useState('');
 
-    // Create / Edit Modal States
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState('create');
     const [editingCustomer, setEditingCustomer] = useState(null);
@@ -197,7 +196,7 @@ export default function Customers({ onNavigate, currentUser }) {
     };
 
     const getAvatarStyle = () => {
-        if (isSuperadmin) return { bg: '#FACC15', text: '#0F172A', badgeBg: '#FEF08A', badgeText: '#854D0E' };
+        if (isSuperadmin) return { bg: '#FACC15', text: '#0F172A', badgeBg: '#FDE047', badgeText: '#713F12' };
         if (isAdmin) return { bg: '#9333EA', text: '#FFFFFF', badgeBg: '#F3E8FF', badgeText: '#7E22CE' };
         return { bg: '#00C853', text: '#0F172A', badgeBg: '#DCFCE7', badgeText: '#15803D' };
     };
@@ -217,7 +216,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                     <polyline points="2 12 17 22 12"></polyline>
                                 </svg>
                             </div>
-                            <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap' }}>HOPE, Inc. ERP</span>
+                            <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}>HOPE, Inc. ERP</span>
                         </div>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" style={{ cursor: 'pointer', flexShrink: 0 }}>
                             <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -272,7 +271,13 @@ export default function Customers({ onNavigate, currentUser }) {
                             <span>Sales</span>
                         </div>
 
-                        <div style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#94A3B8', marginBottom: '16px' }}>
+                        <div style={{ ...navItemStyle, marginBottom: '18px' }}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <line x1="16" y1="13" x2="8" y2="13" />
+                                <line x1="16" y1="17" x2="8" y2="17" />
+                            </svg>
                             <span>Reports</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -333,7 +338,7 @@ export default function Customers({ onNavigate, currentUser }) {
                             {loggedInUser.role.toUpperCase()}
                         </span>
                     </div>
-                    <button onClick={() => onNavigate('landing')} style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', cursor: 'pointer', flexShrink: 0, padding: '4px' }}>
+                    <button onClick={() => onNavigate('landing')} style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', fontWeight: 500, cursor: 'pointer', flexShrink: 0, padding: '4px' }}>
                         Logout
                     </button>
                 </div>

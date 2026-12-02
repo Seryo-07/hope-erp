@@ -64,8 +64,8 @@ export default function Register({ onNavigate }) {
     };
 
     return (
-        <main style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
-            <div style={{ background: '#FFFFFF', borderRadius: '16px', padding: '36px', maxWidth: '440px', width: '100%', boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.05)', border: '1px solid #F1F5F9' }}>
+        <main style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', boxSizing: 'border-box' }}>
+            <div style={{ background: '#FFFFFF', borderRadius: '16px', padding: '36px', maxWidth: '440px', width: '100%', boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.05)', border: '1px solid #F1F5F9', boxSizing: 'border-box' }}>
 
                 {/* User Add Header Icon (Clickable to go back to Landing Page) */}
                 <div
@@ -93,16 +93,16 @@ export default function Register({ onNavigate }) {
                     </svg>
                 </div>
 
-                <h2 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0F172A', marginBottom: '6px', letterSpacing: '-0.5px' }}>
+                <h2 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0F172A', margin: '0 0 6px 0', letterSpacing: '-0.5px' }}>
                     Create your account
                 </h2>
-                <p style={{ color: '#64748B', fontSize: '0.88rem', marginBottom: '20px' }}>
+                <p style={{ color: '#64748B', fontSize: '0.88rem', margin: '0 0 20px 0' }}>
                     Register for access to your HOPE ERP workspace.
                 </p>
 
                 {/* Info Box */}
-                <div style={{ background: '#F8FAFC', border: '1px solid #F1F5F9', borderRadius: '10px', padding: '14px', marginBottom: '24px', display: 'flex', gap: '10px', alignItems: 'center' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2">
+                <div style={{ background: '#F8FAFC', border: '1px solid #F1F5F9', borderRadius: '10px', padding: '14px', marginBottom: '24px', display: 'flex', gap: '10px', alignItems: 'center', boxSizing: 'border-box' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" style={{ flexShrink: 0 }}>
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -113,12 +113,12 @@ export default function Register({ onNavigate }) {
                 </div>
 
                 {regError && (
-                    <p style={{ color: '#DC2626', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', padding: '10px', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '16px' }}>
+                    <p style={{ color: '#DC2626', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', padding: '10px', borderRadius: '8px', fontSize: '0.85rem', margin: '0 0 16px 0' }}>
                         {regError}
                     </p>
                 )}
                 {regMessage && (
-                    <p style={{ color: '#059669', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', padding: '10px', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '16px' }}>
+                    <p style={{ color: '#059669', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', padding: '10px', borderRadius: '8px', fontSize: '0.85rem', margin: '0 0 16px 0' }}>
                         {regMessage}
                     </p>
                 )}
@@ -135,7 +135,7 @@ export default function Register({ onNavigate }) {
                             value={regData.full_name}
                             onChange={handleRegisterChange}
                             placeholder="Enter your full name"
-                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A' }}
+                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A', boxSizing: 'border-box' }}
                             required
                         />
                     </div>
@@ -150,7 +150,7 @@ export default function Register({ onNavigate }) {
                             value={regData.email}
                             onChange={handleRegisterChange}
                             placeholder="your@email.com"
-                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A' }}
+                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A', boxSizing: 'border-box' }}
                             required
                         />
                     </div>
@@ -166,13 +166,20 @@ export default function Register({ onNavigate }) {
                                 value={regData.password}
                                 onChange={handleRegisterChange}
                                 placeholder="Create a password"
-                                style={{ width: '100%', padding: '12px 40px 12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A' }}
+                                style={{ width: '100%', padding: '12px 40px 12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A', boxSizing: 'border-box' }}
                                 required
                             />
                         <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <svg
                                 onClick={() => setShowPassword(!showPassword)}
-                                width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="#64748B"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
                                 style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', cursor: 'pointer' }}
                             >
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -195,7 +202,7 @@ export default function Register({ onNavigate }) {
                             value={regData.confirmPassword}
                             onChange={handleRegisterChange}
                             placeholder="Re-enter password"
-                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A' }}
+                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A', boxSizing: 'border-box' }}
                             required
                         />
                     </div>
