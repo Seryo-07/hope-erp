@@ -10,18 +10,21 @@ const navItemStyle = {
     alignItems: 'center',
     gap: '12px',
     color: '#94A3B8',
-    marginBottom: '2px'
+    fontWeight: 500,
+    marginBottom: '4px',
+    boxSizing: 'border-box',
 };
 
 const rowActionBtnStyle = {
-    padding: '5px 10px',
+    padding: '6px 12px',
     borderRadius: '6px',
     border: '1px solid #E2E8F0',
     background: '#FFFFFF',
-    color: '#334155',
-    fontSize: '0.75rem',
+    color: '#1E293B',
+    fontSize: '0.78rem',
     fontWeight: 600,
-    cursor: 'pointer'
+    cursor: 'pointer',
+    lineHeight: 1.25,
 };
 
 export default function Customers({ onNavigate, currentUser }) {
@@ -29,7 +32,7 @@ export default function Customers({ onNavigate, currentUser }) {
         full_name: 'Jose Marie',
         email: 'superadmin@hope.com',
         role: 'Superadmin',
-        rights: { customers: { view: true, create: true, edit: true, delete: true } }
+        rights: { customers: { view: true, create: true, edit: true, delete: true } },
     };
 
     const role = loggedInUser.role?.toLowerCase();
@@ -57,11 +60,10 @@ export default function Customers({ onNavigate, currentUser }) {
     const [formMode, setFormMode] = useState('create');
     const [editingCustomer, setEditingCustomer] = useState(null);
 
-    // Soft Delete / Restore Modal States
     const [confirmModal, setConfirmModal] = useState({
         isOpen: false,
-        actionType: 'delete', // 'delete' | 'restore'
-        customer: null
+        actionType: 'delete',
+        customer: null,
     });
     const [isActionLoading, setIsActionLoading] = useState(false);
 
@@ -95,7 +97,6 @@ export default function Customers({ onNavigate, currentUser }) {
         return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
     };
 
-    // Auto-generate next CUST NO (e.g., C-006)
     const getNextCustNo = () => {
         const maxNum = customers.reduce((max, c) => {
             const match = String(c.id).match(/\d+/);
@@ -151,7 +152,7 @@ export default function Customers({ onNavigate, currentUser }) {
             await fetch(`http://localhost:5000/api/customers/${encodeURIComponent(customer.id)}/${endpoint}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: nextStatus, stamp: nextStamp })
+                body: JSON.stringify({ status: nextStatus, stamp: nextStamp }),
             });
         } catch (err) {
             // Fallback to local state while DB/API is not yet connected
@@ -166,7 +167,6 @@ export default function Customers({ onNavigate, currentUser }) {
         }
     };
 
-    // Dynamic counts for the segmented tabs
     const activeCount = customers.filter((c) => c.status?.toLowerCase() === 'active').length;
     const inactiveCount = customers.filter((c) => c.status?.toLowerCase() === 'inactive').length;
     const allCount = customers.length;
@@ -196,74 +196,176 @@ export default function Customers({ onNavigate, currentUser }) {
     };
 
     const getAvatarStyle = () => {
-        if (isSuperadmin) return { bg: '#FACC15', text: '#0F172A', badgeBg: '#FDE047', badgeText: '#713F12' };
+        if (isSuperadmin) return { bg: '#FACC15', text: '#0F172A', badgeBg: '#FEF08A', badgeText: '#854D0E' };
         if (isAdmin) return { bg: '#9333EA', text: '#FFFFFF', badgeBg: '#F3E8FF', badgeText: '#7E22CE' };
         return { bg: '#00C853', text: '#0F172A', badgeBg: '#DCFCE7', badgeText: '#15803D' };
     };
 
     const avatarColors = getAvatarStyle();
 
+    const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={stroke}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ flexShrink: 0 }}
+        >
+            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+            <polyline points="2 17 12 22 22 17" />
+            <polyline points="2 12 12 17 22 12" />
+        </svg>
+    );
+
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', width: '100%', background: '#F8FAFC', fontFamily: "'Plus Jakarta Sans', sans-serif", boxSizing: 'border-box' }}>
-            <aside style={{ width: '256px', minWidth: '256px', maxWidth: '256px', background: '#0F172A', color: '#94A3B8', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flexShrink: 0, boxSizing: 'border-box' }}>
+        <div
+            style={{
+                display: 'flex',
+                minHeight: '100vh',
+                width: '100%',
+                background: '#F8FAFC',
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                boxSizing: 'border-box',
+            }}
+        >
+            {/* ----------------- SIDEBAR (LOCKED 256px) ----------------- */}
+            <aside
+                style={{
+                    width: '256px',
+                    minWidth: '256px',
+                    maxWidth: '256px',
+                    background: '#0B1120',
+                    color: '#94A3B8',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    flexShrink: 0,
+                    boxSizing: 'border-box',
+                }}
+            >
                 <div>
-                    <div style={{ height: '64px', minHeight: '64px', padding: '0 20px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
+                    {/* Logo Header (LOCKED 64px height) */}
+                    <div
+                        style={{
+                            height: '64px',
+                            minHeight: '64px',
+                            padding: '0 20px',
+                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            boxSizing: 'border-box',
+                        }}
+                    >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                            <div style={{ width: '32px', height: '32px', background: '#4F46E5', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-                                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                                    <polyline points="2 17 12 22 22 17"></polyline>
-                                    <polyline points="2 12 17 22 12"></polyline>
-                                </svg>
+                            <div
+                                style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    background: '#4F46E5',
+                                    borderRadius: '8px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <BrandLayersIcon size={16} stroke="#FFFFFF" />
                             </div>
-                            <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}>HOPE, Inc. ERP</span>
+                            <span
+                                style={{
+                                    fontWeight: 800,
+                                    fontSize: '0.95rem',
+                                    color: '#FFFFFF',
+                                    whiteSpace: 'nowrap',
+                                    letterSpacing: '-0.2px',
+                                }}
+                            >
+                                HOPE, Inc. ERP
+                            </span>
                         </div>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" style={{ cursor: 'pointer', flexShrink: 0 }}>
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#64748B"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            style={{ cursor: 'pointer', flexShrink: 0 }}
+                        >
                             <rect x="3" y="3" width="18" height="18" rx="2" />
                             <line x1="9" y1="3" x2="9" y2="21" />
                         </svg>
                     </div>
 
-                    <nav style={{ padding: '20px 12px', fontSize: '0.85rem', boxSizing: 'border-box' }}>
-                        <div style={{ padding: '0 12px 12px', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.5px' }}>WORKSPACE</div>
+                    <nav style={{ padding: '16px 12px', fontSize: '0.86rem', boxSizing: 'border-box' }}>
+                        <div
+                            style={{
+                                padding: '4px 12px 10px',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                textTransform: 'uppercase',
+                                color: '#64748B',
+                                letterSpacing: '0.6px',
+                            }}
+                        >
+                            WORKSPACE
+                        </div>
 
-                        <div onClick={() => onNavigate('dashboard')} style={navItemStyle}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
-                                <rect x="3" y="3" width="7" height="7" />
-                                <rect x="14" y="3" width="7" height="7" />
-                                <rect x="14" y="14" width="7" height="7" />
-                                <rect x="3" y="14" width="7" height="7" />
+                        <div onClick={() => onNavigate && onNavigate('dashboard')} style={navItemStyle}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                <rect x="3" y="3" width="7" height="7" rx="1" />
+                                <rect x="14" y="3" width="7" height="7" rx="1" />
+                                <rect x="14" y="14" width="7" height="7" rx="1" />
+                                <rect x="3" y="14" width="7" height="7" rx="1" />
                             </svg>
                             <span>Dashboard</span>
                         </div>
 
-                        <div style={{ padding: '10px 12px', background: '#1E293B', borderRadius: '8px', color: '#FFFFFF', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '2px' }}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
-                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                                <circle cx="12" cy="7" r="4" />
+                        <div
+                            style={{
+                                padding: '10px 12px',
+                                background: '#1E293B',
+                                borderRadius: '8px',
+                                color: '#FFFFFF',
+                                fontWeight: 600,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '12px',
+                                marginBottom: '4px',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                             </svg>
                             <span>Customers</span>
                         </div>
 
-                        <div onClick={() => onNavigate('products')} style={navItemStyle}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
-                                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                                <polyline points="2 17 12 22 22 17"></polyline>
-                                <polyline points="2 12 17 22 12"></polyline>
-                            </svg>
+                        <div onClick={() => onNavigate && onNavigate('products')} style={navItemStyle}>
+                            <BrandLayersIcon size={17} stroke="currentColor" />
                             <span>Products</span>
                         </div>
 
-                        <div style={navItemStyle}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                        <div onClick={() => onNavigate && onNavigate('hr')} style={navItemStyle}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
                                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
                             </svg>
                             <span>Human Resources</span>
                         </div>
 
-                        <div style={navItemStyle}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                        <div onClick={() => onNavigate && onNavigate('sales')} style={navItemStyle}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <line x1="18" y1="20" x2="18" y2="10" />
                                 <line x1="12" y1="20" x2="12" y2="4" />
                                 <line x1="6" y1="20" x2="6" y2="14" />
@@ -271,7 +373,7 @@ export default function Customers({ onNavigate, currentUser }) {
                             <span>Sales</span>
                         </div>
 
-                        <div style={{ ...navItemStyle, marginBottom: '18px' }}>
+                        <div onClick={() => onNavigate && onNavigate('reports')} style={{ ...navItemStyle, marginBottom: '18px' }}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                 <polyline points="14 2 14 8 20 8" />
@@ -279,20 +381,27 @@ export default function Customers({ onNavigate, currentUser }) {
                                 <line x1="16" y1="17" x2="8" y2="17" />
                             </svg>
                             <span>Reports</span>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                <polyline points="14 2 14 8 20 8" />
-                            </svg>
                         </div>
 
                         {(isSuperadmin || isAdmin) && (
                             <>
-                                <div style={{ padding: '8px 12px', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.5px' }}>ADMINISTRATION</div>
-                                <div onClick={() => onNavigate('user-management')} style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8' }}>
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
-                                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                <div
+                                    style={{
+                                        padding: '4px 12px 10px',
+                                        fontSize: '0.68rem',
+                                        fontWeight: 700,
+                                        textTransform: 'uppercase',
+                                        color: '#64748B',
+                                        letterSpacing: '0.6px',
+                                    }}
+                                >
+                                    ADMINISTRATION
+                                </div>
+                                <div onClick={() => onNavigate && onNavigate('user-management')} style={navItemStyle}>
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                                         <circle cx="9" cy="7" r="4" />
-                                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                                         <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                                     </svg>
                                     <span>User Management</span>
@@ -302,100 +411,195 @@ export default function Customers({ onNavigate, currentUser }) {
                     </nav>
                 </div>
 
-                <div style={{ padding: '16px 20px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', boxSizing: 'border-box' }}>
-                    <div style={{
-                        width: '36px',
-                        height: '36px',
-                        minWidth: '36px',
-                        minHeight: '36px',
-                        flexShrink: 0,
-                        background: avatarColors.bg,
-                        color: avatarColors.text,
-                        fontWeight: 800,
-                        borderRadius: '50%',
+                {/* Footer Profile */}
+                <div
+                    style={{
+                        padding: '16px 20px',
+                        borderTop: '1px solid rgba(255,255,255,0.05)',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '0.82rem',
-                        lineHeight: 1
-                    }}>
-                        {getInitials(loggedInUser.full_name)}
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                        <div style={{ color: '#FFFFFF', fontWeight: 600, fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {loggedInUser.full_name}
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <div
+                            style={{
+                                width: '36px',
+                                height: '36px',
+                                minWidth: '36px',
+                                minHeight: '36px',
+                                flexShrink: 0,
+                                background: avatarColors.bg,
+                                color: avatarColors.text,
+                                fontWeight: 800,
+                                borderRadius: '50%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '0.82rem',
+                                lineHeight: 1,
+                                letterSpacing: '0px',
+                            }}
+                        >
+                            {getInitials(loggedInUser.full_name)}
                         </div>
-                        <span style={{
-                            display: 'inline-block',
-                            background: avatarColors.badgeBg,
-                            color: avatarColors.badgeText,
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            fontSize: '0.62rem',
-                            fontWeight: 800,
-                            lineHeight: 1.2
-                        }}>
-                            {loggedInUser.role.toUpperCase()}
-                        </span>
+                        <div style={{ minWidth: 0 }}>
+                            <div
+                                style={{
+                                    color: '#FFFFFF',
+                                    fontWeight: 600,
+                                    fontSize: '0.82rem',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}
+                            >
+                                {loggedInUser.full_name}
+                            </div>
+                            <span
+                                style={{
+                                    display: 'inline-block',
+                                    background: avatarColors.badgeBg,
+                                    color: avatarColors.badgeText,
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    fontSize: '0.62rem',
+                                    fontWeight: 800,
+                                    lineHeight: 1.2,
+                                }}
+                            >
+                                {loggedInUser.role.toUpperCase()}
+                            </span>
+                        </div>
                     </div>
-                    <button onClick={() => onNavigate('landing')} style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', fontWeight: 500, cursor: 'pointer', flexShrink: 0, padding: '4px' }}>
+
+                    <button
+                        type="button"
+                        onClick={() => onNavigate && onNavigate('landing')}
+                        style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#64748B',
+                            fontSize: '0.78rem',
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                            padding: '4px',
+                        }}
+                    >
                         Logout
                     </button>
                 </div>
             </aside>
 
+            {/* ----------------- MAIN CONTENT AREA ----------------- */}
             <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
-                <header style={{ height: '64px', minHeight: '64px', background: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: '0 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
-                    <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>Customers</h2>
-                    <span style={{
-                        background: avatarColors.badgeBg,
-                        color: avatarColors.badgeText,
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                        fontSize: '0.68rem',
-                        fontWeight: 800
-                    }}>
+                <header
+                    style={{
+                        height: '64px',
+                        minHeight: '64px',
+                        background: '#FFFFFF',
+                        borderBottom: '1px solid #E2E8F0',
+                        padding: '0 32px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
+                        Customers
+                    </h2>
+                    <span
+                        style={{
+                            background: avatarColors.badgeBg,
+                            color: avatarColors.badgeText,
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                        }}
+                    >
                         {loggedInUser.role.toUpperCase()}
                     </span>
                 </header>
 
                 <div style={{ padding: '32px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
                     {!canView ? (
-                        <div style={{ background: '#FFFFFF', border: '1px solid #FECACA', borderRadius: '12px', padding: '40px', textAlign: 'center' }}>
-                            <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>Access Restricted</h3>
-                            <p style={{ color: '#64748B', fontSize: '0.9rem', margin: 0 }}>
+                        <div
+                            style={{
+                                background: '#FFFFFF',
+                                border: '1px solid #FECACA',
+                                borderRadius: '12px',
+                                padding: '40px',
+                                textAlign: 'center',
+                            }}
+                        >
+                            <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>
+                                Access Restricted
+                            </h3>
+                            <p style={{ color: '#64748B', fontSize: '0.88rem', margin: 0 }}>
                                 You do not have permission to view Customer Management. Please contact an Admin to request access.
                             </p>
                         </div>
                     ) : (
                         <>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: '16px', flexWrap: 'wrap' }}>
-                                <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0F172A', margin: 0, letterSpacing: '-0.3px' }}>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    marginBottom: '26px',
+                                    gap: '14px',
+                                    flexWrap: 'wrap',
+                                }}
+                            >
+                                <h1
+                                    style={{
+                                        fontSize: '1.65rem',
+                                        fontWeight: 800,
+                                        color: '#0F172A',
+                                        margin: 0,
+                                        letterSpacing: '-0.5px',
+                                    }}
+                                >
                                     Customer Management
                                 </h1>
 
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                                    <div style={{ display: 'inline-flex', background: '#F1F5F9', padding: '4px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                                    <div
+                                        style={{
+                                            display: 'inline-flex',
+                                            background: '#F1F5F9',
+                                            padding: '3px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #E2E8F0',
+                                        }}
+                                    >
                                         {[
                                             { key: 'Active', label: `Active (${activeCount})` },
                                             { key: 'Inactive', label: `Inactive (${inactiveCount})` },
-                                            { key: 'All', label: `All (${allCount})` }
+                                            { key: 'All', label: `All (${allCount})` },
                                         ].map((tab) => {
                                             const isSelected = activeTab === tab.key;
                                             return (
                                                 <button
                                                     key={tab.key}
+                                                    type="button"
                                                     onClick={() => setActiveTab(tab.key)}
                                                     style={{
-                                                        padding: '6px 14px',
+                                                        height: '32px',
+                                                        padding: '0 13px',
                                                         borderRadius: '6px',
                                                         border: 'none',
                                                         fontSize: '0.8rem',
                                                         fontWeight: isSelected ? 700 : 500,
                                                         background: isSelected ? '#FFFFFF' : 'transparent',
                                                         color: isSelected ? '#0F172A' : '#64748B',
-                                                        boxShadow: isSelected ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                                                        cursor: 'pointer'
+                                                        boxShadow: isSelected ? '0 1px 2px rgba(15, 23, 42, 0.06)' : 'none',
+                                                        cursor: 'pointer',
                                                     }}
                                                 >
                                                     {tab.label}
@@ -410,110 +614,163 @@ export default function Customers({ onNavigate, currentUser }) {
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         style={{
-                                            padding: '8px 14px',
+                                            height: '38px',
+                                            padding: '0 14px',
                                             borderRadius: '8px',
-                                            border: '1px solid #E2E8F0',
+                                            border: '1px solid #CBD5E1',
                                             background: '#FFFFFF',
                                             fontSize: '0.82rem',
                                             color: '#0F172A',
-                                            width: '200px',
-                                            outline: 'none'
+                                            width: '210px',
+                                            outline: 'none',
+                                            boxSizing: 'border-box',
                                         }}
                                     />
 
                                     {canCreate && (
                                         <button
+                                            type="button"
                                             onClick={handleOpenCreate}
                                             style={{
-                                                background: '#1D4ED8',
+                                                height: '38px',
+                                                background: '#2E2A72',
                                                 color: '#FFFFFF',
                                                 border: 'none',
                                                 borderRadius: '8px',
-                                                padding: '8px 16px',
+                                                padding: '0 16px',
                                                 fontSize: '0.82rem',
-                                                fontWeight: 700,
+                                                fontWeight: 600,
                                                 cursor: 'pointer',
-                                                whiteSpace: 'nowrap'
+                                                whiteSpace: 'nowrap',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
                                             }}
                                         >
-                                            + Add Customer
+                                            <span style={{ fontSize: '1rem', lineHeight: 1 }}>+</span>
+                                            <span>Add Customer</span>
                                         </button>
                                     )}
                                 </div>
                             </div>
 
-                            <div style={{ background: '#FFFFFF', borderRadius: '10px', border: '1px solid #E2E8F0', overflow: 'hidden', width: '100%', boxSizing: 'border-box' }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
+                            <div
+                                style={{
+                                    background: '#FFFFFF',
+                                    borderRadius: '12px',
+                                    border: '1px solid #E2E8F0',
+                                    overflow: 'hidden',
+                                    width: '100%',
+                                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                                    boxSizing: 'border-box',
+                                }}
+                            >
+                                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
                                     <thead>
-                                    <tr style={{ background: '#F8FAFC', color: '#64748B', textTransform: 'uppercase', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.4px', borderBottom: '1px solid #E2E8F0' }}>
-                                        <th style={{ padding: '14px 20px' }}>CUST NO</th>
-                                        <th style={{ padding: '14px 20px' }}>CUSTOMER NAME</th>
-                                        <th style={{ padding: '14px 20px' }}>ADDRESS</th>
-                                        <th style={{ padding: '14px 20px' }}>PAY TERMS</th>
-                                        <th style={{ padding: '14px 20px' }}>STATUS</th>
-                                        <th style={{ padding: '14px 20px' }}>STAMP</th>
-                                        {(canEdit || canDelete) && <th style={{ padding: '14px 20px' }}>ACTIONS</th>}
+                                    <tr
+                                        style={{
+                                            background: '#F8FAFC',
+                                            color: '#64748B',
+                                            textTransform: 'uppercase',
+                                            fontSize: '0.7rem',
+                                            fontWeight: 700,
+                                            letterSpacing: '0.04em',
+                                            borderBottom: '1px solid #E2E8F0',
+                                        }}
+                                    >
+                                        <th style={{ padding: '14px 18px' }}>CUST NO</th>
+                                        <th style={{ padding: '14px 18px' }}>CUSTOMER NAME</th>
+                                        <th style={{ padding: '14px 18px' }}>ADDRESS</th>
+                                        <th style={{ padding: '14px 18px' }}>PAY TERMS</th>
+                                        <th style={{ padding: '14px 18px' }}>STATUS</th>
+                                        <th style={{ padding: '14px 18px' }}>STAMP</th>
+                                        {(canEdit || canDelete) && <th style={{ padding: '14px 18px' }}>ACTIONS</th>}
                                     </tr>
                                     </thead>
                                     <tbody>
-                                    {filteredCustomers.map((cust, index) => {
+                                    {filteredCustomers.map((cust) => {
                                         const isInactive = cust.status?.toLowerCase() === 'inactive';
                                         return (
-                                            <tr key={`${cust.id}-${index}`} style={{ borderBottom: '1px solid #F1F5F9', background: isInactive ? '#FAFAFA' : '#FFFFFF' }}>
-                                                <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A' }}>{cust.id}</td>
-                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500 }}>{cust.name}</td>
-                                                <td style={{ padding: '16px 20px', color: '#334155' }}>{cust.address}</td>
-                                                <td style={{ padding: '16px 20px', color: '#334155' }}>{cust.pay_terms}</td>
-                                                <td style={{ padding: '16px 20px' }}>
-                                                    <span style={{
-                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                        color: isInactive ? '#B91C1C' : '#15803D',
-                                                        padding: '3px 10px',
-                                                        borderRadius: '999px',
-                                                        fontSize: '0.72rem',
-                                                        fontWeight: 700
-                                                    }}>
-                                                        {cust.status}
-                                                    </span>
+                                            <tr
+                                                key={cust.id}
+                                                style={{
+                                                    borderBottom: '1px solid #F1F5F9',
+                                                    background: isInactive ? '#FAFAFA' : '#FFFFFF',
+                                                }}
+                                            >
+                                                <td style={{ padding: '16px 18px', fontWeight: 700, color: '#0F172A' }}>
+                                                    {cust.id}
                                                 </td>
-                                                <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '180px', lineHeight: 1.4 }}>
+                                                <td style={{ padding: '16px 18px', color: '#0F172A', fontWeight: 500 }}>
+                                                    {cust.name}
+                                                </td>
+                                                <td style={{ padding: '16px 18px', color: '#64748B' }}>
+                                                    {cust.address}
+                                                </td>
+                                                <td style={{ padding: '16px 18px', color: '#0F172A', fontWeight: 600 }}>
+                                                    {cust.pay_terms}
+                                                </td>
+                                                <td style={{ padding: '16px 18px' }}>
+                                                        <span
+                                                            style={{
+                                                                background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                color: isInactive ? '#B91C1C' : '#15803D',
+                                                                padding: '4px 10px',
+                                                                borderRadius: '999px',
+                                                                fontSize: '0.72rem',
+                                                                fontWeight: 700,
+                                                            }}
+                                                        >
+                                                            {cust.status}
+                                                        </span>
+                                                </td>
+                                                <td
+                                                    style={{
+                                                        padding: '16px 18px',
+                                                        color: '#64748B',
+                                                        fontSize: '0.75rem',
+                                                        maxWidth: '210px',
+                                                        lineHeight: 1.4,
+                                                    }}
+                                                >
                                                     {cust.stamp}
                                                 </td>
                                                 {(canEdit || canDelete) && (
-                                                    <td style={{ padding: '16px 20px' }}>
+                                                    <td style={{ padding: '16px 18px' }}>
                                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                                             {canEdit && (
-                                                                <button onClick={() => handleOpenEdit(cust)} style={rowActionBtnStyle}>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleOpenEdit(cust)}
+                                                                    style={rowActionBtnStyle}
+                                                                >
                                                                     Edit
                                                                 </button>
                                                             )}
-                                                            {isInactive ? (
-                                                                (canDelete || canEdit) && (
-                                                                    <button
-                                                                        onClick={() => openRestoreModal(cust)}
-                                                                        style={{
-                                                                            ...rowActionBtnStyle,
-                                                                            borderColor: '#86EFAC',
-                                                                            background: '#F0FDF4',
-                                                                            color: '#15803D'
-                                                                        }}
-                                                                    >
-                                                                        Restore
-                                                                    </button>
-                                                                )
-                                                            ) : (
-                                                                canDelete && (
-                                                                    <button
-                                                                        onClick={() => openSoftDeleteModal(cust)}
-                                                                        style={{
-                                                                            ...rowActionBtnStyle,
-                                                                            borderColor: '#FECACA',
-                                                                            color: '#B91C1C'
-                                                                        }}
-                                                                    >
-                                                                        Delete
-                                                                    </button>
-                                                                )
+
+                                                            {!isInactive && canDelete && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openSoftDeleteModal(cust)}
+                                                                    style={rowActionBtnStyle}
+                                                                >
+                                                                    Delete
+                                                                </button>
+                                                            )}
+
+                                                            {isInactive && (canDelete || canEdit) && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openRestoreModal(cust)}
+                                                                    style={{
+                                                                        ...rowActionBtnStyle,
+                                                                        borderColor: '#86EFAC',
+                                                                        background: '#F0FDF4',
+                                                                        color: '#15803D',
+                                                                    }}
+                                                                >
+                                                                    Restore
+                                                                </button>
                                                             )}
                                                         </div>
                                                     </td>
@@ -521,32 +778,39 @@ export default function Customers({ onNavigate, currentUser }) {
                                             </tr>
                                         );
                                     })}
+                                    {filteredCustomers.length === 0 && (
+                                        <tr>
+                                            <td colSpan="7" style={{ padding: '32px', textAlign: 'center', color: '#94A3B8' }}>
+                                                No customers found.
+                                            </td>
+                                        </tr>
+                                    )}
                                     </tbody>
                                 </table>
                             </div>
                         </>
                     )}
                 </div>
+
+                <CustomerFormModal
+                    isOpen={isFormOpen}
+                    onClose={() => setIsFormOpen(false)}
+                    mode={formMode}
+                    customer={editingCustomer}
+                    nextCustNo={getNextCustNo()}
+                    currentUserName={loggedInUser.full_name}
+                    onSave={handleSaveCustomer}
+                />
+
+                <ConfirmActionModal
+                    isOpen={confirmModal.isOpen}
+                    actionType={confirmModal.actionType}
+                    customer={confirmModal.customer}
+                    isLoading={isActionLoading}
+                    onCancel={() => setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
+                    onConfirm={handleConfirmStatusAction}
+                />
             </main>
-
-            <CustomerFormModal
-                isOpen={isFormOpen}
-                mode={formMode}
-                customer={editingCustomer}
-                nextCustNo={getNextCustNo()}
-                actorName={loggedInUser.full_name}
-                onClose={() => setIsFormOpen(false)}
-                onSave={handleSaveCustomer}
-            />
-
-            <ConfirmActionModal
-                isOpen={confirmModal.isOpen}
-                actionType={confirmModal.actionType}
-                customer={confirmModal.customer}
-                isProcessing={isActionLoading}
-                onClose={() => setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
-                onConfirm={handleConfirmStatusAction}
-            />
         </div>
     );
 }
