@@ -54,14 +54,14 @@ export function PriceHistoryModal({
                     effective_date: '2026-06-01',
                     unit_price: basePrice,
                     status: 'Active',
-                    stamp: product.stamp || `CREATED system 2026-06-01 8:00 AM`
+                    stamp: product.stamp || 'CREATED system 2026-06-01 8:00 AM'
                 },
                 {
                     id: `${product.id}-PH-2`,
                     effective_date: '2026-01-01',
                     unit_price: Math.max(0, Number((basePrice * 0.9).toFixed(2))),
                     status: 'Active',
-                    stamp: `CREATED system 2026-01-01 8:00 AM`
+                    stamp: 'CREATED system 2026-01-01 8:00 AM'
                 }
             ];
 
@@ -83,10 +83,14 @@ export function PriceHistoryModal({
     const allCount = entries.length;
 
     const filteredEntries = useMemo(() => {
-        return entries.filter((item) => {
-            if (activeTab === 'All') return true;
-            return item.status?.toLowerCase() === activeTab.toLowerCase();
-        });
+        const list = Array.isArray(entries) ? entries : [];
+        const byTab = activeTab === 'All'
+            ? list
+            : list.filter((item) => item.status?.toLowerCase() === activeTab.toLowerCase());
+
+        return [...byTab].sort((a, b) =>
+            String(b.effective_date || '').localeCompare(String(a.effective_date || ''))
+        );
     }, [entries, activeTab]);
 
     if (!isOpen || !product) return null;
@@ -98,8 +102,15 @@ export function PriceHistoryModal({
 
     const syncCurrentPrice = (nextEntries) => {
         if (!onUpdateProductPrice) return;
-        const latestActive = nextEntries.find((item) => item.status?.toLowerCase() === 'active');
-        onUpdateProductPrice(product.id, latestActive ? Number(latestActive.unit_price) : null, nextEntries);
+        const sortedActive = [...nextEntries]
+            .filter((item) => item.status?.toLowerCase() === 'active')
+            .sort((a, b) => String(b.effective_date || '').localeCompare(String(a.effective_date || '')));
+        const latestActive = sortedActive[0];
+        onUpdateProductPrice(
+            product.id,
+            latestActive ? Number(latestActive.unit_price) : null,
+            nextEntries
+        );
     };
 
     const openAddPrice = () => {
@@ -129,16 +140,14 @@ export function PriceHistoryModal({
 
     const handleSavePriceEntry = (e) => {
         e.preventDefault();
-        if (editingEntry && !allowEditPrice) return;
-        if (!editingEntry && !allowAddPrice) return;
-
         const priceNum = Number(formValues.unit_price);
+
         if (!formValues.effective_date) {
-            setFormError('Effective date is required.');
+            setFormError('Piliin ang effective date.');
             return;
         }
-        if (formValues.unit_price === '' || isNaN(priceNum) || priceNum < 0) {
-            setFormError('Enter a valid non-negative unit price.');
+        if (!Number.isFinite(priceNum) || priceNum <= 0) {
+            setFormError('Maglagay ng valid na presyong mas mataas sa 0.');
             return;
         }
 
@@ -191,7 +200,6 @@ export function PriceHistoryModal({
     return (
         <div style={backdropStyle}>
             <div style={modalCardStyle}>
-                {/* Header */}
                 <div style={headerStyle}>
                     <div>
                         <h3 style={titleStyle}>Price History — {product.id}</h3>
@@ -209,7 +217,6 @@ export function PriceHistoryModal({
                     </button>
                 </div>
 
-                {/* Filter Tabs + Add Price */}
                 <div style={toolbarStyle}>
                     <div style={tabGroupStyle}>
                         {[
@@ -252,7 +259,6 @@ export function PriceHistoryModal({
                     )}
                 </div>
 
-                {/* Inline Add/Edit Price Form */}
                 {isEditorOpen && (
                     <form onSubmit={handleSavePriceEntry} style={editorBoxStyle}>
                         <div style={editorGridStyle}>
@@ -297,7 +303,7 @@ export function PriceHistoryModal({
                                 onClick={() => setIsEditorOpen(false)}
                                 style={smallBtnStyle}
                             >
-                                Cancel
+                                Cancel Edit
                             </button>
                             <button
                                 type="submit"
@@ -309,7 +315,6 @@ export function PriceHistoryModal({
                     </form>
                 )}
 
-                {/* History Table */}
                 <div style={tableWrapperStyle}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
                         <thead>
@@ -378,16 +383,6 @@ export function PriceHistoryModal({
                                 </tr>
                             );
                         })}
-                        {filteredEntries.length === 0 && (
-                            <tr>
-                                <td
-                                    colSpan={(allowEditPrice || allowDeletePrice) ? 5 : 4}
-                                    style={{ padding: '28px', textAlign: 'center', color: '#94A3B8' }}
-                                >
-                                    No price history entries found.
-                                </td>
-                            </tr>
-                        )}
                         </tbody>
                     </table>
                 </div>

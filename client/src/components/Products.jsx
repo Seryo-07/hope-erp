@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ProductFormModal } from './ProductFormModal';
+import { PriceHistoryModal } from './PriceHistoryModal';
+import { ConfirmActionModal } from './ConfirmActionModal';
 
 const navItemStyle = {
     padding: '10px 12px',
@@ -39,10 +41,12 @@ const rowActionBtnStyle = {
     fontWeight: 600,
     color: '#334155',
     cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    lineHeight: 1.2,
     display: 'inline-flex',
     alignItems: 'center',
     gap: '5px',
-    whiteSpace: 'nowrap'
+    boxSizing: 'border-box',
 };
 
 export default function Products({ onNavigate, currentUser, onOpenPriceHistory }) {
@@ -57,27 +61,11 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
 
-    const hasExplicitProductRights =
-        loggedInUser.rights &&
-        typeof loggedInUser.rights === 'object' &&
-        loggedInUser.rights.products &&
-        typeof loggedInUser.rights.products === 'object';
-
-    const productRights = hasExplicitProductRights ? loggedInUser.rights.products : {};
-
-    const resolveActionRight = (actionKey, defaultWhenNoRights) => {
-        if (isSuperadmin) return true;
-        if (hasExplicitProductRights && typeof productRights[actionKey] === 'boolean') {
-            return productRights[actionKey];
-        }
-        if (isAdmin) return defaultWhenNoRights;
-        return Boolean(productRights[actionKey]);
-    };
-
-    const canView = resolveActionRight('view', true);
-    const canCreate = resolveActionRight('create', true);
-    const canEdit = resolveActionRight('edit', true);
-    const canDelete = resolveActionRight('delete', true);
+    const productRights = loggedInUser.rights?.products || {};
+    const canView = isSuperadmin || isAdmin || productRights.view !== false;
+    const canCreate = isSuperadmin || isAdmin || Boolean(productRights.create);
+    const canEdit = isSuperadmin || isAdmin || Boolean(productRights.edit);
+    const canDelete = isSuperadmin || isAdmin || Boolean(productRights.delete);
 
     const [products, setProducts] = useState([
         { id: 'P-001', name: 'Ergonomic Office Chair', category: 'Furniture', unit_price: 4500.00, stock: 24, status: 'Active', stamp: 'CREATED system 2026-10-01 9:15 AM' },
@@ -91,11 +79,14 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
     const [selectedCategory, setSelectedCategory] = useState('All');
     const [searchQuery, setSearchQuery] = useState('');
 
-    // Create / Edit Modal States
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState('create');
     const [editingProduct, setEditingProduct] = useState(null);
-    const [historyProduct, setHistoryProduct] = useState(null);
+    const [priceHistoryTarget, setPriceHistoryTarget] = useState(null);
+
+    const [statusTargetProduct, setStatusTargetProduct] = useState(null);
+    const [nextStatusValue, setNextStatusValue] = useState('Inactive');
+    const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
 
     useEffect(() => {
         const fetchProducts = async () => {
@@ -113,6 +104,19 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
         };
         if (canView) fetchProducts();
     }, [canView]);
+
+    const formatStamp = (actionType) => {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        let hours = now.getHours();
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        const actor = loggedInUser.full_name?.trim().split(' ')[0].toLowerCase() || 'user';
+        return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
+    };
 
     const getNextProdNo = () => {
         const maxNum = products.reduce((max, p) => {
@@ -139,21 +143,64 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
 
     const handleOpenHistory = (prod) => {
         if (prod.status?.toLowerCase() === 'inactive') return;
-        setHistoryProduct(prod);
+        setPriceHistoryTarget(prod);
+        onOpenPriceHistory?.(prod);
     };
 
     const handleSaveProduct = (savedProduct, mode) => {
         if (mode === 'edit') {
-            setProducts(products.map((p) => (p.id === savedProduct.id ? savedProduct : p)));
+            setProducts((prev) => prev.map((p) => (p.id === savedProduct.id ? savedProduct : p)));
         } else {
-            setProducts([...products, savedProduct]);
+            setProducts((prev) => [...prev, savedProduct]);
         }
     };
 
-    const categories = ['All', ...Array.from(new Set(products.map(p => p.category).filter(Boolean)))];
+    const handleUpdateProductPriceFromHistory = (productId, nextPrice, nextHistory) => {
+        const stamp = formatStamp('EDITED');
+        setProducts((prev) =>
+            prev.map((item) => {
+                if (item.id !== productId) return item;
+                const updated = {
+                    ...item,
+                    unit_price: nextPrice !== null && nextPrice !== undefined ? nextPrice : item.unit_price,
+                    priceHistory: nextHistory,
+                    stamp
+                };
+                setPriceHistoryTarget((currentTarget) =>
+                    currentTarget?.id === productId ? updated : currentTarget
+                );
+                return updated;
+            })
+        );
+    };
 
-    const activeCount = products.filter(p => p.status?.toLowerCase() === 'active').length;
-    const inactiveCount = products.filter(p => p.status?.toLowerCase() === 'inactive').length;
+    const handleStatusToggle = (prod, targetStatus) => {
+        setStatusTargetProduct(prod);
+        setNextStatusValue(targetStatus);
+    };
+
+    const handleConfirmToggleStatus = () => {
+        if (!statusTargetProduct) return;
+        setIsStatusSubmitting(true);
+        const actionType = nextStatusValue === 'Active' ? 'RESTORED' : 'DELETED';
+        const stamp = formatStamp(actionType);
+
+        setProducts((prev) =>
+            prev.map((item) =>
+                item.id === statusTargetProduct.id
+                    ? { ...item, status: nextStatusValue, stamp }
+                    : item
+            )
+        );
+
+        setIsStatusSubmitting(false);
+        setStatusTargetProduct(null);
+    };
+
+    const categories = ['All', ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))];
+
+    const activeCount = products.filter((p) => p.status?.toLowerCase() === 'active').length;
+    const inactiveCount = products.filter((p) => p.status?.toLowerCase() === 'inactive').length;
     const allCount = products.length;
 
     const filteredProducts = products.filter((p) => {
@@ -174,13 +221,16 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
         return matchesTab && matchesCategory && matchesSearch;
     });
 
+    const hasActionsColumn = canEdit || canDelete || !isProductInactive;
+    const isTargetInactive = statusTargetProduct?.status?.toLowerCase() === 'inactive';
+
     const formatCurrency = (amount) => {
         const num = Number(amount) || 0;
         return `₱${num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     };
 
     const getInitials = (name) => {
-        if (!name) return 'JM';
+        if (!name) return isAdmin ? 'MC' : 'JM';
         const parts = name.trim().split(' ').filter(Boolean);
         if (parts.length >= 2) {
             return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -559,101 +609,79 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
                                     Product Management
                                 </h1>
 
-                            {feedbackMessage && (
-                                <div
-                                    style={{
-                                        background: '#ECFDF5',
-                                        border: '1px solid #A7F3D0',
-                                        color: '#065F46',
-                                        padding: '10px 14px',
-                                        borderRadius: '8px',
-                                        fontSize: '0.82rem',
-                                        fontWeight: 600,
-                                        marginBottom: '16px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'space-between',
-                                    }}
-                                >
-                                    <span>{feedbackMessage}</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => setFeedbackMessage('')}
-                                        style={{ background: 'none', border: 'none', color: '#065F46', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem' }}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                                    <div style={{ display: 'inline-flex', background: '#F1F5F9', padding: '4px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                                        {[
+                                            { key: 'Active', label: `Active (${activeCount})` },
+                                            { key: 'Inactive', label: `Inactive (${inactiveCount})` },
+                                            { key: 'All', label: `All (${allCount})` }
+                                        ].map((tab) => {
+                                            const isSelected = activeTab === tab.key;
+                                            return (
+                                                <button
+                                                    type="button"
+                                                    key={tab.key}
+                                                    onClick={() => setActiveTab(tab.key)}
+                                                    style={{
+                                                        padding: '6px 14px',
+                                                        borderRadius: '6px',
+                                                        border: 'none',
+                                                        fontFamily: 'inherit',
+                                                        fontSize: '0.8rem',
+                                                        fontWeight: isSelected ? 700 : 500,
+                                                        background: isSelected ? '#FFFFFF' : 'transparent',
+                                                        color: isSelected ? '#0F172A' : '#64748B',
+                                                        boxShadow: isSelected ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                                                        cursor: 'pointer',
+                                                        whiteSpace: 'nowrap',
+                                                    }}
+                                                >
+                                                    {tab.label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
+                                    <select
+                                        value={selectedCategory}
+                                        onChange={(e) => setSelectedCategory(e.target.value)}
+                                        style={{
+                                            padding: '8px 12px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #E2E8F0',
+                                            background: '#FFFFFF',
+                                            fontFamily: 'inherit',
+                                            fontSize: '0.82rem',
+                                            color: '#0F172A',
+                                            outline: 'none',
+                                            cursor: 'pointer',
+                                        }}
                                     >
-                                        ×
-                                    </button>
-                                </div>
-                            )}
+                                        {categories.map((cat) => (
+                                            <option key={cat} value={cat}>
+                                                {cat === 'All' ? 'All Categories' : cat}
+                                            </option>
+                                        ))}
+                                    </select>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
-                                <div style={{ display: 'inline-flex', background: '#F1F5F9', padding: '4px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                                    {[
-                                        { key: 'Active', label: `Active (${activeCount})` },
-                                        { key: 'Inactive', label: `Inactive (${inactiveCount})` },
-                                        { key: 'All', label: `All (${allCount})` }
-                                    ].map((tab) => {
-                                        const isSelected = activeTab === tab.key;
-                                        return (
-                                            <button
-                                                key={tab.key}
-                                                onClick={() => setActiveTab(tab.key)}
-                                                style={{
-                                                    padding: '6px 14px',
-                                                    borderRadius: '6px',
-                                                    border: 'none',
-                                                    fontSize: '0.8rem',
-                                                    fontWeight: isSelected ? 700 : 500,
-                                                    background: isSelected ? '#FFFFFF' : 'transparent',
-                                                    color: isSelected ? '#0F172A' : '#64748B',
-                                                    boxShadow: isSelected ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                                                    cursor: 'pointer'
-                                                }}
-                                            >
-                                                {tab.label}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-
-                                <select
-                                    value={selectedCategory}
-                                    onChange={(e) => setSelectedCategory(e.target.value)}
-                                    style={{
-                                        padding: '8px 12px',
-                                        borderRadius: '8px',
-                                        border: '1px solid #E2E8F0',
-                                        background: '#FFFFFF',
-                                        fontSize: '0.82rem',
-                                        fontWeight: 500,
-                                        color: '#0F172A',
-                                        outline: 'none',
-                                        cursor: 'pointer'
-                                    }}
-                                >
-                                    {categories.map((cat) => (
-                                        <option key={cat} value={cat}>
-                                            {cat === 'All' ? 'All Categories' : cat}
-                                        </option>
-                                    ))}
-                                </select>
-
-                                <input
-                                    type="text"
-                                    placeholder="Search products..."
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    style={{
-                                        padding: '8px 14px',
-                                        borderRadius: '8px',
-                                        border: '1px solid #E2E8F0',
-                                        background: '#FFFFFF',
-                                        fontSize: '0.82rem',
-                                        color: '#0F172A',
-                                        width: '190px',
-                                        outline: 'none'
-                                    }}
-                                />
+                                    <input
+                                        type="text"
+                                        placeholder="Search products..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        style={{
+                                            padding: '8px 14px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #E2E8F0',
+                                            background: '#FFFFFF',
+                                            fontFamily: 'inherit',
+                                            fontSize: '0.82rem',
+                                            color: '#0F172A',
+                                            width: '200px',
+                                            outline: 'none',
+                                            boxSizing: 'border-box',
+                                        }}
+                                    />
 
                                     {canCreate && (
                                         <button
@@ -693,63 +721,92 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
                                     </tr>
                                     </thead>
                                     <tbody>
-                                    {filteredProducts.map((prod) => {
-                                        const isInactive = isInactiveProduct(prod);
-                                        const isLowStock = prod.stock <= 5;
+                                    {filteredProducts.map((prod, index) => {
+                                        const isInactive = prod.status?.toLowerCase() === 'inactive';
                                         return (
-                                            <tr key={prod.id} style={{ borderBottom: '1px solid #F1F5F9', background: isInactive ? '#FAFAFA' : '#FFFFFF' }}>
-                                                <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>{prod.id}</td>
-                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 600, maxWidth: '190px', lineHeight: 1.4 }}>{prod.name}</td>
-                                                <td style={{ padding: '16px 20px', color: '#64748B', fontWeight: 500 }}>{prod.category}</td>
-                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>{formatCurrency(prod.unit_price)}</td>
-                                                <td style={{ padding: '16px 20px', fontWeight: 600, color: isLowStock ? '#B91C1C' : '#334155' }}>
+                                            <tr
+                                                key={`${prod.id}-${index}`}
+                                                style={{
+                                                    borderBottom: '1px solid #F1F5F9',
+                                                    background: isInactive ? '#FAFAFA' : '#FFFFFF',
+                                                }}
+                                            >
+                                                <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                                    {prod.id}
+                                                </td>
+                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                                    {prod.name}
+                                                </td>
+                                                <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                    {prod.category}
+                                                </td>
+                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                                    {formatCurrency(prod.unit_price)}
+                                                </td>
+                                                <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
                                                     {prod.stock}
                                                 </td>
                                                 <td style={{ padding: '16px 20px' }}>
-                                                    <span style={{
-                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                        color: isInactive ? '#B91C1C' : '#15803D',
-                                                        padding: '3px 10px',
-                                                        borderRadius: '999px',
-                                                        fontSize: '0.72rem',
-                                                        fontWeight: 700
-                                                    }}>
-                                                        {prod.status}
-                                                    </span>
+                                                        <span style={{
+                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                            color: isInactive ? '#B91C1C' : '#15803D',
+                                                            padding: '3px 10px',
+                                                            borderRadius: '999px',
+                                                            fontSize: '0.72rem',
+                                                            fontWeight: 700
+                                                        }}>
+                                                            {prod.status}
+                                                        </span>
                                                 </td>
-                                                <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '170px', lineHeight: 1.4 }}>
+                                                <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
                                                     {prod.stamp}
                                                 </td>
                                                 {hasActionsColumn && (
-                                                    <td style={{ padding: '16px 20px' }}>
+                                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
                                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                            <button
-                                                                onClick={() => handleOpenHistory(prod)}
-                                                                style={rowActionBtnStyle}
-                                                            >
-                                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                                                    <circle cx="12" cy="12" r="9" />
-                                                                    <polyline points="12 7 12 12 15 15" />
-                                                                </svg>
-                                                                <span>History</span>
-                                                            </button>
+                                                            {!isInactive && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleOpenHistory(prod)}
+                                                                    style={rowActionBtnStyle}
+                                                                >
+                                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                                        <circle cx="12" cy="12" r="9" />
+                                                                        <polyline points="12 7 12 12 15 15" />
+                                                                    </svg>
+                                                                    <span>History</span>
+                                                                </button>
+                                                            )}
                                                             {!isInactive && canEdit && (
-                                                                <button onClick={() => handleOpenEdit(prod)} style={rowActionBtnStyle}>
+                                                                <button type="button" onClick={() => handleOpenEdit(prod)} style={rowActionBtnStyle}>
                                                                     Edit
                                                                 </button>
                                                             )}
-                                                            {canDelete && (
-                                                                <button
-                                                                    onClick={() => handleRequestToggleStatus(prod)}
-                                                                    style={{
-                                                                        ...rowActionBtnStyle,
-                                                                        borderColor: isInactive ? '#86EFAC' : '#FECACA',
-                                                                        background: isInactive ? '#F0FDF4' : '#FFFFFF',
-                                                                        color: isInactive ? '#15803D' : '#B91C1C'
-                                                                    }}
-                                                                >
-                                                                    {isInactive ? 'Restore' : 'Delete'}
-                                                                </button>
+                                                            {isInactive ? (
+                                                                (canDelete || canEdit) && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleStatusToggle(prod, 'Active')}
+                                                                        style={{
+                                                                            ...rowActionBtnStyle,
+                                                                            borderColor: '#86EFAC',
+                                                                            background: '#F0FDF4',
+                                                                            color: '#15803D',
+                                                                        }}
+                                                                    >
+                                                                        Restore
+                                                                    </button>
+                                                                )
+                                                            ) : (
+                                                                canDelete && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleStatusToggle(prod, 'Inactive')}
+                                                                        style={rowActionBtnStyle}
+                                                                    >
+                                                                        Delete
+                                                                    </button>
+                                                                )
                                                             )}
                                                         </div>
                                                     </td>
@@ -757,59 +814,51 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
                                             </tr>
                                         );
                                     })}
-                                    {filteredProducts.length === 0 && (
-                                        <tr>
-                                            <td colSpan={hasActionsColumn ? 8 : 7} style={{ padding: '32px', textAlign: 'center', color: '#94A3B8' }}>
-                                                No products found.
-                                            </td>
-                                        </tr>
-                                    )}
                                     </tbody>
                                 </table>
                             </div>
                         </>
                     )}
                 </div>
-
-                <ProductFormModal
-                    isOpen={isFormOpen}
-                    onClose={() => setIsFormOpen(false)}
-                    mode={formMode}
-                    product={editingProduct}
-                    nextProdNo={getNextProdNo()}
-                    currentUserName={loggedInUser.full_name}
-                    canSubmit={formMode === 'edit' ? canEdit : canCreate}
-                    onSave={handleSaveProduct}
-                />
-
-                <PriceHistoryModal
-                    isOpen={Boolean(priceHistoryTarget)}
-                    onClose={() => setPriceHistoryTarget(null)}
-                    product={priceHistoryTarget}
-                    currentUserName={loggedInUser.full_name}
-                    canCreate={canCreate}
-                    canEdit={canEdit}
-                    canDelete={canDelete}
-                    onUpdateProductPrice={handleUpdateProductPriceFromHistory}
-                />
-
-                <ConfirmActionModal
-                    isOpen={Boolean(statusTargetProduct)}
-                    title={isTargetInactive ? 'Restore Product' : 'Delete Product'}
-                    message={
-                        statusTargetProduct
-                            ? isTargetInactive
-                                ? `Are you sure you want to restore ${statusTargetProduct.id} (${statusTargetProduct.name}) back to Active?`
-                                : `Are you sure you want to mark ${statusTargetProduct.id} (${statusTargetProduct.name}) as Inactive? It will remain in the records and can be restored later.`
-                            : ''
-                    }
-                    confirmLabel={isTargetInactive ? 'Restore Product' : 'Delete Product'}
-                    variant={isTargetInactive ? 'success' : 'danger'}
-                    isSubmitting={isStatusSubmitting}
-                    onConfirm={handleConfirmToggleStatus}
-                    onClose={() => !isStatusSubmitting && setStatusTargetProduct(null)}
-                />
             </main>
+
+            <ProductFormModal
+                isOpen={isFormOpen}
+                mode={formMode}
+                product={editingProduct}
+                nextProdNo={getNextProdNo()}
+                actorName={loggedInUser.full_name}
+                onClose={() => setIsFormOpen(false)}
+                onSave={handleSaveProduct}
+            />
+
+            <PriceHistoryModal
+                isOpen={Boolean(priceHistoryTarget)}
+                onClose={() => setPriceHistoryTarget(null)}
+                product={priceHistoryTarget}
+                currentUserName={loggedInUser.full_name}
+                canCreate={canCreate}
+                canEdit={canEdit}
+                canDelete={canDelete}
+                onUpdateProductPrice={handleUpdateProductPriceFromHistory}
+            />
+
+            <ConfirmActionModal
+                isOpen={Boolean(statusTargetProduct)}
+                title={isTargetInactive ? 'Restore Product' : 'Delete Product'}
+                message={
+                    statusTargetProduct
+                        ? isTargetInactive
+                            ? `Are you sure you want to restore ${statusTargetProduct.id} (${statusTargetProduct.name}) back to Active?`
+                            : `Are you sure you want to mark ${statusTargetProduct.id} (${statusTargetProduct.name}) as Inactive? It will remain in the records and can be restored later.`
+                        : ''
+                }
+                confirmLabel={isTargetInactive ? 'Restore Product' : 'Delete Product'}
+                variant={isTargetInactive ? 'success' : 'danger'}
+                isSubmitting={isStatusSubmitting}
+                onConfirm={handleConfirmToggleStatus}
+                onClose={() => !isStatusSubmitting && setStatusTargetProduct(null)}
+            />
         </div>
     );
 }

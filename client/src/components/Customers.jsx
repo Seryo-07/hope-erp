@@ -133,7 +133,7 @@ export default function Customers({ onNavigate, currentUser }) {
     };
 
     const handleOpenEdit = (cust) => {
-        if (!canEdit) return;
+        if (!canEdit || cust.status?.toLowerCase() === 'inactive') return;
         setFormMode('edit');
         setEditingCustomer(cust);
         setIsFormOpen(true);
@@ -748,19 +748,19 @@ export default function Customers({ onNavigate, currentUser }) {
                                                     {cust.pay_terms}
                                                 </td>
                                                 <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                        <span
-                                                            style={{
-                                                                background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                                color: isInactive ? '#B91C1C' : '#15803D',
-                                                                padding: '3px 10px',
-                                                                borderRadius: '999px',
-                                                                fontSize: '0.72rem',
-                                                                fontWeight: 700,
-                                                                display: 'inline-block',
-                                                            }}
-                                                        >
-                                                            {cust.status}
-                                                        </span>
+                                                    <span
+                                                        style={{
+                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                            color: isInactive ? '#B91C1C' : '#15803D',
+                                                            padding: '3px 10px',
+                                                            borderRadius: '999px',
+                                                            fontSize: '0.72rem',
+                                                            fontWeight: 700,
+                                                            display: 'inline-block',
+                                                        }}
+                                                    >
+                                                        {cust.status}
+                                                    </span>
                                                 </td>
                                                 <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
                                                     {cust.stamp}
@@ -768,7 +768,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                                 {(canEdit || canDelete) && (
                                                     <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
                                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                            {canEdit && (
+                                                            {canEdit && !isInactive && (
                                                                 <button type="button" onClick={() => handleOpenEdit(cust)} style={rowActionBtnStyle}>
                                                                     Edit
                                                                 </button>
