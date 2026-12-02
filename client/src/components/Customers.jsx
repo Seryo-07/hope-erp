@@ -10,21 +10,41 @@ const navItemStyle = {
     alignItems: 'center',
     gap: '12px',
     color: '#94A3B8',
-    fontWeight: 500,
-    marginBottom: '4px',
-    boxSizing: 'border-box'
+    marginBottom: '2px'
 };
 
 const rowActionBtnStyle = {
-    padding: '5px 10px',
+    padding: '5px 12px',
     borderRadius: '6px',
     border: '1px solid #E2E8F0',
     background: '#FFFFFF',
     color: '#334155',
+    fontFamily: 'inherit',
     fontSize: '0.75rem',
     fontWeight: 600,
-    cursor: 'pointer'
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    lineHeight: 1.2,
+    boxSizing: 'border-box',
 };
+
+const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ flexShrink: 0 }}
+    >
+        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+        <polyline points="2 17 12 22 22 17" />
+        <polyline points="2 12 12 17 22 12" />
+    </svg>
+);
 
 export default function Customers({ onNavigate, currentUser }) {
     const loggedInUser = currentUser || {
@@ -551,47 +571,12 @@ export default function Customers({ onNavigate, currentUser }) {
                                             </tr>
                                         );
                                     })}
-                                    {filteredCustomers.length === 0 && (
-                                        <tr>
-                                            <td colSpan={hasActionsColumn ? 7 : 6} style={{ padding: '32px', textAlign: 'center', color: '#94A3B8' }}>
-                                                No customers found.
-                                            </td>
-                                        </tr>
-                                    )}
                                     </tbody>
                                 </table>
                             </div>
                         </>
                     )}
                 </div>
-
-                <CustomerFormModal
-                    isOpen={isFormOpen}
-                    onClose={() => setIsFormOpen(false)}
-                    mode={formMode}
-                    customer={editingCustomer}
-                    nextCustNo={getNextCustNo()}
-                    currentUserName={loggedInUser.full_name}
-                    canSubmit={formMode === 'edit' ? canEdit : canCreate}
-                    onSave={handleSaveCustomer}
-                />
-
-                <ConfirmActionModal
-                    isOpen={confirmModal.isOpen}
-                    title={confirmModal.actionType === 'restore' ? 'Restore Customer' : 'Delete Customer'}
-                    message={
-                        confirmModal.customer
-                            ? confirmModal.actionType === 'restore'
-                                ? `Are you sure you want to restore ${confirmModal.customer.id} (${confirmModal.customer.name}) back to Active?`
-                                : `Are you sure you want to mark ${confirmModal.customer.id} (${confirmModal.customer.name}) as Inactive? It will remain in the records and can be restored later.`
-                            : ''
-                    }
-                    confirmLabel={confirmModal.actionType === 'restore' ? 'Restore Customer' : 'Delete Customer'}
-                    variant={confirmModal.actionType === 'restore' ? 'success' : 'danger'}
-                    isSubmitting={isActionLoading}
-                    onConfirm={handleConfirmStatusAction}
-                    onClose={() => !isActionLoading && setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
-                />
             </main>
 
             <CustomerFormModal
