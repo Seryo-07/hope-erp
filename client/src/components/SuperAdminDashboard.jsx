@@ -1,6 +1,71 @@
 import React from 'react';
 
-export default function SuperadminDashboard({ onNavigate, user }) {
+const navItemStyle = {
+    padding: '10px 12px',
+    borderRadius: '8px',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    color: '#94A3B8',
+    fontWeight: 500,
+    marginBottom: '4px',
+    boxSizing: 'border-box',
+};
+
+const quickActionButtonStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+    background: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    borderRadius: '8px',
+    padding: '9px 14px',
+    fontWeight: 600,
+    fontSize: '0.8rem',
+    color: '#1E293B',
+    cursor: 'pointer',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+    whiteSpace: 'nowrap',
+    boxSizing: 'border-box',
+};
+
+const TrendArrowIcon = () => (
+    <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#059669"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ flexShrink: 0 }}
+    >
+        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+        <polyline points="16 7 22 7 22 13" />
+    </svg>
+);
+
+const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ flexShrink: 0 }}
+    >
+        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+        <polyline points="2 17 12 22 22 17" />
+        <polyline points="2 12 12 17 22 12" />
+    </svg>
+);
+
+export function SuperadminDashboard({ onNavigate, user }) {
     const userName = user?.full_name || 'Juan Dela Cruz';
 
     const getInitials = (name) => {
@@ -18,86 +83,151 @@ export default function SuperadminDashboard({ onNavigate, user }) {
             title: 'Total Customers',
             value: '0',
             trend: '+24 this month',
-            icon: (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-                    <polyline points="16 7 22 7 22 13" />
-                </svg>
-            ),
         },
         {
             title: 'Products',
             value: '0',
             trend: '5 new this month',
-            icon: (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-                    <polyline points="16 7 22 7 22 13" />
-                </svg>
-            ),
         },
         {
             title: 'Open Orders',
             value: '0',
             trend: '0% vs last week',
-            icon: (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-                    <polyline points="16 7 22 7 22 13" />
-                </svg>
-            ),
         },
         {
             title: 'Revenue (MTD)',
             value: '$00.00',
             trend: '0% vs last week',
-            icon: (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-                    <polyline points="16 7 22 7 22 13" />
-                </svg>
-            ),
         },
     ];
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', width: '100%', fontFamily: "'Plus Jakarta Sans', sans-serif", background: '#F8FAFC', boxSizing: 'border-box' }}>
-
+        <div
+            style={{
+                display: 'flex',
+                minHeight: '100vh',
+                width: '100%',
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                background: '#F8FAFC',
+                boxSizing: 'border-box',
+            }}
+        >
             {/* ----------------- SIDEBAR (LOCKED 256px) ----------------- */}
-            <aside style={{ width: '256px', minWidth: '256px', maxWidth: '256px', background: '#0B1120', color: '#94A3B8', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flexShrink: 0, boxSizing: 'border-box' }}>
+            <aside
+                style={{
+                    width: '256px',
+                    minWidth: '256px',
+                    maxWidth: '256px',
+                    background: '#0B1120',
+                    color: '#94A3B8',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    flexShrink: 0,
+                    boxSizing: 'border-box',
+                }}
+            >
                 <div>
-                    {/* Logo Header (LOCKED 64px height to match UserManagement & Customers) */}
-                    <div style={{ height: '64px', minHeight: '64px', padding: '0 18px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
+                    {/* Logo Header (LOCKED 64px height) */}
+                    <div
+                        style={{
+                            height: '64px',
+                            minHeight: '64px',
+                            padding: '0 20px',
+                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            boxSizing: 'border-box',
+                        }}
+                    >
                         <div
-                            onClick={() => onNavigate('landing')}
+                            onClick={() => onNavigate && onNavigate('landing')}
                             style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, cursor: 'pointer' }}
                         >
-                            <div style={{ width: '32px', height: '32px', background: '#FFFFFF', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0B1120" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                                    <line x1="12" y1="22.08" x2="12" y2="12" />
-                                </svg>
+                            <div
+                                style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    background: '#4F46E5',
+                                    borderRadius: '8px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <BrandLayersIcon size={16} stroke="#FFFFFF" />
                             </div>
-                            <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}>
+                            <span
+                                style={{
+                                    fontWeight: 800,
+                                    fontSize: '0.95rem',
+                                    color: '#FFFFFF',
+                                    whiteSpace: 'nowrap',
+                                    letterSpacing: '-0.2px',
+                                }}
+                            >
                                 HOPE, Inc. ERP
                             </span>
                         </div>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ cursor: 'pointer', flexShrink: 0 }}>
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#64748B"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            style={{ cursor: 'pointer', flexShrink: 0 }}
+                        >
                             <rect x="3" y="3" width="18" height="18" rx="2" />
                             <line x1="9" y1="3" x2="9" y2="21" />
                         </svg>
                     </div>
 
-                    {/* Nav Links (Matched exact sizing & spacing with Customers) */}
+                    {/* Nav Links */}
                     <nav style={{ padding: '16px 12px', fontSize: '0.86rem', boxSizing: 'border-box' }}>
-                        <div style={{ padding: '4px 12px 10px', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.6px' }}>
+                        <div
+                            style={{
+                                padding: '4px 12px 10px',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                textTransform: 'uppercase',
+                                color: '#64748B',
+                                letterSpacing: '0.6px',
+                            }}
+                        >
                             WORKSPACE
                         </div>
 
                         {/* ACTIVE NAV BOX */}
-                        <div style={{ padding: '10px 12px', background: '#1E293B', borderRadius: '8px', color: '#FFFFFF', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px' }}>
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                        <div
+                            style={{
+                                padding: '10px 12px',
+                                background: '#1E293B',
+                                borderRadius: '8px',
+                                color: '#FFFFFF',
+                                fontWeight: 600,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '12px',
+                                marginBottom: '4px',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                style={{ flexShrink: 0 }}
+                            >
                                 <rect x="3" y="3" width="7" height="7" rx="1" />
                                 <rect x="14" y="3" width="7" height="7" rx="1" />
                                 <rect x="14" y="14" width="7" height="7" rx="1" />
@@ -106,43 +236,61 @@ export default function SuperadminDashboard({ onNavigate, user }) {
                             <span>Dashboard</span>
                         </div>
 
-                        <div
-                            onClick={() => onNavigate('customers')}
-                            style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', fontWeight: 500, marginBottom: '4px' }}
-                        >
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                                <circle cx="12" cy="7" r="4" />
+                        <div onClick={() => onNavigate && onNavigate('customers')} style={navItemStyle}>
+                            <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                style={{ flexShrink: 0 }}
+                            >
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                             </svg>
                             <span>Customers</span>
                         </div>
 
-                        <div
-                            onClick={() => onNavigate('products')}
-                            style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', fontWeight: 500, marginBottom: '4px' }}
-                        >
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                                <line x1="12" y1="22.08" x2="12" y2="12" />
-                            </svg>
+                        <div onClick={() => onNavigate && onNavigate('products')} style={navItemStyle}>
+                            <BrandLayersIcon size={17} stroke="currentColor" />
                             <span>Products</span>
                         </div>
 
-                        <div
-                            style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', fontWeight: 500, marginBottom: '4px' }}
-                        >
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                        <div onClick={() => onNavigate && onNavigate('hr')} style={navItemStyle}>
+                            <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                style={{ flexShrink: 0 }}
+                            >
                                 <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
                                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
                             </svg>
                             <span>Human Resources</span>
                         </div>
 
-                        <div
-                            style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', fontWeight: 500, marginBottom: '4px' }}
-                        >
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                        <div onClick={() => onNavigate && onNavigate('sales')} style={navItemStyle}>
+                            <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                style={{ flexShrink: 0 }}
+                            >
                                 <line x1="18" y1="20" x2="18" y2="10" />
                                 <line x1="12" y1="20" x2="12" y2="4" />
                                 <line x1="6" y1="20" x2="6" y2="14" />
@@ -150,10 +298,18 @@ export default function SuperadminDashboard({ onNavigate, user }) {
                             <span>Sales</span>
                         </div>
 
-                        <div
-                            style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', fontWeight: 500, marginBottom: '18px' }}
-                        >
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                        <div onClick={() => onNavigate && onNavigate('reports')} style={{ ...navItemStyle, marginBottom: '18px' }}>
+                            <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                style={{ flexShrink: 0 }}
+                            >
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                 <polyline points="14 2 14 8 20 8" />
                                 <line x1="16" y1="13" x2="8" y2="13" />
@@ -162,15 +318,31 @@ export default function SuperadminDashboard({ onNavigate, user }) {
                             <span>Reports</span>
                         </div>
 
-                        <div style={{ padding: '4px 12px 10px', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.6px' }}>
+                        <div
+                            style={{
+                                padding: '4px 12px 10px',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                textTransform: 'uppercase',
+                                color: '#64748B',
+                                letterSpacing: '0.6px',
+                            }}
+                        >
                             ADMINISTRATION
                         </div>
 
-                        <div
-                            onClick={() => onNavigate('user-management')}
-                            style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', fontWeight: 500 }}
-                        >
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                        <div onClick={() => onNavigate && onNavigate('user-management')} style={navItemStyle}>
+                            <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                style={{ flexShrink: 0 }}
+                            >
                                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                                 <circle cx="9" cy="7" r="4" />
                                 <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
@@ -181,51 +353,82 @@ export default function SuperadminDashboard({ onNavigate, user }) {
                     </nav>
                 </div>
 
-                {/* Footer Profile (Fixed Avatar Circle matching UserManagement & Customers) */}
-                <div style={{ padding: '16px 18px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', boxSizing: 'border-box' }}>
+                {/* Footer Profile */}
+                <div
+                    style={{
+                        padding: '16px 20px',
+                        borderTop: '1px solid rgba(255,255,255,0.05)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        boxSizing: 'border-box',
+                    }}
+                >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                        <div style={{
-                            width: '38px',
-                            height: '38px',
-                            minWidth: '38px',
-                            minHeight: '38px',
-                            flexShrink: 0,
-                            background: '#FACC15',
-                            color: '#0F172A',
-                            borderRadius: '50%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 800,
-                            fontSize: '0.85rem',
-                            lineHeight: 1,
-                            letterSpacing: '0px'
-                        }}>
+                        <div
+                            style={{
+                                width: '36px',
+                                height: '36px',
+                                minWidth: '36px',
+                                minHeight: '36px',
+                                flexShrink: 0,
+                                background: '#FACC15',
+                                color: '#0F172A',
+                                borderRadius: '50%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontWeight: 800,
+                                fontSize: '0.82rem',
+                                lineHeight: 1,
+                                letterSpacing: '0px',
+                            }}
+                        >
                             {userInitials}
                         </div>
                         <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#F8FAFC', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.25 }}>
+                            <div
+                                style={{
+                                    color: '#FFFFFF',
+                                    fontWeight: 600,
+                                    fontSize: '0.82rem',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}
+                            >
                                 {userName}
                             </div>
-                            <span style={{
-                                display: 'inline-block',
-                                fontSize: '0.62rem',
-                                fontWeight: 800,
-                                background: '#FDE047',
-                                color: '#713F12',
-                                padding: '2px 6px',
-                                borderRadius: '4px',
-                                lineHeight: 1.2,
-                                marginTop: '3px',
-                                letterSpacing: '0.3px'
-                            }}>
+                            <span
+                                style={{
+                                    display: 'inline-block',
+                                    fontSize: '0.62rem',
+                                    fontWeight: 800,
+                                    background: '#FEF08A',
+                                    color: '#854D0E',
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    lineHeight: 1.2,
+                                }}
+                            >
                                 SUPERADMIN
                             </span>
                         </div>
                     </div>
                     <button
-                        onClick={() => onNavigate('landing')}
-                        style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', fontWeight: 500, cursor: 'pointer', flexShrink: 0, padding: '4px' }}
+                        type="button"
+                        onClick={() => onNavigate && onNavigate('landing')}
+                        style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#64748B',
+                            fontSize: '0.78rem',
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                            padding: '4px',
+                        }}
                     >
                         Logout
                     </button>
@@ -234,26 +437,81 @@ export default function SuperadminDashboard({ onNavigate, user }) {
 
             {/* ----------------- MAIN CONTENT AREA ----------------- */}
             <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
-
                 {/* Top Header (LOCKED 64px height) */}
-                <header style={{ height: '64px', minHeight: '64px', background: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: '0 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
-                    <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>Dashboard</h2>
-                    <span style={{ fontSize: '0.68rem', fontWeight: 800, background: '#FEF08A', color: '#854D0E', padding: '4px 8px', borderRadius: '4px' }}>
+                <header
+                    style={{
+                        height: '64px',
+                        minHeight: '64px',
+                        background: '#FFFFFF',
+                        borderBottom: '1px solid #E2E8F0',
+                        padding: '0 32px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
+                        Dashboard
+                    </h2>
+                    <span
+                        style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            background: '#FEF08A',
+                            color: '#854D0E',
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                        }}
+                    >
                         SUPERADMIN
                     </span>
                 </header>
 
-                {/* Body Content (Matched padding 32px 40px) */}
+                {/* Body Content */}
                 <div style={{ padding: '32px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
-
                     {/* Welcome Text */}
-                    <div style={{ marginBottom: '28px' }}>
-                        <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0F172A', margin: '0 0 4px 0', letterSpacing: '-0.5px' }}>
+                    <div style={{ marginBottom: '24px' }}>
+                        <h1
+                            style={{
+                                fontSize: '1.65rem',
+                                fontWeight: 800,
+                                color: '#0F172A',
+                                margin: '0 0 6px 0',
+                                letterSpacing: '-0.5px',
+                                lineHeight: 1.2,
+                            }}
+                        >
                             Welcome back, {userName}!
                         </h1>
-                        <p style={{ color: '#64748B', fontSize: '0.85rem', margin: 0 }}>
+                        <p style={{ color: '#64748B', fontSize: '0.84rem', margin: 0 }}>
                             You have full system access. You can manage all modules and assign roles to any user.
                         </p>
+                    </div>
+
+                    {/* Quick Actions */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '24px' }}>
+                        <button
+                            type="button"
+                            onClick={() => onNavigate && onNavigate('products')}
+                            style={quickActionButtonStyle}
+                        >
+                            <span>Go to Products</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => onNavigate && onNavigate('customers')}
+                            style={quickActionButtonStyle}
+                        >
+                            <span>Go to Customers</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => onNavigate && onNavigate('user-management')}
+                            style={quickActionButtonStyle}
+                        >
+                            <span>Manage Users</span>
+                        </button>
                     </div>
 
                     {/* Stat Cards Row */}
@@ -265,75 +523,52 @@ export default function SuperadminDashboard({ onNavigate, user }) {
                                     background: '#FFFFFF',
                                     border: '1px solid #E2E8F0',
                                     borderRadius: '12px',
-                                    padding: '22px',
-                                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                                    boxSizing: 'border-box'
+                                    padding: '20px 22px',
+                                    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+                                    boxSizing: 'border-box',
                                 }}
                             >
-                                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '10px' }}>
+                                <div
+                                    style={{
+                                        fontSize: '0.8rem',
+                                        fontWeight: 600,
+                                        color: '#334155',
+                                        marginBottom: '12px',
+                                    }}
+                                >
                                     {card.title}
                                 </div>
-                                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.1, marginBottom: '12px' }}>
+                                <div
+                                    style={{
+                                        fontSize: '2rem',
+                                        fontWeight: 800,
+                                        color: '#0F172A',
+                                        lineHeight: 1.1,
+                                        marginBottom: '12px',
+                                    }}
+                                >
                                     {card.value}
                                 </div>
-                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', fontWeight: 600, color: '#0D9488' }}>
-                                    {card.icon}
+                                <div
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        color: '#059669',
+                                    }}
+                                >
+                                    <TrendArrowIcon />
                                     <span>{card.trend}</span>
                                 </div>
                             </div>
                         ))}
                     </div>
-
-                    {/* Quick Actions Container */}
-                    <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '24px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)', boxSizing: 'border-box' }}>
-                        <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0, marginBottom: '4px' }}>Quick Actions</h3>
-                        <p style={{ fontSize: '0.85rem', color: '#64748B', margin: 0, marginBottom: '20px' }}>Your most-used workspace tasks, one click away.</p>
-
-                        <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-                            <button
-                                onClick={() => onNavigate('customers')}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 18px', fontWeight: 700, fontSize: '0.85rem', color: '#334155', cursor: 'pointer' }}
-                            >
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="8.5" cy="7" r="4" /><line x1="20" y1="8" x2="20" y2="14" /><line x1="23" y1="11" x2="17" y2="11" /></svg>
-                                <span>View Customers</span>
-                            </button>
-                            <button
-                                onClick={() => onNavigate('products')}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 18px', fontWeight: 700, fontSize: '0.85rem', color: '#334155', cursor: 'pointer' }}
-                            >
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" /></svg>
-                                <span>Manage Product</span>
-                            </button>
-                            <button
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 18px', fontWeight: 700, fontSize: '0.85rem', color: '#334155', cursor: 'pointer' }}
-                            >
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><rect x="8" y="2" width="8" height="4" rx="1" ry="1" /></svg>
-                                <span>Human Resources</span>
-                            </button>
-                            <button
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 18px', fontWeight: 700, fontSize: '0.85rem', color: '#334155', cursor: 'pointer' }}
-                            >
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></svg>
-                                <span>Sales Pipeline</span>
-                            </button>
-                            <button
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 18px', fontWeight: 700, fontSize: '0.85rem', color: '#334155', cursor: 'pointer' }}
-                            >
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>
-                                <span>Report</span>
-                            </button>
-                            <button
-                                onClick={() => onNavigate('user-management')}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 18px', fontWeight: 700, fontSize: '0.85rem', color: '#334155', cursor: 'pointer' }}
-                            >
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-                                <span>Manage Users</span>
-                            </button>
-                        </div>
-                    </div>
-
                 </div>
             </main>
         </div>
     );
 }
+
+export default SuperadminDashboard;

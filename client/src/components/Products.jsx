@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { ProductFormModal } from './ProductFormModal';
-import { ConfirmActionModal } from './ConfirmActionModal';
 
 const navItemStyle = {
     padding: '10px 12px',
@@ -12,30 +11,31 @@ const navItemStyle = {
     color: '#94A3B8',
     fontWeight: 500,
     marginBottom: '4px',
-    boxSizing: 'border-box'
+    boxSizing: 'border-box',
 };
 
 const rowActionBtnStyle = {
-    background: '#FFFFFF',
-    border: '1px solid #E2E8F0',
-    borderRadius: '6px',
-    padding: '6px 12px',
-    fontSize: '0.76rem',
-    fontWeight: 600,
-    color: '#334155',
-    cursor: 'pointer',
     display: 'inline-flex',
     alignItems: 'center',
     gap: '5px',
-    whiteSpace: 'nowrap'
+    background: '#FFFFFF',
+    border: '1px solid #CBD5E1',
+    borderRadius: '6px',
+    padding: '4px 10px',
+    fontSize: '0.75rem',
+    fontWeight: 600,
+    color: '#1E293B',
+    cursor: 'pointer',
+    lineHeight: 1.25,
+    whiteSpace: 'nowrap',
 };
 
-export default function Products({ onNavigate, currentUser }) {
+export default function Products({ onNavigate, currentUser, onOpenPriceHistory }) {
     const loggedInUser = currentUser || {
         full_name: 'Jose Marie',
         email: 'superadmin@hope.com',
         role: 'Superadmin',
-        rights: { products: { view: true, create: true, edit: true, delete: true } }
+        rights: { products: { view: true, create: true, edit: true, delete: true } },
     };
 
     const role = loggedInUser.role?.toLowerCase();
@@ -49,12 +49,62 @@ export default function Products({ onNavigate, currentUser }) {
     const canDelete = isSuperadmin || isAdmin || Boolean(productRights.delete);
 
     const [products, setProducts] = useState([
-        { id: 'P-001', name: 'Ergonomic Office Chair', category: 'Furniture', unit_price: 4500.00, stock: 24, status: 'Active', stamp: 'EDITED admin 2026-10-13 1:15 PM' },
-        { id: 'P-002', name: 'Wireless Mechanical Keyboard', category: 'Electronics', unit_price: 2850.00, stock: 42, status: 'Active', stamp: 'CREATED system 2026-10-02 10:15 AM' },
-        { id: 'P-003', name: '27" IPS Monitor', category: 'Electronics', unit_price: 12400.00, stock: 15, status: 'Active', stamp: 'EDITED user1 2026-10-11 2:40 PM' },
-        { id: 'P-004', name: 'Standing Desk Frame', category: 'Furniture', unit_price: 8900.00, stock: 8, status: 'Active', stamp: 'CREATED system 2026-10-03 9:30 AM' },
-        { id: 'P-005', name: 'USB-C Docking Station', category: 'Accessories', unit_price: 3200.00, stock: 31, status: 'Active', stamp: 'CREATED system 2026-10-04 11:00 AM' },
-        { id: 'P-006', name: '27-inch 4K IPS Monitor', category: 'Electronics', unit_price: 16500.00, stock: 0, status: 'Inactive', stamp: 'DELETED system 2026-10-06 3:45 PM' },
+        {
+            id: 'P-001',
+            name: 'Ergonomic Office Chair',
+            category: 'Furniture',
+            unit_price: 4500.00,
+            stock: 24,
+            status: 'Active',
+            stamp: 'EDITED admin 2026-10-13 1:15 PM',
+            history: [
+                'CREATED system 2026-10-01 9:00 AM',
+                'EDITED admin 2026-10-13 1:15 PM',
+            ],
+        },
+        {
+            id: 'P-002',
+            name: 'Wireless Mechanical Keyboard',
+            category: 'Electronics',
+            unit_price: 2850.00,
+            stock: 42,
+            status: 'Active',
+            stamp: 'CREATED system 2026-10-02 10:15 AM',
+            history: ['CREATED system 2026-10-02 10:15 AM'],
+        },
+        {
+            id: 'P-003',
+            name: '27" IPS Monitor',
+            category: 'Electronics',
+            unit_price: 12400.00,
+            stock: 15,
+            status: 'Active',
+            stamp: 'EDITED user1 2026-10-11 2:40 PM',
+            history: [
+                'CREATED system 2026-10-02 11:00 AM',
+                'EDITED user1 2026-10-11 2:40 PM',
+            ],
+        },
+        {
+            id: 'P-004',
+            name: 'Standing Desk Frame',
+            category: 'Furniture',
+            unit_price: 8900.00,
+            stock: 8,
+            status: 'Inactive',
+            stamp: 'CREATED system 2026-10-03 9:30 AM',
+            history: ['CREATED system 2026-10-03 9:30 AM'],
+        },
+        {
+            id: 'P-005',
+            name: 'USB-C Docking Station',
+            category: 'Accessories',
+            unit_price: 3200.00,
+            stock: 31,
+            status: 'Active',
+            stamp: 'CREATED system 2026-10-04 11:00 AM',
+            history: ['CREATED system 2026-10-04 11:00 AM'],
+        },
     ]);
 
     const [activeTab, setActiveTab] = useState('Active');
@@ -65,9 +115,7 @@ export default function Products({ onNavigate, currentUser }) {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState('create');
     const [editingProduct, setEditingProduct] = useState(null);
-
-    const [statusTargetProduct, setStatusTargetProduct] = useState(null);
-    const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
 
     useEffect(() => {
         const fetchProducts = async () => {
@@ -86,6 +134,21 @@ export default function Products({ onNavigate, currentUser }) {
         if (canView) fetchProducts();
     }, [canView]);
 
+    const isInactiveProduct = (prod) => prod?.status?.toLowerCase() === 'inactive';
+
+    const formatStamp = (actionType) => {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        let hours = now.getHours();
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        const actor = loggedInUser.full_name?.trim().split(' ')[0].toLowerCase() || 'user';
+        return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
+    };
+
     const getNextProdNo = () => {
         const maxNum = products.reduce((max, p) => {
             const match = String(p.id).match(/\d+/);
@@ -93,16 +156,6 @@ export default function Products({ onNavigate, currentUser }) {
             return num > max ? num : max;
         }, 0);
         return `P-${String(maxNum + 1).padStart(3, '0')}`;
-    };
-
-    const formatAuditStamp = (actionLabel) => {
-        const actor = (loggedInUser.full_name || 'user').trim().split(' ')[0].toLowerCase();
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-        return `${actionLabel} ${actor} ${yyyy}-${mm}-${dd} ${timeStr}`;
     };
 
     const handleOpenCreate = () => {
@@ -113,70 +166,85 @@ export default function Products({ onNavigate, currentUser }) {
     };
 
     const handleOpenEdit = (prod) => {
-        if (!canEdit) return;
+        if (!canEdit || isInactiveProduct(prod)) return;
         setFormMode('edit');
         setEditingProduct(prod);
         setIsFormOpen(true);
     };
 
-    const handleSaveProduct = (savedProduct, mode) => {
-        if (mode === 'edit') {
-            setProducts(products.map((p) => (p.id === savedProduct.id ? savedProduct : p)));
-            setFeedbackMessage(`Product ${savedProduct.id} updated.`);
-        } else {
-            setProducts([...products, savedProduct]);
-            setFeedbackMessage(`Product ${savedProduct.id} added.`);
+    const handleOpenPriceHistory = (prod) => {
+        if ((!isSuperadmin && !isAdmin) || isInactiveProduct(prod)) return;
+        if (onOpenPriceHistory) {
+            onOpenPriceHistory(prod);
+        } else if (onNavigate) {
+            onNavigate('product-price-history', prod);
         }
     };
 
-    const handleRequestToggleStatus = (prod) => {
-        if (!canDelete) return;
-        setStatusTargetProduct(prod);
+    const handleSaveProduct = (savedProduct, mode) => {
+        const nextStamp = savedProduct.stamp || formatStamp(mode === 'edit' ? 'EDITED' : 'CREATED');
+        const existing = products.find((p) => p.id === savedProduct.id);
+        const nextHistory = [
+            ...(existing?.history || (existing?.stamp ? [existing.stamp] : [])),
+            nextStamp,
+        ];
+
+        const normalizedProduct = {
+            ...savedProduct,
+            stamp: nextStamp,
+            history: nextHistory,
+        };
+
+        if (mode === 'edit') {
+            setProducts(products.map((p) => (p.id === normalizedProduct.id ? normalizedProduct : p)));
+            setFeedbackMessage(`Product ${normalizedProduct.id} updated.`);
+        } else {
+            setProducts([...products, normalizedProduct]);
+            setFeedbackMessage(`Product ${normalizedProduct.id} added.`);
+        }
     };
 
     const handleConfirmToggleStatus = async () => {
-        if (!statusTargetProduct || !canDelete) return;
+        if (!deleteTarget || !canDelete) return;
+        const isInactive = isInactiveProduct(deleteTarget);
+        const nextStatus = isInactive ? 'Active' : 'Inactive';
+        const nextStamp = formatStamp(isInactive ? 'RESTORED' : 'DELETED');
+        const endpoint = isInactive ? 'restore' : 'deactivate';
 
-        const isCurrentlyInactive = statusTargetProduct.status?.toLowerCase() === 'inactive';
-        const nextStatus = isCurrentlyInactive ? 'Active' : 'Inactive';
-        const nextStamp = formatAuditStamp(isCurrentlyInactive ? 'RESTORED' : 'DELETED');
-        const endpointAction = isCurrentlyInactive ? 'restore' : 'deactivate';
-
-        setIsStatusSubmitting(true);
         try {
-            await fetch(`http://localhost:5000/api/products/${encodeURIComponent(statusTargetProduct.id)}/${endpointAction}`, {
+            await fetch(`http://localhost:5000/api/products/${encodeURIComponent(deleteTarget.id)}/${endpoint}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    status: nextStatus,
-                    stamp: nextStamp,
-                    updated_by: loggedInUser.full_name,
-                }),
+                body: JSON.stringify({ status: nextStatus, stamp: nextStamp }),
             });
         } catch (err) {
             console.log('Backend route not yet connected; applying local soft delete/restore state.');
         } finally {
             setProducts((prev) =>
-                prev.map((item) =>
-                    item.id === statusTargetProduct.id
-                        ? { ...item, status: nextStatus, stamp: nextStamp }
-                        : item
+                prev.map((p) =>
+                    p.id === deleteTarget.id
+                        ? {
+                            ...p,
+                            status: nextStatus,
+                            stamp: nextStamp,
+                            history: [...(p.history || (p.stamp ? [p.stamp] : [])), nextStamp],
+                        }
+                        : p
                 )
             );
             setFeedbackMessage(
-                isCurrentlyInactive
-                    ? `Product ${statusTargetProduct.id} (${statusTargetProduct.name}) restored to Active.`
-                    : `Product ${statusTargetProduct.id} (${statusTargetProduct.name}) marked as Inactive.`
+                isInactive
+                    ? `Product ${deleteTarget.id} (${deleteTarget.name}) restored to Active.`
+                    : `Product ${deleteTarget.id} (${deleteTarget.name}) marked as Inactive.`
             );
-            setIsStatusSubmitting(false);
-            setStatusTargetProduct(null);
+            setDeleteTarget(null);
         }
     };
 
-    const categories = ['All', ...Array.from(new Set(products.map(p => p.category).filter(Boolean)))];
+    const categories = ['All', ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))];
 
-    const activeCount = products.filter(p => p.status?.toLowerCase() === 'active').length;
-    const inactiveCount = products.filter(p => p.status?.toLowerCase() === 'inactive').length;
+    const activeCount = products.filter((p) => p.status?.toLowerCase() === 'active').length;
+    const inactiveCount = products.filter((p) => p.status?.toLowerCase() === 'inactive').length;
     const allCount = products.length;
 
     const filteredProducts = products.filter((p) => {
@@ -212,46 +280,131 @@ export default function Products({ onNavigate, currentUser }) {
     };
 
     const getAvatarStyle = () => {
-        if (isSuperadmin) return { bg: '#FACC15', text: '#0F172A', badgeBg: '#FDE047', badgeText: '#713F12' };
+        if (isSuperadmin) return { bg: '#FACC15', text: '#0F172A', badgeBg: '#FEF08A', badgeText: '#854D0E' };
         if (isAdmin) return { bg: '#9333EA', text: '#FFFFFF', badgeBg: '#F3E8FF', badgeText: '#7E22CE' };
         return { bg: '#00C853', text: '#0F172A', badgeBg: '#DCFCE7', badgeText: '#15803D' };
     };
 
     const avatarColors = getAvatarStyle();
-    const isTargetInactive = statusTargetProduct?.status?.toLowerCase() === 'inactive';
+
+    const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={stroke}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ flexShrink: 0 }}
+        >
+            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+            <polyline points="2 17 12 22 22 17" />
+            <polyline points="2 12 12 17 22 12" />
+        </svg>
+    );
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', width: '100%', background: '#F8FAFC', fontFamily: "'Plus Jakarta Sans', sans-serif", boxSizing: 'border-box' }}>
-            <aside style={{ width: '256px', minWidth: '256px', maxWidth: '256px', background: '#0B1120', color: '#94A3B8', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flexShrink: 0, boxSizing: 'border-box' }}>
+        <div
+            style={{
+                display: 'flex',
+                minHeight: '100vh',
+                width: '100%',
+                background: '#F8FAFC',
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                boxSizing: 'border-box',
+            }}
+        >
+            {/* ----------------- SIDEBAR (LOCKED 256px) ----------------- */}
+            <aside
+                style={{
+                    width: '256px',
+                    minWidth: '256px',
+                    maxWidth: '256px',
+                    background: '#0B1120',
+                    color: '#94A3B8',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    flexShrink: 0,
+                    boxSizing: 'border-box',
+                }}
+            >
                 <div>
-                    <div style={{ height: '64px', minHeight: '64px', padding: '0 18px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
+                    <div
+                        style={{
+                            height: '64px',
+                            minHeight: '64px',
+                            padding: '0 20px',
+                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            boxSizing: 'border-box',
+                        }}
+                    >
                         <div
                             onClick={() => onNavigate && onNavigate('landing')}
                             style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, cursor: 'pointer' }}
                         >
-                            <div style={{ width: '32px', height: '32px', background: '#FFFFFF', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0B1120" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                                    <line x1="12" y1="22.08" x2="12" y2="12" />
-                                </svg>
+                            <div
+                                style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    background: '#4F46E5',
+                                    borderRadius: '8px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <BrandLayersIcon size={16} stroke="#FFFFFF" />
                             </div>
-                            <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}>
+                            <span
+                                style={{
+                                    fontWeight: 800,
+                                    fontSize: '0.95rem',
+                                    color: '#FFFFFF',
+                                    whiteSpace: 'nowrap',
+                                    letterSpacing: '-0.2px',
+                                }}
+                            >
                                 HOPE, Inc. ERP
                             </span>
                         </div>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ cursor: 'pointer', flexShrink: 0 }}>
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#64748B"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            style={{ cursor: 'pointer', flexShrink: 0 }}
+                        >
                             <rect x="3" y="3" width="18" height="18" rx="2" />
                             <line x1="9" y1="3" x2="9" y2="21" />
                         </svg>
                     </div>
 
                     <nav style={{ padding: '16px 12px', fontSize: '0.86rem', boxSizing: 'border-box' }}>
-                        <div style={{ padding: '4px 12px 10px', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.6px' }}>
+                        <div
+                            style={{
+                                padding: '4px 12px 10px',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                textTransform: 'uppercase',
+                                color: '#64748B',
+                                letterSpacing: '0.6px',
+                            }}
+                        >
                             WORKSPACE
                         </div>
 
-                        <div onClick={() => onNavigate('dashboard')} style={navItemStyle}>
+                        <div onClick={() => onNavigate && onNavigate('dashboard')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <rect x="3" y="3" width="7" height="7" rx="1" />
                                 <rect x="14" y="3" width="7" height="7" rx="1" />
@@ -261,24 +414,35 @@ export default function Products({ onNavigate, currentUser }) {
                             <span>Dashboard</span>
                         </div>
 
-                        <div onClick={() => onNavigate('customers')} style={navItemStyle}>
+                        <div onClick={() => onNavigate && onNavigate('customers')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                                <circle cx="12" cy="7" r="4" />
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                             </svg>
                             <span>Customers</span>
                         </div>
 
-                        <div style={{ padding: '10px 12px', background: '#1E293B', borderRadius: '8px', color: '#FFFFFF', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px', boxSizing: 'border-box' }}>
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                                <line x1="12" y1="22.08" x2="12" y2="12" />
-                            </svg>
+                        <div
+                            style={{
+                                padding: '10px 12px',
+                                background: '#1E293B',
+                                borderRadius: '8px',
+                                color: '#FFFFFF',
+                                fontWeight: 600,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '12px',
+                                marginBottom: '4px',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            <BrandLayersIcon size={17} stroke="currentColor" />
                             <span>Products</span>
                         </div>
 
-                        <div style={navItemStyle}>
+                        <div onClick={() => onNavigate && onNavigate('hr')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
                                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
@@ -286,7 +450,7 @@ export default function Products({ onNavigate, currentUser }) {
                             <span>Human Resources</span>
                         </div>
 
-                        <div style={navItemStyle}>
+                        <div onClick={() => onNavigate && onNavigate('sales')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <line x1="18" y1="20" x2="18" y2="10" />
                                 <line x1="12" y1="20" x2="12" y2="4" />
@@ -295,7 +459,7 @@ export default function Products({ onNavigate, currentUser }) {
                             <span>Sales</span>
                         </div>
 
-                        <div style={{ ...navItemStyle, marginBottom: '18px' }}>
+                        <div onClick={() => onNavigate && onNavigate('reports')} style={{ ...navItemStyle, marginBottom: '18px' }}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                 <polyline points="14 2 14 8 20 8" />
@@ -307,10 +471,19 @@ export default function Products({ onNavigate, currentUser }) {
 
                         {(isSuperadmin || isAdmin) && (
                             <>
-                                <div style={{ padding: '4px 12px 10px', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.6px' }}>
+                                <div
+                                    style={{
+                                        padding: '4px 12px 10px',
+                                        fontSize: '0.68rem',
+                                        fontWeight: 700,
+                                        textTransform: 'uppercase',
+                                        color: '#64748B',
+                                        letterSpacing: '0.6px',
+                                    }}
+                                >
                                     ADMINISTRATION
                                 </div>
-                                <div onClick={() => onNavigate('user-management')} style={navItemStyle}>
+                                <div onClick={() => onNavigate && onNavigate('user-management')} style={navItemStyle}>
                                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                                         <circle cx="9" cy="7" r="4" />
@@ -324,92 +497,289 @@ export default function Products({ onNavigate, currentUser }) {
                     </nav>
                 </div>
 
-                <div style={{ padding: '16px 18px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', boxSizing: 'border-box' }}>
+                {/* Footer Profile */}
+                <div
+                    style={{
+                        padding: '16px 20px',
+                        borderTop: '1px solid rgba(255,255,255,0.05)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        boxSizing: 'border-box',
+                    }}
+                >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                        <div style={{
-                            width: '38px',
-                            height: '38px',
-                            minWidth: '38px',
-                            minHeight: '38px',
-                            flexShrink: 0,
-                            background: avatarColors.bg,
-                            color: avatarColors.text,
-                            fontWeight: 800,
-                            borderRadius: '50%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '0.85rem',
-                            lineHeight: 1
-                        }}>
+                        <div
+                            style={{
+                                width: '36px',
+                                height: '36px',
+                                minWidth: '36px',
+                                minHeight: '36px',
+                                flexShrink: 0,
+                                background: avatarColors.bg,
+                                color: avatarColors.text,
+                                fontWeight: 800,
+                                borderRadius: '50%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '0.82rem',
+                                lineHeight: 1,
+                                letterSpacing: '0px',
+                            }}
+                        >
                             {getInitials(loggedInUser.full_name)}
                         </div>
                         <div style={{ minWidth: 0 }}>
-                            <div style={{ color: '#F8FAFC', fontWeight: 700, fontSize: '0.85rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.25 }}>
+                            <div
+                                style={{
+                                    color: '#FFFFFF',
+                                    fontWeight: 600,
+                                    fontSize: '0.82rem',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}
+                            >
                                 {loggedInUser.full_name}
                             </div>
-                            <span style={{
-                                display: 'inline-block',
-                                background: avatarColors.badgeBg,
-                                color: avatarColors.badgeText,
-                                padding: '2px 6px',
-                                borderRadius: '4px',
-                                fontSize: '0.62rem',
-                                fontWeight: 800,
-                                lineHeight: 1.2,
-                                marginTop: '3px',
-                                letterSpacing: '0.3px'
-                            }}>
+                            <span
+                                style={{
+                                    display: 'inline-block',
+                                    background: avatarColors.badgeBg,
+                                    color: avatarColors.badgeText,
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    fontSize: '0.62rem',
+                                    fontWeight: 800,
+                                    lineHeight: 1.2,
+                                }}
+                            >
                                 {loggedInUser.role.toUpperCase()}
                             </span>
                         </div>
                     </div>
-                    <button onClick={() => onNavigate('landing')} style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', fontWeight: 500, cursor: 'pointer', flexShrink: 0, padding: '4px' }}>
+
+                    <button
+                        type="button"
+                        onClick={() => onNavigate && onNavigate('landing')}
+                        style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#64748B',
+                            fontSize: '0.78rem',
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                            padding: '4px',
+                        }}
+                    >
                         Logout
                     </button>
                 </div>
             </aside>
 
+            {/* ----------------- MAIN CONTENT AREA ----------------- */}
             <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
-                <header style={{ height: '64px', minHeight: '64px', background: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: '0 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
-                    <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>Products</h2>
-                    <span style={{
-                        background: avatarColors.badgeBg,
-                        color: avatarColors.badgeText,
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                        fontSize: '0.68rem',
-                        fontWeight: 800
-                    }}>
+                <header
+                    style={{
+                        height: '64px',
+                        minHeight: '64px',
+                        background: '#FFFFFF',
+                        borderBottom: '1px solid #E2E8F0',
+                        padding: '0 32px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
+                        Products
+                    </h2>
+                    <span
+                        style={{
+                            background: avatarColors.badgeBg,
+                            color: avatarColors.badgeText,
+                            padding: '3px 8px',
+                            borderRadius: '4px',
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                        }}
+                    >
                         {loggedInUser.role.toUpperCase()}
                     </span>
                 </header>
 
                 <div style={{ padding: '32px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
                     {!canView ? (
-                        <div style={{ background: '#FFFFFF', border: '1px solid #FECACA', borderRadius: '12px', padding: '40px', textAlign: 'center' }}>
-                            <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>Access Restricted</h3>
-                            <p style={{ color: '#64748B', fontSize: '0.9rem', margin: 0 }}>
+                        <div
+                            style={{
+                                background: '#FFFFFF',
+                                border: '1px solid #FECACA',
+                                borderRadius: '12px',
+                                padding: '40px',
+                                textAlign: 'center',
+                            }}
+                        >
+                            <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>
+                                Access Restricted
+                            </h3>
+                            <p style={{ color: '#64748B', fontSize: '0.88rem', margin: 0 }}>
                                 You do not have permission to view Product Management. Please contact an Admin to request access.
                             </p>
                         </div>
                     ) : (
                         <>
-                            <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0F172A', margin: '0 0 20px 0', letterSpacing: '-0.3px' }}>
-                                Product Management
-                            </h1>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '16px',
+                                    flexWrap: 'wrap',
+                                    marginBottom: '26px',
+                                }}
+                            >
+                                <h1
+                                    style={{
+                                        fontSize: '1.85rem',
+                                        fontWeight: 800,
+                                        color: '#0F172A',
+                                        margin: 0,
+                                        letterSpacing: '-0.025em',
+                                        lineHeight: 1.2,
+                                    }}
+                                >
+                                    Product Management
+                                </h1>
+
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                                    <div
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            background: '#F1F5F9',
+                                            padding: '4px',
+                                            borderRadius: '10px',
+                                            border: '1px solid #CBD5E1',
+                                            height: '42px',
+                                            boxSizing: 'border-box',
+                                        }}
+                                    >
+                                        {[
+                                            { key: 'Active', label: `Active (${activeCount})` },
+                                            { key: 'Inactive', label: `Inactive (${inactiveCount})` },
+                                            { key: 'All', label: `All (${allCount})` },
+                                        ].map((tab) => {
+                                            const isSelected = activeTab === tab.key;
+                                            return (
+                                                <button
+                                                    key={tab.key}
+                                                    type="button"
+                                                    onClick={() => setActiveTab(tab.key)}
+                                                    style={{
+                                                        height: '34px',
+                                                        padding: '0 14px',
+                                                        borderRadius: '7px',
+                                                        border: 'none',
+                                                        fontSize: '0.875rem',
+                                                        fontWeight: isSelected ? 700 : 500,
+                                                        background: isSelected ? '#FFFFFF' : 'transparent',
+                                                        color: isSelected ? '#0F172A' : '#64748B',
+                                                        boxShadow: isSelected ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    {tab.label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
+                                    <select
+                                        value={selectedCategory}
+                                        onChange={(e) => setSelectedCategory(e.target.value)}
+                                        style={{
+                                            height: '42px',
+                                            padding: '0 14px',
+                                            borderRadius: '10px',
+                                            border: '1px solid #CBD5E1',
+                                            background: '#FFFFFF',
+                                            fontSize: '0.875rem',
+                                            fontWeight: 500,
+                                            color: '#0F172A',
+                                            outline: 'none',
+                                            cursor: 'pointer',
+                                            boxSizing: 'border-box',
+                                        }}
+                                    >
+                                        {categories.map((cat) => (
+                                            <option key={cat} value={cat}>
+                                                {cat === 'All' ? 'All Categories' : cat}
+                                            </option>
+                                        ))}
+                                    </select>
+
+                                    <input
+                                        type="text"
+                                        placeholder="Search products..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        style={{
+                                            height: '42px',
+                                            padding: '0 16px',
+                                            borderRadius: '10px',
+                                            border: '1px solid #CBD5E1',
+                                            background: '#FFFFFF',
+                                            fontSize: '0.875rem',
+                                            color: '#0F172A',
+                                            width: '250px',
+                                            outline: 'none',
+                                            boxSizing: 'border-box',
+                                        }}
+                                    />
+
+                                    {canCreate && (
+                                        <button
+                                            type="button"
+                                            onClick={handleOpenCreate}
+                                            style={{
+                                                height: '42px',
+                                                background: '#2E2A72',
+                                                color: '#FFFFFF',
+                                                border: 'none',
+                                                borderRadius: '10px',
+                                                padding: '0 18px',
+                                                fontSize: '0.875rem',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                                whiteSpace: 'nowrap',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '8px',
+                                                boxSizing: 'border-box',
+                                            }}
+                                        >
+                                            <span style={{ fontSize: '1.05rem', lineHeight: 1 }}>+</span>
+                                            <span>Add Product</span>
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
 
                             {feedbackMessage && (
                                 <div
                                     style={{
-                                        background: '#ECFDF5',
-                                        border: '1px solid #A7F3D0',
-                                        color: '#065F46',
+                                        marginBottom: '16px',
                                         padding: '10px 14px',
                                         borderRadius: '8px',
+                                        background: '#EEF2FF',
+                                        border: '1px solid #C7D2FE',
+                                        color: '#312E81',
                                         fontSize: '0.82rem',
                                         fontWeight: 600,
-                                        marginBottom: '16px',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'space-between',
@@ -419,181 +789,153 @@ export default function Products({ onNavigate, currentUser }) {
                                     <button
                                         type="button"
                                         onClick={() => setFeedbackMessage('')}
-                                        style={{ background: 'none', border: 'none', color: '#065F46', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem' }}
+                                        style={{
+                                            background: 'none',
+                                            border: 'none',
+                                            color: '#312E81',
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            padding: '0 4px',
+                                        }}
                                     >
                                         ×
                                     </button>
                                 </div>
                             )}
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
-                                <div style={{ display: 'inline-flex', background: '#F1F5F9', padding: '4px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                                    {[
-                                        { key: 'Active', label: `Active (${activeCount})` },
-                                        { key: 'Inactive', label: `Inactive (${inactiveCount})` },
-                                        { key: 'All', label: `All (${allCount})` }
-                                    ].map((tab) => {
-                                        const isSelected = activeTab === tab.key;
-                                        return (
-                                            <button
-                                                key={tab.key}
-                                                onClick={() => setActiveTab(tab.key)}
-                                                style={{
-                                                    padding: '6px 14px',
-                                                    borderRadius: '6px',
-                                                    border: 'none',
-                                                    fontSize: '0.8rem',
-                                                    fontWeight: isSelected ? 700 : 500,
-                                                    background: isSelected ? '#FFFFFF' : 'transparent',
-                                                    color: isSelected ? '#0F172A' : '#64748B',
-                                                    boxShadow: isSelected ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                                                    cursor: 'pointer'
-                                                }}
-                                            >
-                                                {tab.label}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-
-                                <select
-                                    value={selectedCategory}
-                                    onChange={(e) => setSelectedCategory(e.target.value)}
-                                    style={{
-                                        padding: '8px 12px',
-                                        borderRadius: '8px',
-                                        border: '1px solid #E2E8F0',
-                                        background: '#FFFFFF',
-                                        fontSize: '0.82rem',
-                                        fontWeight: 500,
-                                        color: '#0F172A',
-                                        outline: 'none',
-                                        cursor: 'pointer'
-                                    }}
-                                >
-                                    {categories.map((cat) => (
-                                        <option key={cat} value={cat}>
-                                            {cat === 'All' ? 'All Categories' : cat}
-                                        </option>
-                                    ))}
-                                </select>
-
-                                <input
-                                    type="text"
-                                    placeholder="Search products..."
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    style={{
-                                        padding: '8px 14px',
-                                        borderRadius: '8px',
-                                        border: '1px solid #E2E8F0',
-                                        background: '#FFFFFF',
-                                        fontSize: '0.82rem',
-                                        color: '#0F172A',
-                                        width: '190px',
-                                        outline: 'none'
-                                    }}
-                                />
-
-                                {canCreate && (
-                                    <button
-                                        onClick={handleOpenCreate}
-                                        style={{
-                                            background: '#312E81',
-                                            color: '#FFFFFF',
-                                            border: 'none',
-                                            borderRadius: '8px',
-                                            padding: '9px 16px',
-                                            fontSize: '0.82rem',
-                                            fontWeight: 700,
-                                            cursor: 'pointer',
-                                            whiteSpace: 'nowrap',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '6px'
-                                        }}
-                                    >
-                                        <span>+ Add Product</span>
-                                    </button>
-                                )}
-                            </div>
-
-                            <div style={{ background: '#FFFFFF', borderRadius: '10px', border: '1px solid #E2E8F0', overflow: 'hidden', width: '100%', boxSizing: 'border-box' }}>
+                            <div
+                                style={{
+                                    background: '#FFFFFF',
+                                    borderRadius: '12px',
+                                    border: '1px solid #E2E8F0',
+                                    overflow: 'hidden',
+                                    width: '100%',
+                                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                                    boxSizing: 'border-box',
+                                }}
+                            >
                                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
                                     <thead>
-                                    <tr style={{ background: '#F8FAFC', color: '#64748B', textTransform: 'uppercase', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.4px', borderBottom: '1px solid #E2E8F0' }}>
-                                        <th style={{ padding: '14px 20px' }}>PROD NO</th>
-                                        <th style={{ padding: '14px 20px' }}>PRODUCT NAME</th>
-                                        <th style={{ padding: '14px 20px' }}>CATEGORY</th>
-                                        <th style={{ padding: '14px 20px' }}>UNIT PRICE</th>
-                                        <th style={{ padding: '14px 20px' }}>STOCK</th>
-                                        <th style={{ padding: '14px 20px' }}>STATUS</th>
-                                        <th style={{ padding: '14px 20px' }}>STAMP</th>
-                                        {(canEdit || canDelete) && <th style={{ padding: '14px 20px' }}>ACTIONS</th>}
+                                    <tr
+                                        style={{
+                                            background: '#F8FAFC',
+                                            color: '#64748B',
+                                            textTransform: 'uppercase',
+                                            fontSize: '0.68rem',
+                                            fontWeight: 700,
+                                            letterSpacing: '0.04em',
+                                            borderBottom: '1px solid #E2E8F0',
+                                        }}
+                                    >
+                                        <th style={{ padding: '13px 18px' }}>PROD NO</th>
+                                        <th style={{ padding: '13px 18px' }}>PRODUCT NAME</th>
+                                        <th style={{ padding: '13px 18px' }}>CATEGORY</th>
+                                        <th style={{ padding: '13px 18px' }}>UNIT PRICE</th>
+                                        <th style={{ padding: '13px 18px' }}>STOCK</th>
+                                        <th style={{ padding: '13px 18px' }}>STATUS</th>
+                                        <th style={{ padding: '13px 18px' }}>STAMP</th>
+                                        <th style={{ padding: '13px 18px' }}>ACTIONS</th>
                                     </tr>
                                     </thead>
                                     <tbody>
                                     {filteredProducts.map((prod) => {
-                                        const isInactive = prod.status?.toLowerCase() === 'inactive';
-                                        const isLowStock = prod.stock <= 5;
+                                        const isInactive = isInactiveProduct(prod);
                                         return (
-                                            <tr key={prod.id} style={{ borderBottom: '1px solid #F1F5F9', background: isInactive ? '#FAFAFA' : '#FFFFFF' }}>
-                                                <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>{prod.id}</td>
-                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 600, maxWidth: '190px', lineHeight: 1.4 }}>{prod.name}</td>
-                                                <td style={{ padding: '16px 20px', color: '#64748B', fontWeight: 500 }}>{prod.category}</td>
-                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>{formatCurrency(prod.unit_price)}</td>
-                                                <td style={{ padding: '16px 20px', fontWeight: 600, color: isLowStock ? '#B91C1C' : '#334155' }}>
+                                            <tr
+                                                key={prod.id}
+                                                style={{
+                                                    borderBottom: '1px solid #F1F5F9',
+                                                    background: isInactive ? '#FAFAFA' : '#FFFFFF',
+                                                }}
+                                            >
+                                                <td style={{ padding: '16px 18px', fontWeight: 700, color: '#0F172A' }}>
+                                                    {prod.id}
+                                                </td>
+                                                <td style={{ padding: '16px 18px', color: '#0F172A', fontWeight: 500 }}>
+                                                    {prod.name}
+                                                </td>
+                                                <td style={{ padding: '16px 18px', color: '#64748B' }}>
+                                                    {prod.category}
+                                                </td>
+                                                <td style={{ padding: '16px 18px', color: '#0F172A', fontWeight: 600 }}>
+                                                    {formatCurrency(prod.unit_price)}
+                                                </td>
+                                                <td style={{ padding: '16px 18px', color: '#0F172A', fontWeight: 600 }}>
                                                     {prod.stock}
                                                 </td>
-                                                <td style={{ padding: '16px 20px' }}>
-                                                        <span style={{
-                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                            padding: '3px 10px',
-                                                            borderRadius: '999px',
-                                                            fontSize: '0.72rem',
-                                                            fontWeight: 700
-                                                        }}>
+                                                <td style={{ padding: '16px 18px' }}>
+                                                        <span
+                                                            style={{
+                                                                background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                color: isInactive ? '#B91C1C' : '#15803D',
+                                                                padding: '3px 10px',
+                                                                borderRadius: '999px',
+                                                                fontSize: '0.72rem',
+                                                                fontWeight: 700,
+                                                            }}
+                                                        >
                                                             {prod.status}
                                                         </span>
                                                 </td>
-                                                <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '170px', lineHeight: 1.4 }}>
+                                                <td
+                                                    style={{
+                                                        padding: '16px 18px',
+                                                        color: '#64748B',
+                                                        fontSize: '0.74rem',
+                                                        maxWidth: '210px',
+                                                        lineHeight: 1.4,
+                                                    }}
+                                                >
                                                     {prod.stamp}
                                                 </td>
-                                                {(canEdit || canDelete) && (
-                                                    <td style={{ padding: '16px 20px' }}>
-                                                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                <td style={{ padding: '16px 18px' }}>
+                                                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                                        {!isInactive && (isSuperadmin || isAdmin) && (
                                                             <button
-                                                                onClick={() => alert(`Product history for ${prod.id} coming soon.`)}
+                                                                type="button"
+                                                                onClick={() => handleOpenPriceHistory(prod)}
                                                                 style={rowActionBtnStyle}
                                                             >
-                                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                                                    <circle cx="12" cy="12" r="9" />
-                                                                    <polyline points="12 7 12 12 15 15" />
-                                                                </svg>
-                                                                <span>History</span>
+                                                                Prices
                                                             </button>
-                                                            {canEdit && (
-                                                                <button onClick={() => handleOpenEdit(prod)} style={rowActionBtnStyle}>
-                                                                    Edit
-                                                                </button>
-                                                            )}
-                                                            {canDelete && (
-                                                                <button
-                                                                    onClick={() => handleRequestToggleStatus(prod)}
-                                                                    style={{
-                                                                        ...rowActionBtnStyle,
-                                                                        borderColor: isInactive ? '#86EFAC' : '#FECACA',
-                                                                        background: isInactive ? '#F0FDF4' : '#FFFFFF',
-                                                                        color: isInactive ? '#15803D' : '#B91C1C'
-                                                                    }}
-                                                                >
-                                                                    {isInactive ? 'Restore' : 'Delete'}
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                )}
+                                                        )}
+
+                                                        {!isInactive && canEdit && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleOpenEdit(prod)}
+                                                                style={rowActionBtnStyle}
+                                                            >
+                                                                Edit
+                                                            </button>
+                                                        )}
+
+                                                        {!isInactive && canDelete && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setDeleteTarget(prod)}
+                                                                style={rowActionBtnStyle}
+                                                            >
+                                                                Delete
+                                                            </button>
+                                                        )}
+
+                                                        {isInactive && (canDelete || canEdit) && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setDeleteTarget(prod)}
+                                                                style={{
+                                                                    ...rowActionBtnStyle,
+                                                                    borderColor: '#86EFAC',
+                                                                    background: '#F0FDF4',
+                                                                    color: '#15803D',
+                                                                }}
+                                                            >
+                                                                Restore
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
                                             </tr>
                                         );
                                     })}
@@ -621,22 +963,66 @@ export default function Products({ onNavigate, currentUser }) {
                     onSave={handleSaveProduct}
                 />
 
-                <ConfirmActionModal
-                    isOpen={Boolean(statusTargetProduct)}
-                    title={isTargetInactive ? 'Restore Product' : 'Delete Product'}
-                    message={
-                        statusTargetProduct
-                            ? isTargetInactive
-                                ? `Are you sure you want to restore ${statusTargetProduct.id} (${statusTargetProduct.name}) back to Active?`
-                                : `Are you sure you want to mark ${statusTargetProduct.id} (${statusTargetProduct.name}) as Inactive? It will remain in the records and can be restored later.`
-                            : ''
-                    }
-                    confirmLabel={isTargetInactive ? 'Restore Product' : 'Delete Product'}
-                    variant={isTargetInactive ? 'success' : 'danger'}
-                    isSubmitting={isStatusSubmitting}
-                    onConfirm={handleConfirmToggleStatus}
-                    onClose={() => !isStatusSubmitting && setStatusTargetProduct(null)}
-                />
+                {deleteTarget && (
+                    <div
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            background: 'rgba(15, 23, 42, 0.45)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '20px',
+                            zIndex: 50,
+                        }}
+                    >
+                        <div
+                            style={{
+                                background: '#FFFFFF',
+                                borderRadius: '12px',
+                                padding: '24px',
+                                maxWidth: '420px',
+                                width: '100%',
+                                border: '1px solid #E2E8F0',
+                                boxShadow: '0 20px 25px -5px rgba(15, 23, 42, 0.1)',
+                            }}
+                        >
+                            <h3 style={{ margin: '0 0 8px 0', fontSize: '1.05rem', fontWeight: 700, color: '#0F172A' }}>
+                                {isInactiveProduct(deleteTarget) ? 'Restore Product?' : 'Mark Product as Inactive?'}
+                            </h3>
+                            <p style={{ margin: '0 0 20px 0', fontSize: '0.84rem', color: '#64748B', lineHeight: 1.5 }}>
+                                {deleteTarget.name} ({deleteTarget.id}) will be set to{' '}
+                                <strong>{isInactiveProduct(deleteTarget) ? 'Active' : 'Inactive'}</strong>.
+                            </p>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setDeleteTarget(null)}
+                                    style={rowActionBtnStyle}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleConfirmToggleStatus}
+                                    style={{
+                                        height: '34px',
+                                        padding: '0 14px',
+                                        borderRadius: '6px',
+                                        border: 'none',
+                                        background: isInactiveProduct(deleteTarget) ? '#15803D' : '#DC2626',
+                                        color: '#FFFFFF',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {isInactiveProduct(deleteTarget) ? 'Restore' : 'Delete'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </main>
         </div>
     );
