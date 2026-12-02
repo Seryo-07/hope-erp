@@ -38,11 +38,27 @@ export default function Customers({ onNavigate, currentUser }) {
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
 
-    const customerRights = loggedInUser.rights?.customers || {};
-    const canView = isSuperadmin || isAdmin || customerRights.view !== false;
-    const canCreate = isSuperadmin || isAdmin || Boolean(customerRights.create);
-    const canEdit = isSuperadmin || isAdmin || Boolean(customerRights.edit);
-    const canDelete = isSuperadmin || isAdmin || Boolean(customerRights.delete);
+    const hasExplicitCustomerRights =
+        loggedInUser.rights &&
+        typeof loggedInUser.rights === 'object' &&
+        loggedInUser.rights.customers &&
+        typeof loggedInUser.rights.customers === 'object';
+
+    const customerRights = hasExplicitCustomerRights ? loggedInUser.rights.customers : {};
+
+    const resolveActionRight = (actionKey, defaultWhenNoRights) => {
+        if (isSuperadmin) return true;
+        if (hasExplicitCustomerRights && typeof customerRights[actionKey] === 'boolean') {
+            return customerRights[actionKey];
+        }
+        if (isAdmin) return defaultWhenNoRights;
+        return Boolean(customerRights[actionKey]);
+    };
+
+    const canView = resolveActionRight('view', true);
+    const canCreate = resolveActionRight('create', true);
+    const canEdit = resolveActionRight('edit', true);
+    const canDelete = resolveActionRight('delete', true);
 
     const [customers, setCustomers] = useState([
         { id: 'C-001', name: 'Acme Corporation', address: '123 Main St, Metro City', pay_terms: 'Net 30', status: 'Active', stamp: 'CREATED system 2026-10-01 9:00 AM' },
@@ -83,6 +99,8 @@ export default function Customers({ onNavigate, currentUser }) {
         if (canView) fetchCustomers();
     }, [canView]);
 
+    const isInactiveCustomer = (cust) => cust?.status?.toLowerCase() === 'inactive';
+
     const formatStamp = (actionType) => {
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -113,17 +131,25 @@ export default function Customers({ onNavigate, currentUser }) {
     };
 
     const handleOpenEdit = (cust) => {
-        if (!canEdit) return;
+        if (!canEdit || isInactiveCustomer(cust)) return;
         setFormMode('edit');
         setEditingCustomer(cust);
         setIsFormOpen(true);
     };
 
     const handleSaveCustomer = (savedCustomer, mode) => {
+        if (mode === 'edit' && !canEdit) return;
+        if (mode !== 'edit' && !canCreate) return;
+
+        const normalizedCustomer = {
+            ...savedCustomer,
+            stamp: savedCustomer.stamp || formatStamp(mode === 'edit' ? 'EDITED' : 'CREATED')
+        };
+
         if (mode === 'edit') {
-            setCustomers(customers.map((c) => (c.id === savedCustomer.id ? savedCustomer : c)));
+            setCustomers(customers.map((c) => (c.id === normalizedCustomer.id ? normalizedCustomer : c)));
         } else {
-            setCustomers([...customers, savedCustomer]);
+            setCustomers([...customers, normalizedCustomer]);
         }
     };
 
@@ -133,11 +159,12 @@ export default function Customers({ onNavigate, currentUser }) {
     };
 
     const openRestoreModal = (cust) => {
-        if (!canDelete && !canEdit) return;
+        if (!canDelete) return;
         setConfirmModal({ isOpen: true, actionType: 'restore', customer: cust });
     };
 
     const handleConfirmStatusAction = async () => {
+        if (!canDelete) return;
         const { actionType, customer } = confirmModal;
         if (!customer) return;
 
@@ -201,6 +228,7 @@ export default function Customers({ onNavigate, currentUser }) {
     };
 
     const avatarColors = getAvatarStyle();
+    const hasActionsColumn = canEdit || canDelete;
 
     return (
         <div style={{ display: 'flex', minHeight: '100vh', width: '100%', background: '#F8FAFC', fontFamily: "'Plus Jakarta Sans', sans-serif", boxSizing: 'border-box' }}>
@@ -454,12 +482,12 @@ export default function Customers({ onNavigate, currentUser }) {
                                         <th style={{ padding: '14px 20px' }}>PAY TERMS</th>
                                         <th style={{ padding: '14px 20px' }}>STATUS</th>
                                         <th style={{ padding: '14px 20px' }}>STAMP</th>
-                                        {(canEdit || canDelete) && <th style={{ padding: '14px 20px' }}>ACTIONS</th>}
+                                        {hasActionsColumn && <th style={{ padding: '14px 20px' }}>ACTIONS</th>}
                                     </tr>
                                     </thead>
                                     <tbody>
                                     {filteredCustomers.map((cust, index) => {
-                                        const isInactive = cust.status?.toLowerCase() === 'inactive';
+                                        const isInactive = isInactiveCustomer(cust);
                                         return (
                                             <tr key={`${cust.id}-${index}`} style={{ borderBottom: '1px solid #F1F5F9', background: isInactive ? '#FAFAFA' : '#FFFFFF' }}>
                                                 <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A' }}>{cust.id}</td>
@@ -481,16 +509,16 @@ export default function Customers({ onNavigate, currentUser }) {
                                                 <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '180px', lineHeight: 1.4 }}>
                                                     {cust.stamp}
                                                 </td>
-                                                {(canEdit || canDelete) && (
+                                                {hasActionsColumn && (
                                                     <td style={{ padding: '16px 20px' }}>
                                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                            {canEdit && (
+                                                            {!isInactive && canEdit && (
                                                                 <button onClick={() => handleOpenEdit(cust)} style={rowActionBtnStyle}>
                                                                     Edit
                                                                 </button>
                                                             )}
                                                             {isInactive ? (
-                                                                (canDelete || canEdit) && (
+                                                                canDelete && (
                                                                     <button
                                                                         onClick={() => openRestoreModal(cust)}
                                                                         style={{
@@ -525,8 +553,8 @@ export default function Customers({ onNavigate, currentUser }) {
                                     })}
                                     {filteredCustomers.length === 0 && (
                                         <tr>
-                                            <td colSpan="7" style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
-                                                No customers found matching your filter.
+                                            <td colSpan={hasActionsColumn ? 7 : 6} style={{ padding: '32px', textAlign: 'center', color: '#94A3B8' }}>
+                                                No customers found.
                                             </td>
                                         </tr>
                                     )}
@@ -536,26 +564,35 @@ export default function Customers({ onNavigate, currentUser }) {
                         </>
                     )}
                 </div>
+
+                <CustomerFormModal
+                    isOpen={isFormOpen}
+                    onClose={() => setIsFormOpen(false)}
+                    mode={formMode}
+                    customer={editingCustomer}
+                    nextCustNo={getNextCustNo()}
+                    currentUserName={loggedInUser.full_name}
+                    canSubmit={formMode === 'edit' ? canEdit : canCreate}
+                    onSave={handleSaveCustomer}
+                />
+
+                <ConfirmActionModal
+                    isOpen={confirmModal.isOpen}
+                    title={confirmModal.actionType === 'restore' ? 'Restore Customer' : 'Delete Customer'}
+                    message={
+                        confirmModal.customer
+                            ? confirmModal.actionType === 'restore'
+                                ? `Are you sure you want to restore ${confirmModal.customer.id} (${confirmModal.customer.name}) back to Active?`
+                                : `Are you sure you want to mark ${confirmModal.customer.id} (${confirmModal.customer.name}) as Inactive? It will remain in the records and can be restored later.`
+                            : ''
+                    }
+                    confirmLabel={confirmModal.actionType === 'restore' ? 'Restore Customer' : 'Delete Customer'}
+                    variant={confirmModal.actionType === 'restore' ? 'success' : 'danger'}
+                    isSubmitting={isActionLoading}
+                    onConfirm={handleConfirmStatusAction}
+                    onClose={() => !isActionLoading && setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
+                />
             </main>
-
-            <CustomerFormModal
-                isOpen={isFormOpen}
-                mode={formMode}
-                initialData={editingCustomer}
-                nextCustNo={getNextCustNo()}
-                currentUser={loggedInUser}
-                onClose={() => setIsFormOpen(false)}
-                onSave={handleSaveCustomer}
-            />
-
-            <ConfirmActionModal
-                isOpen={confirmModal.isOpen}
-                actionType={confirmModal.actionType}
-                customer={confirmModal.customer}
-                isLoading={isActionLoading}
-                onClose={() => setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
-                onConfirm={handleConfirmStatusAction}
-            />
         </div>
     );
 }

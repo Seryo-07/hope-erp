@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ProductFormModal } from './ProductFormModal';
 import { ConfirmActionModal } from './ConfirmActionModal';
+import { PriceHistoryModal } from './PriceHistoryModal';
 
 const navItemStyle = {
     padding: '10px 12px',
@@ -30,7 +31,7 @@ const rowActionBtnStyle = {
     whiteSpace: 'nowrap'
 };
 
-export default function Products({ onNavigate, currentUser }) {
+export default function Products({ onNavigate, currentUser, onOpenPriceHistory }) {
     const loggedInUser = currentUser || {
         full_name: 'Jose Marie',
         email: 'superadmin@hope.com',
@@ -42,11 +43,27 @@ export default function Products({ onNavigate, currentUser }) {
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
 
-    const productRights = loggedInUser.rights?.products || {};
-    const canView = isSuperadmin || isAdmin || productRights.view !== false;
-    const canCreate = isSuperadmin || isAdmin || Boolean(productRights.create);
-    const canEdit = isSuperadmin || isAdmin || Boolean(productRights.edit);
-    const canDelete = isSuperadmin || isAdmin || Boolean(productRights.delete);
+    const hasExplicitProductRights =
+        loggedInUser.rights &&
+        typeof loggedInUser.rights === 'object' &&
+        loggedInUser.rights.products &&
+        typeof loggedInUser.rights.products === 'object';
+
+    const productRights = hasExplicitProductRights ? loggedInUser.rights.products : {};
+
+    const resolveActionRight = (actionKey, defaultWhenNoRights) => {
+        if (isSuperadmin) return true;
+        if (hasExplicitProductRights && typeof productRights[actionKey] === 'boolean') {
+            return productRights[actionKey];
+        }
+        if (isAdmin) return defaultWhenNoRights;
+        return Boolean(productRights[actionKey]);
+    };
+
+    const canView = resolveActionRight('view', true);
+    const canCreate = resolveActionRight('create', true);
+    const canEdit = resolveActionRight('edit', true);
+    const canDelete = resolveActionRight('delete', true);
 
     const [products, setProducts] = useState([
         { id: 'P-001', name: 'Ergonomic Office Chair', category: 'Furniture', unit_price: 4500.00, stock: 24, status: 'Active', stamp: 'EDITED admin 2026-10-13 1:15 PM' },
@@ -69,6 +86,8 @@ export default function Products({ onNavigate, currentUser }) {
     const [statusTargetProduct, setStatusTargetProduct] = useState(null);
     const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
 
+    const [priceHistoryTarget, setPriceHistoryTarget] = useState(null);
+
     useEffect(() => {
         const fetchProducts = async () => {
             try {
@@ -85,6 +104,8 @@ export default function Products({ onNavigate, currentUser }) {
         };
         if (canView) fetchProducts();
     }, [canView]);
+
+    const isInactiveProduct = (prod) => prod?.status?.toLowerCase() === 'inactive';
 
     const getNextProdNo = () => {
         const maxNum = products.reduce((max, p) => {
@@ -113,19 +134,53 @@ export default function Products({ onNavigate, currentUser }) {
     };
 
     const handleOpenEdit = (prod) => {
-        if (!canEdit) return;
+        if (!canEdit || isInactiveProduct(prod)) return;
         setFormMode('edit');
         setEditingProduct(prod);
         setIsFormOpen(true);
     };
 
+    const handleOpenHistory = (prod) => {
+        if (onOpenPriceHistory) {
+            onOpenPriceHistory(prod);
+            return;
+        }
+        setPriceHistoryTarget(prod);
+    };
+
+    const handleUpdateProductPriceFromHistory = (productId, nextUnitPrice, nextHistory) => {
+        const updatedStamp = formatAuditStamp('EDITED');
+        setProducts((prev) =>
+            prev.map((item) => {
+                if (item.id !== productId) return item;
+                const updated = {
+                    ...item,
+                    priceHistory: nextHistory,
+                    ...(nextUnitPrice !== null && nextUnitPrice !== undefined
+                        ? { unit_price: nextUnitPrice, stamp: updatedStamp }
+                        : {})
+                };
+                setPriceHistoryTarget((current) => (current?.id === productId ? updated : current));
+                return updated;
+            })
+        );
+        if (nextUnitPrice !== null && nextUnitPrice !== undefined) {
+            setFeedbackMessage(`Updated current price for ${productId}.`);
+        }
+    };
+
     const handleSaveProduct = (savedProduct, mode) => {
+        const normalizedProduct = {
+            ...savedProduct,
+            stamp: savedProduct.stamp || formatAuditStamp(mode === 'edit' ? 'EDITED' : 'CREATED'),
+        };
+
         if (mode === 'edit') {
-            setProducts(products.map((p) => (p.id === savedProduct.id ? savedProduct : p)));
-            setFeedbackMessage(`Product ${savedProduct.id} updated.`);
+            setProducts(products.map((p) => (p.id === normalizedProduct.id ? normalizedProduct : p)));
+            setFeedbackMessage(`Product ${normalizedProduct.id} updated.`);
         } else {
-            setProducts([...products, savedProduct]);
-            setFeedbackMessage(`Product ${savedProduct.id} added.`);
+            setProducts([...products, normalizedProduct]);
+            setFeedbackMessage(`Product ${normalizedProduct.id} added.`);
         }
     };
 
@@ -137,7 +192,7 @@ export default function Products({ onNavigate, currentUser }) {
     const handleConfirmToggleStatus = async () => {
         if (!statusTargetProduct || !canDelete) return;
 
-        const isCurrentlyInactive = statusTargetProduct.status?.toLowerCase() === 'inactive';
+        const isCurrentlyInactive = isInactiveProduct(statusTargetProduct);
         const nextStatus = isCurrentlyInactive ? 'Active' : 'Inactive';
         const nextStamp = formatAuditStamp(isCurrentlyInactive ? 'RESTORED' : 'DELETED');
         const endpointAction = isCurrentlyInactive ? 'restore' : 'deactivate';
@@ -218,7 +273,8 @@ export default function Products({ onNavigate, currentUser }) {
     };
 
     const avatarColors = getAvatarStyle();
-    const isTargetInactive = statusTargetProduct?.status?.toLowerCase() === 'inactive';
+    const isTargetInactive = isInactiveProduct(statusTargetProduct);
+    const hasActionsColumn = canEdit || canDelete;
 
     return (
         <div style={{ display: 'flex', minHeight: '100vh', width: '100%', background: '#F8FAFC', fontFamily: "'Plus Jakarta Sans', sans-serif", boxSizing: 'border-box' }}>
@@ -529,12 +585,12 @@ export default function Products({ onNavigate, currentUser }) {
                                         <th style={{ padding: '14px 20px' }}>STOCK</th>
                                         <th style={{ padding: '14px 20px' }}>STATUS</th>
                                         <th style={{ padding: '14px 20px' }}>STAMP</th>
-                                        {(canEdit || canDelete) && <th style={{ padding: '14px 20px' }}>ACTIONS</th>}
+                                        {hasActionsColumn && <th style={{ padding: '14px 20px' }}>ACTIONS</th>}
                                     </tr>
                                     </thead>
                                     <tbody>
                                     {filteredProducts.map((prod) => {
-                                        const isInactive = prod.status?.toLowerCase() === 'inactive';
+                                        const isInactive = isInactiveProduct(prod);
                                         const isLowStock = prod.stock <= 5;
                                         return (
                                             <tr key={prod.id} style={{ borderBottom: '1px solid #F1F5F9', background: isInactive ? '#FAFAFA' : '#FFFFFF' }}>
@@ -546,25 +602,25 @@ export default function Products({ onNavigate, currentUser }) {
                                                     {prod.stock}
                                                 </td>
                                                 <td style={{ padding: '16px 20px' }}>
-                                                        <span style={{
-                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                            padding: '3px 10px',
-                                                            borderRadius: '999px',
-                                                            fontSize: '0.72rem',
-                                                            fontWeight: 700
-                                                        }}>
-                                                            {prod.status}
-                                                        </span>
+                                                    <span style={{
+                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                        color: isInactive ? '#B91C1C' : '#15803D',
+                                                        padding: '3px 10px',
+                                                        borderRadius: '999px',
+                                                        fontSize: '0.72rem',
+                                                        fontWeight: 700
+                                                    }}>
+                                                        {prod.status}
+                                                    </span>
                                                 </td>
                                                 <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '170px', lineHeight: 1.4 }}>
                                                     {prod.stamp}
                                                 </td>
-                                                {(canEdit || canDelete) && (
+                                                {hasActionsColumn && (
                                                     <td style={{ padding: '16px 20px' }}>
                                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                                             <button
-                                                                onClick={() => alert(`Product history for ${prod.id} coming soon.`)}
+                                                                onClick={() => handleOpenHistory(prod)}
                                                                 style={rowActionBtnStyle}
                                                             >
                                                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -573,7 +629,7 @@ export default function Products({ onNavigate, currentUser }) {
                                                                 </svg>
                                                                 <span>History</span>
                                                             </button>
-                                                            {canEdit && (
+                                                            {!isInactive && canEdit && (
                                                                 <button onClick={() => handleOpenEdit(prod)} style={rowActionBtnStyle}>
                                                                     Edit
                                                                 </button>
@@ -599,7 +655,7 @@ export default function Products({ onNavigate, currentUser }) {
                                     })}
                                     {filteredProducts.length === 0 && (
                                         <tr>
-                                            <td colSpan="8" style={{ padding: '32px', textAlign: 'center', color: '#94A3B8' }}>
+                                            <td colSpan={hasActionsColumn ? 8 : 7} style={{ padding: '32px', textAlign: 'center', color: '#94A3B8' }}>
                                                 No products found.
                                             </td>
                                         </tr>
@@ -618,7 +674,19 @@ export default function Products({ onNavigate, currentUser }) {
                     product={editingProduct}
                     nextProdNo={getNextProdNo()}
                     currentUserName={loggedInUser.full_name}
+                    canSubmit={formMode === 'edit' ? canEdit : canCreate}
                     onSave={handleSaveProduct}
+                />
+
+                <PriceHistoryModal
+                    isOpen={Boolean(priceHistoryTarget)}
+                    onClose={() => setPriceHistoryTarget(null)}
+                    product={priceHistoryTarget}
+                    currentUserName={loggedInUser.full_name}
+                    canCreate={canCreate}
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                    onUpdateProductPrice={handleUpdateProductPriceFromHistory}
                 />
 
                 <ConfirmActionModal
