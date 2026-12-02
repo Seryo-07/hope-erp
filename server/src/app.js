@@ -15,12 +15,14 @@ const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const permissionsRoutes = require('./routes/permissions');
 const modulesRoutes = require('./routes/modules');
+const productsRoutes = require('./routes/products');
 
 // 4. Mount Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/permissions', permissionsRoutes);
 app.use('/api/modules', modulesRoutes);
+app.use('/api/products', productsRoutes);
 
 // Root Health Check Route
 app.get('/', (req, res) => {
