@@ -593,6 +593,25 @@ export default function Customers({ onNavigate, currentUser }) {
                     onClose={() => !isActionLoading && setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
                 />
             </main>
+
+            <CustomerFormModal
+                isOpen={isFormOpen}
+                mode={formMode}
+                customer={editingCustomer}
+                nextCustNo={getNextCustNo()}
+                actorName={loggedInUser.full_name}
+                onClose={() => setIsFormOpen(false)}
+                onSave={handleSaveCustomer}
+            />
+
+            <ConfirmActionModal
+                isOpen={confirmModal.isOpen}
+                actionType={confirmModal.actionType}
+                customer={confirmModal.customer}
+                isProcessing={isActionLoading}
+                onClose={() => setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
+                onConfirm={handleConfirmStatusAction}
+            />
         </div>
     );
 }
