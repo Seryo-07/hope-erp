@@ -15,6 +15,14 @@ export default function App() {
     const [currentView, setCurrentView] = useState('landing');
     const [currentUser, setCurrentUser] = useState({ full_name: 'Jose Marie', email: 'superadmin@hope.com', role: 'Superadmin' });
     const [resetTokens, setResetTokens] = useState({ access_token: '', refresh_token: '' });
+    const [selectedPriceHistoryProduct, setSelectedPriceHistoryProduct] = useState(null);
+
+    const handleNavigate = (view, payload) => {
+        if (view === 'product-price-history' && payload) {
+            setSelectedPriceHistoryProduct(payload);
+        }
+        setCurrentView(view);
+    };
 
     useEffect(() => {
         const handleUrlHash = () => {
@@ -45,19 +53,45 @@ export default function App() {
     if (currentView === 'dashboard') {
         const role = currentUser?.role?.toLowerCase();
         if (role === 'superadmin') {
-            return <SuperadminDashboard onNavigate={setCurrentView} user={currentUser} />;
+            return <SuperadminDashboard onNavigate={handleNavigate} user={currentUser} />;
         }
         if (role === 'admin') {
-            return <AdminDashboard onNavigate={setCurrentView} user={currentUser} />;
+            return <AdminDashboard onNavigate={handleNavigate} user={currentUser} />;
         }
-        return <UserDashboard onNavigate={setCurrentView} user={currentUser} />;
+        return <UserDashboard onNavigate={handleNavigate} user={currentUser} />;
     }
 
     // -------------------------------------------------------------
     // RENDER: CUSTOMERS VIEW (PERMISSION-CHECKED INSIDE COMPONENT)
     // -------------------------------------------------------------
     if (currentView === 'customers') {
-        return <Customers onNavigate={setCurrentView} currentUser={currentUser} />;
+        return <Customers onNavigate={handleNavigate} currentUser={currentUser} />;
+    }
+
+    // -------------------------------------------------------------
+    // RENDER: PRODUCTS VIEW (PERMISSION-CHECKED INSIDE COMPONENT)
+    // -------------------------------------------------------------
+    if (currentView === 'products') {
+        return (
+            <Products
+                onNavigate={handleNavigate}
+                currentUser={currentUser}
+                onOpenPriceHistory={(prod) => handleNavigate('product-price-history', prod)}
+            />
+        );
+    }
+
+    // -------------------------------------------------------------
+    // RENDER: PRODUCT PRICE HISTORY VIEW (SUPERADMIN)
+    // -------------------------------------------------------------
+    if (currentView === 'product-price-history') {
+        return (
+            <ProductPriceHistory
+                onNavigate={handleNavigate}
+                currentUser={currentUser}
+                product={selectedPriceHistoryProduct || undefined}
+            />
+        );
     }
 
     // -------------------------------------------------------------
@@ -73,9 +107,9 @@ export default function App() {
     if (currentView === 'user-management') {
         const role = currentUser?.role?.toLowerCase();
         if (role !== 'superadmin' && role !== 'admin') {
-            return <UserDashboard onNavigate={setCurrentView} user={currentUser} />;
+            return <UserDashboard onNavigate={handleNavigate} user={currentUser} />;
         }
-        return <UserManagement onNavigate={setCurrentView} currentUser={currentUser} />;
+        return <UserManagement onNavigate={handleNavigate} currentUser={currentUser} />;
     }
 
     // -------------------------------------------------------------
@@ -85,19 +119,19 @@ export default function App() {
         return (
             <div style={{ minHeight: '100vh', background: '#F8FAFC', display: 'flex', flexDirection: 'column', color: '#0F172A', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                 <header style={{ height: '70px', borderBottom: '1px solid #E2E8F0', background: '#FFFFFF', padding: '0 40px', display: 'flex', alignItems: 'center' }}>
-                    <div onClick={() => setCurrentView('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                    <div onClick={() => handleNavigate('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
                         <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                 <polyline points="2 17 12 22 22 17"></polyline>
-                                <polyline points="2 12 22 17 12 22"></polyline>
+                                <polyline points="2 12 12 17 22 12"></polyline>
                             </svg>
                         </div>
                         <span style={{ fontWeight: 800, fontSize: '1.1rem', color: '#1E1B4B' }}>HOPE, Inc. ERP</span>
                     </div>
                 </header>
 
-                <SignInPage onNavigate={setCurrentView} setCurrentUser={setCurrentUser} />
+                <SignInPage onNavigate={handleNavigate} setCurrentUser={setCurrentUser} />
 
                 <footer style={{ padding: '24px 40px', borderTop: '1px solid #F1F5F9', background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#94A3B8' }}>
                     <div>© 2026 HOPE ERP. All rights reserved.</div>
@@ -150,19 +184,19 @@ export default function App() {
         return (
             <div style={{ minHeight: '100vh', background: '#F8FAFC', display: 'flex', flexDirection: 'column', color: '#0F172A', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                 <header style={{ height: '70px', borderBottom: '1px solid #E2E8F0', background: '#FFFFFF', padding: '0 40px', display: 'flex', alignItems: 'center' }}>
-                    <div onClick={() => setCurrentView('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                    <div onClick={() => handleNavigate('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
                         <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                 <polyline points="2 17 12 22 22 17"></polyline>
-                                <polyline points="2 12 22 17 12 22"></polyline>
+                                <polyline points="2 12 12 17 22 12"></polyline>
                             </svg>
                         </div>
                         <span style={{ fontWeight: 800, fontSize: '1.1rem', color: '#1E1B4B' }}>HOPE, Inc. ERP</span>
                     </div>
                 </header>
 
-                <ForgotPassword onNavigate={setCurrentView} />
+                <ForgotPassword onNavigate={handleNavigate} />
 
                 <footer style={{ padding: '24px 40px', borderTop: '1px solid #F1F5F9', background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#94A3B8' }}>
                     <div>© 2026 HOPE ERP. All rights reserved.</div>
@@ -182,19 +216,19 @@ export default function App() {
         return (
             <div style={{ minHeight: '100vh', background: '#F8FAFC', display: 'flex', flexDirection: 'column', color: '#0F172A', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                 <header style={{ height: '70px', borderBottom: '1px solid #E2E8F0', background: '#FFFFFF', padding: '0 40px', display: 'flex', alignItems: 'center' }}>
-                    <div onClick={() => setCurrentView('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                    <div onClick={() => handleNavigate('landing')} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
                         <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                 <polyline points="2 17 12 22 22 17"></polyline>
-                                <polyline points="2 12 22 17 12 22"></polyline>
+                                <polyline points="2 12 12 17 22 12"></polyline>
                             </svg>
                         </div>
                         <span style={{ fontWeight: 800, fontSize: '1.1rem', color: '#1E1B4B' }}>HOPE, Inc. ERP</span>
                     </div>
                 </header>
 
-                <ResetPassword onNavigate={setCurrentView} tokens={resetTokens} />
+                <ResetPassword onNavigate={handleNavigate} tokens={resetTokens} />
 
                 <footer style={{ padding: '24px 40px', borderTop: '1px solid #F1F5F9', background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#94A3B8' }}>
                     <div>© 2026 HOPE ERP. All rights reserved.</div>
@@ -219,14 +253,14 @@ export default function App() {
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
                                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                 <polyline points="2 17 12 22 22 17"></polyline>
-                                <polyline points="2 12 22 17 12 22"></polyline>
+                                <polyline points="2 12 12 17 22 12"></polyline>
                             </svg>
                         </div>
                         <span style={{ fontWeight: 800, fontSize: '1.1rem', color: '#1E1B4B' }}>HOPE, Inc. ERP</span>
                     </div>
                 </header>
 
-                <Register onNavigate={setCurrentView} />
+                <Register onNavigate={handleNavigate} />
 
                 <footer style={{ padding: '24px 40px', borderTop: '1px solid #F1F5F9', background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: '#94A3B8' }}>
                     <div>© 2026 HOPE ERP. All rights reserved.</div>
@@ -250,7 +284,7 @@ export default function App() {
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                             <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                             <polyline points="2 17 12 22 22 17"></polyline>
-                            <polyline points="2 12 22 17 12 22"></polyline>
+                            <polyline points="2 12 12 17 22 12"></polyline>
                         </svg>
                     </div>
                     <span style={{ fontWeight: 800, fontSize: '1.1rem', letterSpacing: '-0.3px', color: '#1E1B4B' }}>
@@ -273,13 +307,13 @@ export default function App() {
 
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
                     <button
-                        onClick={() => setCurrentView('register')}
+                        onClick={() => handleNavigate('register')}
                         style={{ padding: '14px 36px', borderRadius: '30px', background: '#C7D2FE', color: '#312E81', border: 'none', fontWeight: 600, fontSize: '1rem', cursor: 'pointer' }}
                     >
                         Register Now
                     </button>
                     <button
-                        onClick={() => setCurrentView('login')}
+                        onClick={() => handleNavigate('login')}
                         style={{ padding: '14px 44px', borderRadius: '30px', background: '#2E2A72', color: '#FFFFFF', border: 'none', fontWeight: 600, fontSize: '1rem', cursor: 'pointer' }}
                     >
                         Sign in

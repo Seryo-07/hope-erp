@@ -1,6 +1,71 @@
 import React from 'react';
 
-export default function SuperadminDashboard({ onNavigate, user }) {
+const navItemStyle = {
+    padding: '10px 12px',
+    borderRadius: '8px',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    color: '#94A3B8',
+    fontWeight: 500,
+    marginBottom: '4px',
+    boxSizing: 'border-box',
+};
+
+const quickActionButtonStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+    background: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    borderRadius: '8px',
+    padding: '9px 14px',
+    fontWeight: 600,
+    fontSize: '0.8rem',
+    color: '#1E293B',
+    cursor: 'pointer',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+    whiteSpace: 'nowrap',
+    boxSizing: 'border-box',
+};
+
+const TrendArrowIcon = () => (
+    <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#059669"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ flexShrink: 0 }}
+    >
+        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+        <polyline points="16 7 22 7 22 13" />
+    </svg>
+);
+
+const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ flexShrink: 0 }}
+    >
+        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+        <polyline points="2 17 12 22 22 17" />
+        <polyline points="2 12 12 17 22 12" />
+    </svg>
+);
+
+export function SuperadminDashboard({ onNavigate, user }) {
     const userName = user?.full_name || 'Juan Dela Cruz';
 
     const getInitials = (name) => {
@@ -63,6 +128,17 @@ export default function SuperadminDashboard({ onNavigate, user }) {
     return (
         <div style={{ display: 'flex', minHeight: '100vh', width: '100%', fontFamily: "'Plus Jakarta Sans', sans-serif", background: '#F8FAFC', boxSizing: 'border-box' }}>
 
+    return (
+        <div
+            style={{
+                display: 'flex',
+                minHeight: '100vh',
+                width: '100%',
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                background: '#F8FAFC',
+                boxSizing: 'border-box',
+            }}
+        >
             {/* ----------------- SIDEBAR (LOCKED 256px) ----------------- */}
             <aside style={{ width: '256px', minWidth: '256px', maxWidth: '256px', background: '#0B1120', color: '#94A3B8', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flexShrink: 0, boxSizing: 'border-box' }}>
                 <div>
@@ -223,21 +299,51 @@ export default function SuperadminDashboard({ onNavigate, user }) {
 
             {/* ----------------- MAIN CONTENT AREA ----------------- */}
             <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
-
                 {/* Top Header (LOCKED 64px height) */}
-                <header style={{ height: '64px', minHeight: '64px', background: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: '0 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
-                    <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>Dashboard</h2>
-                    <span style={{ fontSize: '0.68rem', fontWeight: 800, background: '#FEF08A', color: '#854D0E', padding: '4px 8px', borderRadius: '4px' }}>
+                <header
+                    style={{
+                        height: '64px',
+                        minHeight: '64px',
+                        background: '#FFFFFF',
+                        borderBottom: '1px solid #E2E8F0',
+                        padding: '0 32px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
+                        Dashboard
+                    </h2>
+                    <span
+                        style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            background: '#FEF08A',
+                            color: '#854D0E',
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                        }}
+                    >
                         SUPERADMIN
                     </span>
                 </header>
 
-                {/* Body Content (Matched padding 32px 40px) */}
+                {/* Body Content */}
                 <div style={{ padding: '32px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
-
                     {/* Welcome Text */}
-                    <div style={{ marginBottom: '28px' }}>
-                        <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0F172A', margin: '0 0 4px 0', letterSpacing: '-0.5px' }}>
+                    <div style={{ marginBottom: '24px' }}>
+                        <h1
+                            style={{
+                                fontSize: '1.65rem',
+                                fontWeight: 800,
+                                color: '#0F172A',
+                                margin: '0 0 6px 0',
+                                letterSpacing: '-0.5px',
+                                lineHeight: 1.2,
+                            }}
+                        >
                             Welcome back, {userName}!
                         </h1>
                         <p style={{ color: '#64748B', fontSize: '0.85rem', margin: 0 }}>
@@ -306,9 +412,10 @@ export default function SuperadminDashboard({ onNavigate, user }) {
                             </button>
                         </div>
                     </div>
-
                 </div>
             </main>
         </div>
     );
 }
+
+export default SuperadminDashboard;
