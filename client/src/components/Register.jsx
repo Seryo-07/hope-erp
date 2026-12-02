@@ -84,6 +84,7 @@ export default function Register({ onNavigate }) {
                         transition: 'all 0.2s ease'
                     }}
                 >
+                        <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4338CA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                         <circle cx="8.5" cy="7" r="4"></circle>
@@ -168,6 +169,7 @@ export default function Register({ onNavigate }) {
                                 style={{ width: '100%', padding: '12px 40px 12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A', boxSizing: 'border-box' }}
                                 required
                             />
+                        <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <svg
                                 onClick={() => setShowPassword(!showPassword)}
                                 width="18"
@@ -187,6 +189,7 @@ export default function Register({ onNavigate }) {
                         <span style={{ fontSize: '0.78rem', color: '#94A3B8', marginTop: '4px', display: 'block' }}>
                             Use at least 8 characters, including a letter and a number.
                         </span>
+                    </div>
                     </div>
 
                     <div>
@@ -222,6 +225,7 @@ export default function Register({ onNavigate }) {
                 >
                     Sign in
                 </button>
+            </div>
             </div>
         </main>
     );

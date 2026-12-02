@@ -101,13 +101,13 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
                         transition: 'all 0.2s ease'
                     }}
                 >
-                    <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
-                            <polyline points="10 17 15 12 10 7"></polyline>
-                            <line x1="15" y1="12" x2="3" y2="12"></line>
-                        </svg>
-                    </div>
+                        <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4338CA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                        <polyline points="10 17 15 12 10 7"></polyline>
+                        <line x1="15" y1="12" x2="3" y2="12"></line>
+                    </svg>
+                </div>
                 </div>
 
                 <h2 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0F172A', marginBottom: '20px', letterSpacing: '-0.5px' }}>
@@ -115,26 +115,18 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
                 </h2>
 
                 {/* Demo Accounts Box */}
-                <div style={{ background: '#F8FAFC', border: '1px solid #F1F5F9', borderRadius: '10px', padding: '16px', marginBottom: '24px', fontSize: '0.82rem', color: '#EAB308', lineHeight: '1.65' }}>
-                    <div style={{ fontWeight: 700, marginBottom: '2px' }}>
+                <div style={{ background: '#F8FAFC', border: '1px solid #F1F5F9', borderRadius: '10px', padding: '16px', marginBottom: '24px' }}>
                         Demo accounts (any password works):
+                    <div style={{ fontSize: '0.82rem', color: '#D97706', lineHeight: '1.6' }}>
+                            superadmin@hope.com/ceo@hope.com &rarr; <span style={{ fontWeight: 600 }}>Superadmin</span>
+                        </div>
+                        <div style={{ cursor: 'pointer' }} onClick={() => fillDemoAccount('admin@hope.com')}>
+                            admin@hope.com/manager@hope.com &rarr; <span style={{ fontWeight: 600 }}>Admin</span>
+                        </div>
+                        <div style={{ marginTop: '4px', opacity: 0.9 }}>
+                            Or register a new account (starts as User)
+                        </div>
                     </div>
-                    <div
-                        style={{ cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-                        onClick={() => fillDemoAccount('superadmin@hope.com')}
-                    >
-                        superadmin@hope.com/ceo@hope.com &rarr; Superadmin
-                    </div>
-                    <div
-                        style={{ cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-                        onClick={() => fillDemoAccount('admin@hope.com')}
-                    >
-                        admin@hope.com/manager@hope.com &rarr; Admin
-                    </div>
-                    <div style={{ marginTop: '2px' }}>
-                        Or register a new account (starts as User)
-                    </div>
-                </div>
 
                 {loginError && (
                     <p style={{ color: '#DC2626', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', padding: '10px', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '16px' }}>
@@ -174,9 +166,9 @@ export default function SignInPage({ onNavigate, setCurrentUser }) {
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                                 <circle cx="12" cy="12" r="3"></circle>
                             </svg>
-                        </div>
                     </div>
 
+                    </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem' }}>
                         <label style={{ color: '#475569', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                             <span>Remember Me</span>
