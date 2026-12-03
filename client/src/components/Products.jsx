@@ -1,7 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { ProductFormModal } from './ProductFormModal';
 import { PriceHistoryModal } from './PriceHistoryModal';
 import { ConfirmActionModal } from './ConfirmActionModal';
+
+const API_BASE_URL = (
+    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
+    'http://localhost:5000'
+).replace(/\/+$/, '');
+
+const DEFAULT_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
+
+const INITIAL_MOCK_PRODUCTS = [
+    { id: 'P-001', prodcode: 'P-001', name: 'Ergonomic Office Chair', category: 'Furniture', unit: 'pcs', unit_price: 4500.00, stock: 24, status: 'Active', stamp: 'CREATED system 2026-10-01 9:15 AM' },
+    { id: 'P-002', prodcode: 'P-002', name: 'Mechanical Keyboard Pro', category: 'Electronics', unit: 'pcs', unit_price: 2850.00, stock: 45, status: 'Active', stamp: 'CREATED system 2026-10-02 11:00 AM' },
+    { id: 'P-003', prodcode: 'P-003', name: 'A4 Copy Paper (500 Sheets)', category: 'Office Supplies', unit: 'pcs', unit_price: 240.00, stock: 180, status: 'Active', stamp: 'EDITED user1 2026-10-13 1:15 PM' },
+    { id: 'P-004', prodcode: 'P-004', name: '27-inch 4K IPS Monitor', category: 'Electronics', unit: 'pcs', unit_price: 16500.00, stock: 0, status: 'Inactive', stamp: 'DELETED system 2026-10-06 3:45 PM' },
+    { id: 'P-005', prodcode: 'P-005', name: 'Standing Desk Converter', category: 'Furniture', unit: 'pcs', unit_price: 6200.00, stock: 12, status: 'Active', stamp: 'EDITED user1 2026-10-14 9:30 AM' },
+];
 
 const navItemStyle = {
     padding: '10px 12px',
@@ -67,13 +82,16 @@ const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
     </svg>
 );
 
-export default function Products({ onNavigate, currentUser, onOpenPriceHistory }) {
+export default function Products({ onNavigate, currentUser }) {
     const loggedInUser = currentUser || {
+        id: DEFAULT_USER_ID,
         full_name: 'Jose Marie',
         email: 'superadmin@hope.com',
         role: 'Superadmin',
         rights: { products: { view: true, create: true, edit: true, delete: true } }
     };
+
+    const activeUserId = loggedInUser.id || loggedInUser.user_id || DEFAULT_USER_ID;
 
     const role = loggedInUser.role?.toLowerCase();
     const isSuperadmin = role === 'superadmin';
@@ -85,13 +103,8 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
     const canEdit = isSuperadmin || isAdmin || Boolean(productRights.edit);
     const canDelete = isSuperadmin || isAdmin || Boolean(productRights.delete);
 
-    const [products, setProducts] = useState([
-        { id: 'P-001', name: 'Ergonomic Office Chair', category: 'Furniture', unit_price: 4500.00, stock: 24, status: 'Active', stamp: 'CREATED system 2026-10-01 9:15 AM' },
-        { id: 'P-002', name: 'Mechanical Keyboard Pro', category: 'Electronics', unit_price: 2850.00, stock: 45, status: 'Active', stamp: 'CREATED system 2026-10-02 11:00 AM' },
-        { id: 'P-003', name: 'A4 Copy Paper (500 Sheets)', category: 'Office Supplies', unit_price: 240.00, stock: 180, status: 'Active', stamp: 'EDITED user1 2026-10-13 1:15 PM' },
-        { id: 'P-004', name: '27-inch 4K IPS Monitor', category: 'Electronics', unit_price: 16500.00, stock: 0, status: 'Inactive', stamp: 'DELETED system 2026-10-06 3:45 PM' },
-        { id: 'P-005', name: 'Standing Desk Converter', category: 'Furniture', unit_price: 6200.00, stock: 12, status: 'Active', stamp: 'EDITED user1 2026-10-14 9:30 AM' },
-    ]);
+    const [products, setProducts] = useState(INITIAL_MOCK_PRODUCTS);
+    const [isLoadingProducts, setIsLoadingProducts] = useState(false);
 
     const [activeTab, setActiveTab] = useState('Active');
     const [selectedCategory, setSelectedCategory] = useState('All');
@@ -106,22 +119,57 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
     const [nextStatusValue, setNextStatusValue] = useState('Inactive');
     const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
 
+    const normalizeProduct = useCallback((row) => {
+        const code = String(row.prodcode ?? row.id ?? '').trim();
+        const isInactive = Boolean(row.is_deleted) || String(row.status || '').toLowerCase() === 'inactive';
+        return {
+            id: code,
+            prodcode: code,
+            name: row.name || row.description || code,
+            description: row.description || row.name || code,
+            category: row.category || 'General',
+            unit: row.unit || 'pcs',
+            unit_price: Number(row.unit_price ?? row.unitprice ?? 0) || 0,
+            stock: Number(row.stock ?? 0) || 0,
+            status: isInactive ? 'Inactive' : 'Active',
+            is_deleted: isInactive,
+            stamp: row.stamp || ''
+        };
+    }, []);
+
     useEffect(() => {
         const fetchProducts = async () => {
+            setIsLoadingProducts(true);
             try {
-                const res = await fetch('http://localhost:5000/api/products');
+                const res = await fetch(`${API_BASE_URL}/api/products`, {
+                    headers: {
+                        'x-user-id': activeUserId,
+                        'x-user-name': loggedInUser.full_name || 'Jose Marie'
+                    }
+                });
                 if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data) && data.length > 0) {
-                        setProducts(data);
+                    const payload = await res.json();
+                    const rawList = Array.isArray(payload)
+                        ? payload
+                        : Array.isArray(payload.products)
+                            ? payload.products
+                            : Array.isArray(payload.data)
+                                ? payload.data
+                                : [];
+
+                    if (rawList.length > 0) {
+                        setProducts(rawList.map(normalizeProduct));
                     }
                 }
             } catch (err) {
                 console.log('Using default product dataset.');
+            } finally {
+                setIsLoadingProducts(false);
             }
         };
+
         if (canView) fetchProducts();
-    }, [canView]);
+    }, [canView, activeUserId, loggedInUser.full_name, normalizeProduct]);
 
     const formatStamp = (actionType) => {
         const now = new Date();
@@ -165,10 +213,11 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
     };
 
     const handleSaveProduct = (savedProduct, mode) => {
+        const normalized = normalizeProduct(savedProduct);
         if (mode === 'edit') {
-            setProducts((prev) => prev.map((p) => (p.id === savedProduct.id ? savedProduct : p)));
+            setProducts((prev) => prev.map((p) => (p.id === normalized.id ? normalized : p)));
         } else {
-            setProducts((prev) => [...prev, savedProduct]);
+            setProducts((prev) => [...prev, normalized]);
         }
     };
 
@@ -176,7 +225,7 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
         const stamp = formatStamp('EDITED');
         setProducts((prev) =>
             prev.map((item) => {
-                if (item.id !== productId) return item;
+                if (item.id !== productId && item.prodcode !== productId) return item;
                 const updated = {
                     ...item,
                     unit_price: nextPrice !== null && nextPrice !== undefined ? nextPrice : item.unit_price,
@@ -184,7 +233,7 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
                     stamp
                 };
                 setPriceHistoryTarget((currentTarget) =>
-                    currentTarget?.id === productId ? updated : currentTarget
+                    (currentTarget?.id === productId || currentTarget?.prodcode === productId) ? updated : currentTarget
                 );
                 return updated;
             })
@@ -196,22 +245,59 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
         setNextStatusValue(targetStatus);
     };
 
-    const handleConfirmToggleStatus = () => {
-        if (!statusTargetProduct) return;
+    const handleConfirmToggleStatus = async () => {
+        if (!statusTargetProduct || isStatusSubmitting) return;
         setIsStatusSubmitting(true);
-        const actionType = nextStatusValue === 'Active' ? 'RESTORED' : 'DELETED';
-        const stamp = formatStamp(actionType);
 
-        setProducts((prev) =>
-            prev.map((item) =>
-                item.id === statusTargetProduct.id
-                    ? { ...item, status: nextStatusValue, stamp }
-                    : item
-            )
-        );
+        const targetProdCode = String(statusTargetProduct.prodcode ?? statusTargetProduct.id ?? '').trim();
+        const isNextInactive = nextStatusValue === 'Inactive';
 
-        setIsStatusSubmitting(false);
-        setStatusTargetProduct(null);
+        try {
+            const res = await fetch(
+                `${API_BASE_URL}/api/products/${encodeURIComponent(targetProdCode)}/status`,
+                {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-user-id': activeUserId,
+                        'x-user-name': loggedInUser.full_name || 'Jose Marie'
+                    },
+                    body: JSON.stringify({
+                        status: nextStatusValue,
+                        is_deleted: isNextInactive
+                    })
+                }
+            );
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data.error || `Failed to update product status (${res.status})`);
+            }
+
+            const updatedFromServer = data.product || {};
+            const fallbackStamp = formatStamp(isNextInactive ? 'DELETED' : 'RESTORED');
+
+            setProducts((prev) =>
+                prev.map((item) => {
+                    if (item.id !== statusTargetProduct.id && item.prodcode !== targetProdCode) {
+                        return item;
+                    }
+                    return {
+                        ...item,
+                        status: isNextInactive ? 'Inactive' : 'Active',
+                        is_deleted: isNextInactive,
+                        stamp: updatedFromServer.stamp || fallbackStamp
+                    };
+                })
+            );
+
+            setStatusTargetProduct(null);
+        } catch (err) {
+            console.error('Error toggling product status:', err);
+            alert(err.message || 'Unable to update product status.');
+        } finally {
+            setIsStatusSubmitting(false);
+        }
     };
 
     const categories = ['All', ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))];
@@ -738,32 +824,45 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
                                     </tr>
                                     </thead>
                                     <tbody>
-                                    {filteredProducts.map((prod, index) => {
-                                        const isInactive = prod.status?.toLowerCase() === 'inactive';
-                                        return (
-                                            <tr
-                                                key={`${prod.id}-${index}`}
-                                                style={{
-                                                    borderBottom: '1px solid #F1F5F9',
-                                                    background: isInactive ? '#FAFAFA' : '#FFFFFF',
-                                                }}
-                                            >
-                                                <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                                    {prod.id}
-                                                </td>
-                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                                                    {prod.name}
-                                                </td>
-                                                <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                    {prod.category}
-                                                </td>
-                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                                                    {formatCurrency(prod.unit_price)}
-                                                </td>
-                                                <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                    {prod.stock}
-                                                </td>
-                                                <td style={{ padding: '16px 20px' }}>
+                                    {isLoadingProducts ? (
+                                        <tr>
+                                            <td colSpan={hasActionsColumn ? 8 : 7} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
+                                                Loading products...
+                                            </td>
+                                        </tr>
+                                    ) : filteredProducts.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={hasActionsColumn ? 8 : 7} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
+                                                No products found.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        filteredProducts.map((prod, index) => {
+                                            const isInactive = prod.status?.toLowerCase() === 'inactive';
+                                            return (
+                                                <tr
+                                                    key={`${prod.id}-${index}`}
+                                                    style={{
+                                                        borderBottom: '1px solid #F1F5F9',
+                                                        background: isInactive ? '#FAFAFA' : '#FFFFFF',
+                                                    }}
+                                                >
+                                                    <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                                        {prod.id}
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                                        {prod.name}
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                        {prod.category}
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                                        {formatCurrency(prod.unit_price)}
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                        {prod.stock}
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px' }}>
                                                         <span style={{
                                                             background: isInactive ? '#FEE2E2' : '#DCFCE7',
                                                             color: isInactive ? '#B91C1C' : '#15803D',
@@ -774,63 +873,64 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
                                                         }}>
                                                             {prod.status}
                                                         </span>
-                                                </td>
-                                                <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
-                                                    {prod.stamp}
-                                                </td>
-                                                {hasActionsColumn && (
-                                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                            {!isInactive && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => handleOpenHistory(prod)}
-                                                                    style={rowActionBtnStyle}
-                                                                >
-                                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                                                        <circle cx="12" cy="12" r="9" />
-                                                                        <polyline points="12 7 12 12 15 15" />
-                                                                    </svg>
-                                                                    <span>Price</span>
-                                                                </button>
-                                                            )}
-                                                            {!isInactive && canEdit && (
-                                                                <button type="button" onClick={() => handleOpenEdit(prod)} style={rowActionBtnStyle}>
-                                                                    Edit
-                                                                </button>
-                                                            )}
-                                                            {isInactive ? (
-                                                                (canDelete || canEdit) && (
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
+                                                        {prod.stamp}
+                                                    </td>
+                                                    {hasActionsColumn && (
+                                                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
+                                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                                {!isInactive && (
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() => handleStatusToggle(prod, 'Active')}
-                                                                        style={{
-                                                                            ...rowActionBtnStyle,
-                                                                            borderColor: '#86EFAC',
-                                                                            background: '#F0FDF4',
-                                                                            color: '#15803D',
-                                                                        }}
-                                                                    >
-                                                                        Restore
-                                                                    </button>
-                                                                )
-                                                            ) : (
-                                                                canDelete && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => handleStatusToggle(prod, 'Inactive')}
+                                                                        onClick={() => handleOpenHistory(prod)}
                                                                         style={rowActionBtnStyle}
                                                                     >
-                                                                        Delete
+                                                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                                            <circle cx="12" cy="12" r="9" />
+                                                                            <polyline points="12 7 12 12 15 15" />
+                                                                        </svg>
+                                                                        <span>Price</span>
                                                                     </button>
-                                                                )
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                )}
-                                            </tr>
-                                        );
-                                    })}
+                                                                )}
+                                                                {!isInactive && canEdit && (
+                                                                    <button type="button" onClick={() => handleOpenEdit(prod)} style={rowActionBtnStyle}>
+                                                                        Edit
+                                                                    </button>
+                                                                )}
+                                                                {isInactive ? (
+                                                                    (canDelete || canEdit) && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleStatusToggle(prod, 'Active')}
+                                                                            style={{
+                                                                                ...rowActionBtnStyle,
+                                                                                borderColor: '#86EFAC',
+                                                                                background: '#F0FDF4',
+                                                                                color: '#15803D',
+                                                                            }}
+                                                                        >
+                                                                            Restore
+                                                                        </button>
+                                                                    )
+                                                                ) : (
+                                                                    canDelete && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleStatusToggle(prod, 'Inactive')}
+                                                                            style={rowActionBtnStyle}
+                                                                        >
+                                                                            Delete
+                                                                        </button>
+                                                                    )
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    )}
+                                                </tr>
+                                            );
+                                        })
+                                    )}
                                     </tbody>
                                 </table>
                             </div>
@@ -853,6 +953,7 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
                 isOpen={Boolean(priceHistoryTarget)}
                 onClose={() => setPriceHistoryTarget(null)}
                 product={priceHistoryTarget}
+                userId={activeUserId}
                 currentUserName={loggedInUser.full_name}
                 canCreate={canCreate}
                 canEdit={canEdit}
