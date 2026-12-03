@@ -162,7 +162,6 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
     const handleOpenHistory = (prod) => {
         if (prod.status?.toLowerCase() === 'inactive') return;
         setPriceHistoryTarget(prod);
-        onOpenPriceHistory?.(prod);
     };
 
     const handleSaveProduct = (savedProduct, mode) => {
