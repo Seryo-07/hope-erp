@@ -1,19 +1,34 @@
 import React, { useState, useEffect } from 'react';
 
+const API_BASE_URL = 'http://localhost:5000/api/customers';
+const ALLOWED_PAYTERMS = ['COD', '30D', '45D'];
+
+const normalizeInitialPayTerm = (rawTerm) => {
+    const cleaned = String(rawTerm || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (cleaned === 'NET30' || cleaned === '30' || cleaned === '30D') return '30D';
+    if (cleaned === 'NET45' || cleaned === '45' || cleaned === '45D') return '45D';
+    if (cleaned === 'COD') return 'COD';
+    return '30D';
+};
+
 export function CustomerFormModal({
                                       isOpen,
                                       onClose,
                                       mode = 'create', // 'create' | 'edit'
                                       customer = null,
-                                      nextCustNo = 'C-006',
+                                      nextCustNo = 'C0001',
+                                      userId = null,
                                       currentUserName = 'User',
+                                      actorName,
                                       onSave
                                   }) {
+    const effectiveActorName = currentUserName || actorName || 'User';
+
     const [formData, setFormData] = useState({
         id: '',
         name: '',
         address: '',
-        pay_terms: 'Net 30',
+        pay_terms: '30D',
         status: 'Active'
     });
     const [error, setError] = useState('');
@@ -27,15 +42,15 @@ export function CustomerFormModal({
                 id: customer.id || '',
                 name: customer.name || '',
                 address: customer.address || '',
-                pay_terms: customer.pay_terms || 'Net 30',
+                pay_terms: normalizeInitialPayTerm(customer.pay_terms),
                 status: customer.status || 'Active'
             });
         } else {
             setFormData({
-                id: nextCustNo,
+                id: String(nextCustNo || 'C0001').slice(0, 5),
                 name: '',
                 address: '',
-                pay_terms: 'Net 30',
+                pay_terms: '30D',
                 status: 'Active'
             });
         }
@@ -43,71 +58,86 @@ export function CustomerFormModal({
 
     if (!isOpen) return null;
 
-    const formatStamp = (actionType) => {
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        let hours = now.getHours();
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        const ampm = hours >= 12 ? 'PM' : 'AM';
-        hours = hours % 12 || 12;
-        const actor = currentUserName.trim().split(' ')[0].toLowerCase() || 'user';
-        return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
-    };
-
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!formData.name.trim()) {
+        setError('');
+
+        const trimmedId = String(formData.id || '').trim().slice(0, 5);
+        const trimmedName = formData.name.trim();
+        const trimmedAddress = formData.address.trim();
+
+        if (!trimmedId) {
+            setError('Customer No is required.');
+            return;
+        }
+        if (!trimmedName) {
             setError('Customer Name is required.');
             return;
         }
-        if (!formData.address.trim()) {
+        if (trimmedName.length > 20) {
+            setError('Customer Name must be at most 20 characters.');
+            return;
+        }
+        if (!trimmedAddress) {
             setError('Address is required.');
+            return;
+        }
+        if (trimmedAddress.length > 50) {
+            setError('Address must be at most 50 characters.');
             return;
         }
 
         setIsSubmitting(true);
-        const stampText = formatStamp(mode === 'edit' ? 'EDITED' : 'CREATED');
         const payload = {
-            ...formData,
-            name: formData.name.trim(),
-            address: formData.address.trim(),
-            stamp: stampText
+            id: trimmedId,
+            name: trimmedName,
+            address: trimmedAddress,
+            pay_terms: formData.pay_terms,
+            status: formData.status
         };
+
+        const headers = { 'Content-Type': 'application/json' };
+        if (userId) {
+            headers['x-user-id'] = userId;
+        }
 
         try {
             const url =
                 mode === 'edit'
-                    ? `http://localhost:5000/api/customers/${encodeURIComponent(payload.id)}`
-                    : 'http://localhost:5000/api/customers';
+                    ? `${API_BASE_URL}/${encodeURIComponent(payload.id)}`
+                    : API_BASE_URL;
             const method = mode === 'edit' ? 'PUT' : 'POST';
 
             const res = await fetch(url, {
                 method,
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify(payload)
             });
 
-            if (res.ok) {
-                const savedFromApi = await res.json();
-                onSave(savedFromApi && savedFromApi.id ? savedFromApi : payload, mode);
-            } else {
-                onSave(payload, mode);
+            const data = await res.json().catch(() => null);
+
+            if (!res.ok) {
+                setError(
+                    data?.error ||
+                    (res.status === 409
+                        ? 'Conflict: Customer record could not be saved.'
+                        : 'Failed to save customer.')
+                );
+                return;
             }
+
+            onSave(data && data.id ? data : payload, mode);
+            onClose();
         } catch (err) {
-            // Fallback to local state while DB/API is not yet connected
-            onSave(payload, mode);
+            setError('Network error while saving customer.');
         } finally {
             setIsSubmitting(false);
-            onClose();
         }
     };
 
     return (
         <div style={backdropStyle}>
             <div style={modalCardStyle}>
-                {/* Modal Header */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                     <div>
                         <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0F172A' }}>
@@ -115,7 +145,7 @@ export function CustomerFormModal({
                         </h3>
                         <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: '#64748B' }}>
                             {mode === 'edit'
-                                ? `Update record details for ${formData.id}`
+                                ? `Update record details for ${formData.id} (${effectiveActorName})`
                                 : 'Fill in the customer details below.'}
                         </p>
                     </div>
@@ -131,15 +161,24 @@ export function CustomerFormModal({
                 )}
 
                 <form onSubmit={handleSubmit}>
-                    {/* Row 1: CUST NO & STATUS */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
                         <div>
-                            <label style={labelStyle}>CUST NO</label>
+                            <label style={labelStyle}>CUST NO (MAX 5)</label>
                             <input
                                 type="text"
+                                maxLength={5}
                                 value={formData.id}
-                                readOnly
-                                style={{ ...inputStyle, background: '#F8FAFC', color: '#64748B', fontWeight: 700, cursor: 'not-allowed' }}
+                                readOnly={mode === 'edit'}
+                                onChange={(e) =>
+                                    setFormData({ ...formData, id: e.target.value.toUpperCase().slice(0, 5) })
+                                }
+                                style={{
+                                    ...inputStyle,
+                                    background: mode === 'edit' ? '#F8FAFC' : '#FFFFFF',
+                                    color: mode === 'edit' ? '#64748B' : '#0F172A',
+                                    fontWeight: 700,
+                                    cursor: mode === 'edit' ? 'not-allowed' : 'text'
+                                }}
                             />
                         </div>
 
@@ -156,31 +195,30 @@ export function CustomerFormModal({
                         </div>
                     </div>
 
-                    {/* Row 2: CUSTOMER NAME */}
                     <div style={{ marginBottom: '14px' }}>
-                        <label style={labelStyle}>CUSTOMER NAME *</label>
+                        <label style={labelStyle}>CUSTOMER NAME * (MAX 20)</label>
                         <input
                             type="text"
-                            placeholder="e.g. Acme Corporation"
+                            maxLength={20}
+                            placeholder="e.g. Globus Medical"
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             style={inputStyle}
                         />
                     </div>
 
-                    {/* Row 3: ADDRESS */}
                     <div style={{ marginBottom: '14px' }}>
-                        <label style={labelStyle}>ADDRESS *</label>
+                        <label style={labelStyle}>ADDRESS * (MAX 50)</label>
                         <input
                             type="text"
-                            placeholder="e.g. 123 Main St, Metro City"
+                            maxLength={50}
+                            placeholder="e.g. 2560 Gen Armistead Ave"
                             value={formData.address}
                             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                             style={inputStyle}
                         />
                     </div>
 
-                    {/* Row 4: PAY TERMS */}
                     <div style={{ marginBottom: '22px' }}>
                         <label style={labelStyle}>PAY TERMS</label>
                         <select
@@ -188,15 +226,14 @@ export function CustomerFormModal({
                             onChange={(e) => setFormData({ ...formData, pay_terms: e.target.value })}
                             style={inputStyle}
                         >
-                            <option value="COD">COD</option>
-                            <option value="Net 15">Net 15</option>
-                            <option value="Net 30">Net 30</option>
-                            <option value="Net 45">Net 45</option>
-                            <option value="Net 60">Net 60</option>
+                            {ALLOWED_PAYTERMS.map((term) => (
+                                <option key={term} value={term}>
+                                    {term}
+                                </option>
+                            ))}
                         </select>
                     </div>
 
-                    {/* Footer Buttons */}
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', borderTop: '1px solid #F1F5F9', paddingTop: '16px' }}>
                         <button type="button" onClick={onClose} style={cancelBtnStyle}>
                             Cancel

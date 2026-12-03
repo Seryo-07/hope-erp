@@ -1,6 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { CustomerFormModal } from './CustomerFormModal';
 import { ConfirmActionModal } from './ConfirmActionModal';
+
+const API_BASE_URL = 'http://localhost:5000/api/customers';
+const FALLBACK_APP_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
 
 const navItemStyle = {
     padding: '10px 12px',
@@ -63,13 +66,67 @@ const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
     </svg>
 );
 
-export default function Customers({ onNavigate, currentUser }) {
-    const loggedInUser = currentUser || {
-        full_name: 'Jose Marie',
-        email: 'superadmin@hope.com',
+const getStoredHopeUser = () => {
+    try {
+        const raw = localStorage.getItem('hope_user');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                return {
+                    ...parsed,
+                    id: parsed.id || parsed.user_id || FALLBACK_APP_USER_ID,
+                };
+            }
+        }
+    } catch {
+        // Ignore storage read error and use fallback
+    }
+
+    return {
+        id: FALLBACK_APP_USER_ID,
+        full_name: 'Maria Clara',
+        email: 'admin@hope.com',
         role: 'Superadmin',
-        rights: { customers: { view: true, create: true, edit: true, delete: true } }
+        rights: {
+            customers: { view: true, create: true, edit: true, delete: true },
+        },
     };
+};
+
+export default function Customers({ onNavigate, currentUser }) {
+    const loggedInUser = useMemo(() => {
+        const stored = getStoredHopeUser();
+        const base = currentUser || stored || {};
+        const resolvedId =
+            base.id ||
+            base.user_id ||
+            stored?.id ||
+            stored?.user_id ||
+            FALLBACK_APP_USER_ID;
+
+        return {
+            ...stored,
+            ...currentUser,
+            id: resolvedId,
+            full_name:
+                currentUser?.full_name ||
+                stored?.full_name ||
+                'Jose Marie',
+            email:
+                currentUser?.email ||
+                stored?.email ||
+                'superadmin@hope.com',
+            role:
+                currentUser?.role ||
+                stored?.role ||
+                'Superadmin',
+            rights:
+                currentUser?.rights ||
+                stored?.rights || {
+                    customers: { view: true, create: true, edit: true, delete: true }
+                }
+        };
+    }, [currentUser]);
 
     const role = loggedInUser.role?.toLowerCase();
     const isSuperadmin = role === 'superadmin';
@@ -81,16 +138,11 @@ export default function Customers({ onNavigate, currentUser }) {
     const canEdit = isSuperadmin || isAdmin || Boolean(customerRights.edit);
     const canDelete = isSuperadmin || isAdmin || Boolean(customerRights.delete);
 
-    const [customers, setCustomers] = useState([
-        { id: 'C-001', name: 'Acme Corporation', address: '123 Main St, Metro City', pay_terms: 'Net 30', status: 'Active', stamp: 'CREATED system 2026-10-01 9:00 AM' },
-        { id: 'C-002', name: 'Globex Industries', address: '456 Oak Ave, Harbor Town', pay_terms: 'Net 45', status: 'Active', stamp: 'CREATED system 2026-10-02 10:15 AM' },
-        { id: 'C-003', name: 'Initech LLC', address: '789 Pine Rd, Silicon Valley', pay_terms: 'COD', status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM' },
-        { id: 'C-004', name: 'Wayne Enterprises', address: '1007 Mountain Dr, Gotham', pay_terms: 'Net 30', status: 'Inactive', stamp: 'DELETED system 2026-10-05 2:30 PM' },
-        { id: 'C-005', name: 'Stark Enterprises', address: '200 Park Avenue, New York', pay_terms: 'Net 15', status: 'Active', stamp: 'EDITED user1 2026-10-13 1:01 PM' },
-    ]);
-
+    const [customers, setCustomers] = useState([]);
     const [activeTab, setActiveTab] = useState('Active');
     const [searchQuery, setSearchQuery] = useState('');
+    const [apiError, setApiError] = useState('');
+    const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState('create');
@@ -100,50 +152,60 @@ export default function Customers({ onNavigate, currentUser }) {
         isOpen: false,
         actionType: 'delete',
         customer: null,
+        errorMessage: '',
     });
     const [isActionLoading, setIsActionLoading] = useState(false);
 
-    useEffect(() => {
-        const fetchCustomers = async () => {
-            try {
-                const res = await fetch('http://localhost:5000/api/customers');
-                if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data) && data.length > 0) {
-                        setCustomers(data);
-                    }
-                }
-            } catch (err) {
-                console.log('Using default customer dataset.');
-            }
-        };
-        if (canView) fetchCustomers();
-    }, [canView]);
+    const getAuthHeaders = useCallback(() => {
+        const headers = { 'Content-Type': 'application/json' };
+        if (loggedInUser?.id) {
+            headers['x-user-id'] = loggedInUser.id;
+        }
+        return headers;
+    }, [loggedInUser?.id]);
 
-    const formatStamp = (actionType) => {
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        let hours = now.getHours();
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        const ampm = hours >= 12 ? 'PM' : 'AM';
-        hours = hours % 12 || 12;
-        const actor = loggedInUser.full_name?.trim().split(' ')[0].toLowerCase() || 'user';
-        return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
-    };
+    const fetchCustomers = useCallback(async () => {
+        if (!canView) return;
+        setIsLoadingCustomers(true);
+        setApiError('');
+
+        try {
+            const res = await fetch(`${API_BASE_URL}?status=All`, {
+                headers: getAuthHeaders(),
+            });
+            const data = await res.json().catch(() => null);
+
+            if (!res.ok) {
+                setApiError(data?.error || 'Failed to load customers from server.');
+                return;
+            }
+
+            if (Array.isArray(data)) {
+                setCustomers(data);
+            }
+        } catch (err) {
+            setApiError('Unable to reach the server while loading customers.');
+        } finally {
+            setIsLoadingCustomers(false);
+        }
+    }, [canView, getAuthHeaders]);
+
+    useEffect(() => {
+        fetchCustomers();
+    }, [fetchCustomers]);
 
     const getNextCustNo = () => {
         const maxNum = customers.reduce((max, c) => {
-            const match = String(c.id).match(/\d+/);
+            const match = String(c.id || '').match(/\d+/);
             const num = match ? parseInt(match[0], 10) : 0;
             return num > max ? num : max;
         }, 0);
-        return `C-${String(maxNum + 1).padStart(3, '0')}`;
+        return `C${String(maxNum + 1).padStart(4, '0')}`.slice(0, 5);
     };
 
     const handleOpenCreate = () => {
         if (!canCreate) return;
+        setApiError('');
         setFormMode('create');
         setEditingCustomer(null);
         setIsFormOpen(true);
@@ -151,6 +213,7 @@ export default function Customers({ onNavigate, currentUser }) {
 
     const handleOpenEdit = (cust) => {
         if (!canEdit || cust.status?.toLowerCase() === 'inactive') return;
+        setApiError('');
         setFormMode('edit');
         setEditingCustomer(cust);
         setIsFormOpen(true);
@@ -160,26 +223,34 @@ export default function Customers({ onNavigate, currentUser }) {
         if (mode === 'edit' && !canEdit) return;
         if (mode !== 'edit' && !canCreate) return;
 
-        const normalizedCustomer = {
-            ...savedCustomer,
-            stamp: savedCustomer.stamp || formatStamp(mode === 'edit' ? 'EDITED' : 'CREATED')
-        };
-
+        setApiError('');
         if (mode === 'edit') {
-            setCustomers(customers.map((c) => (c.id === savedCustomer.id ? normalizedCustomer : c)));
+            setCustomers((prev) =>
+                prev.map((c) => (c.id === savedCustomer.id ? savedCustomer : c))
+            );
         } else {
-            setCustomers([...customers, normalizedCustomer]);
+            setCustomers((prev) => [...prev, savedCustomer]);
         }
     };
 
     const openSoftDeleteModal = (cust) => {
         if (!canDelete) return;
-        setConfirmModal({ isOpen: true, actionType: 'delete', customer: cust });
+        setConfirmModal({
+            isOpen: true,
+            actionType: 'delete',
+            customer: cust,
+            errorMessage: '',
+        });
     };
 
     const openRestoreModal = (cust) => {
         if (!canDelete && !canEdit) return;
-        setConfirmModal({ isOpen: true, actionType: 'restore', customer: cust });
+        setConfirmModal({
+            isOpen: true,
+            actionType: 'restore',
+            customer: cust,
+            errorMessage: '',
+        });
     };
 
     const handleConfirmStatusAction = async () => {
@@ -188,26 +259,47 @@ export default function Customers({ onNavigate, currentUser }) {
 
         setIsActionLoading(true);
         const isDelete = actionType === 'delete';
-        const nextStatus = isDelete ? 'Inactive' : 'Active';
-        const nextStamp = formatStamp(isDelete ? 'DELETED' : 'RESTORED');
         const endpoint = isDelete ? 'deactivate' : 'restore';
 
         try {
-            await fetch(`http://localhost:5000/api/customers/${encodeURIComponent(customer.id)}/${endpoint}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: nextStatus, stamp: nextStamp }),
+            const res = await fetch(
+                `${API_BASE_URL}/${encodeURIComponent(customer.id)}/${endpoint}`,
+                {
+                    method: 'PATCH',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({}),
+                }
+            );
+            const data = await res.json().catch(() => null);
+
+            if (!res.ok) {
+                setConfirmModal((prev) => ({
+                    ...prev,
+                    errorMessage:
+                        data?.error ||
+                        (res.status === 409
+                            ? 'Cannot deactivate customer because active related records exist.'
+                            : 'Failed to update customer status.'),
+                }));
+                return;
+            }
+
+            setCustomers((prev) =>
+                prev.map((c) => (c.id === customer.id ? (data?.id ? data : c) : c))
+            );
+            setConfirmModal({
+                isOpen: false,
+                actionType: 'delete',
+                customer: null,
+                errorMessage: '',
             });
         } catch (err) {
-            // Fallback to local state while DB/API is not yet connected
+            setConfirmModal((prev) => ({
+                ...prev,
+                errorMessage: 'Network error while updating customer status.',
+            }));
         } finally {
-            setCustomers(
-                customers.map((c) =>
-                    c.id === customer.id ? { ...c, status: nextStatus, stamp: nextStamp } : c
-                )
-            );
             setIsActionLoading(false);
-            setConfirmModal({ isOpen: false, actionType: 'delete', customer: null });
         }
     };
 
@@ -275,7 +367,6 @@ export default function Customers({ onNavigate, currentUser }) {
                 }}
             >
                 <div>
-                    {/* Logo Header (LOCKED 64px height) */}
                     <div
                         style={{
                             height: '64px',
@@ -331,7 +422,6 @@ export default function Customers({ onNavigate, currentUser }) {
                         </svg>
                     </div>
 
-                    {/* Nav Links */}
                     <nav style={{ padding: '16px 12px', fontSize: '0.86rem', boxSizing: 'border-box' }}>
                         <div
                             style={{
@@ -347,17 +437,7 @@ export default function Customers({ onNavigate, currentUser }) {
                         </div>
 
                         <button type="button" onClick={() => onNavigate?.('dashboard')} style={navItemStyle}>
-                            <svg
-                                width="17"
-                                height="17"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.9"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                style={{ flexShrink: 0 }}
-                            >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <rect x="3" y="3" width="7" height="7" rx="1" />
                                 <rect x="14" y="3" width="7" height="7" rx="1" />
                                 <rect x="14" y="14" width="7" height="7" rx="1" />
@@ -367,17 +447,7 @@ export default function Customers({ onNavigate, currentUser }) {
                         </button>
 
                         <button type="button" style={activeNavItemStyle}>
-                            <svg
-                                width="17"
-                                height="17"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.9"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                style={{ flexShrink: 0 }}
-                            >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                                 <circle cx="12" cy="7" r="4" />
                             </svg>
@@ -390,17 +460,7 @@ export default function Customers({ onNavigate, currentUser }) {
                         </button>
 
                         <button type="button" onClick={() => onNavigate?.('hr')} style={navItemStyle}>
-                            <svg
-                                width="17"
-                                height="17"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.9"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                style={{ flexShrink: 0 }}
-                            >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
                                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
                             </svg>
@@ -408,17 +468,7 @@ export default function Customers({ onNavigate, currentUser }) {
                         </button>
 
                         <button type="button" onClick={() => onNavigate?.('sales')} style={navItemStyle}>
-                            <svg
-                                width="17"
-                                height="17"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.9"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                style={{ flexShrink: 0 }}
-                            >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <line x1="18" y1="20" x2="18" y2="10" />
                                 <line x1="12" y1="20" x2="12" y2="4" />
                                 <line x1="6" y1="20" x2="6" y2="14" />
@@ -431,17 +481,7 @@ export default function Customers({ onNavigate, currentUser }) {
                             onClick={() => onNavigate?.('reports')}
                             style={{ ...navItemStyle, marginBottom: '18px' }}
                         >
-                            <svg
-                                width="17"
-                                height="17"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.9"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                style={{ flexShrink: 0 }}
-                            >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                 <polyline points="14 2 14 8 20 8" />
                                 <line x1="16" y1="13" x2="8" y2="13" />
@@ -465,17 +505,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                     ADMINISTRATION
                                 </div>
                                 <button type="button" onClick={() => onNavigate?.('user-management')} style={navItemStyle}>
-                                    <svg
-                                        width="17"
-                                        height="17"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="1.9"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        style={{ flexShrink: 0 }}
-                                    >
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                                         <circle cx="9" cy="7" r="4" />
                                         <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
@@ -571,7 +601,6 @@ export default function Customers({ onNavigate, currentUser }) {
 
             {/* ----------------- MAIN CONTENT AREA ----------------- */}
             <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
-                {/* Top Header (LOCKED 64px height) */}
                 <header
                     style={{
                         height: '64px',
@@ -602,7 +631,6 @@ export default function Customers({ onNavigate, currentUser }) {
                     </span>
                 </header>
 
-                {/* Body Content */}
                 <div style={{ padding: '32px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
                     {!canView ? (
                         <div style={{ background: '#FFFFFF', border: '1px solid #FECACA', borderRadius: '12px', padding: '40px', textAlign: 'center' }}>
@@ -709,6 +737,23 @@ export default function Customers({ onNavigate, currentUser }) {
                                 </div>
                             </div>
 
+                            {apiError && (
+                                <div
+                                    style={{
+                                        background: '#FEE2E2',
+                                        border: '1px solid #FCA5A5',
+                                        color: '#991B1B',
+                                        padding: '12px 16px',
+                                        borderRadius: '10px',
+                                        fontSize: '0.82rem',
+                                        fontWeight: 600,
+                                        marginBottom: '16px',
+                                    }}
+                                >
+                                    {apiError}
+                                </div>
+                            )}
+
                             <div
                                 style={{
                                     background: '#FFFFFF',
@@ -743,86 +788,106 @@ export default function Customers({ onNavigate, currentUser }) {
                                     </tr>
                                     </thead>
                                     <tbody>
-                                    {filteredCustomers.map((cust, index) => {
-                                        const isInactive = cust.status?.toLowerCase() === 'inactive';
-                                        return (
-                                            <tr
-                                                key={`${cust.id}-${index}`}
-                                                style={{
-                                                    borderBottom: '1px solid #F1F5F9',
-                                                    background: isInactive ? '#FAFAFA' : '#FFFFFF',
-                                                }}
+                                    {isLoadingCustomers ? (
+                                        <tr>
+                                            <td
+                                                colSpan={(canEdit || canDelete) ? 7 : 6}
+                                                style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}
                                             >
-                                                <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                                    {cust.id}
-                                                </td>
-                                                <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                                                    {cust.name}
-                                                </td>
-                                                <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                    {cust.address}
-                                                </td>
-                                                <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                    {cust.pay_terms}
-                                                </td>
-                                                <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                    <span
-                                                        style={{
-                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                            padding: '3px 10px',
-                                                            borderRadius: '999px',
-                                                            fontSize: '0.72rem',
-                                                            fontWeight: 700,
-                                                            display: 'inline-block',
-                                                        }}
-                                                    >
-                                                        {cust.status}
-                                                    </span>
-                                                </td>
-                                                <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
-                                                    {cust.stamp}
-                                                </td>
-                                                {(canEdit || canDelete) && (
-                                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                            {canEdit && !isInactive && (
-                                                                <button type="button" onClick={() => handleOpenEdit(cust)} style={rowActionBtnStyle}>
-                                                                    Edit
-                                                                </button>
-                                                            )}
-                                                            {isInactive ? (
-                                                                (canDelete || canEdit) && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => openRestoreModal(cust)}
-                                                                        style={{
-                                                                            ...rowActionBtnStyle,
-                                                                            borderColor: '#86EFAC',
-                                                                            background: '#F0FDF4',
-                                                                            color: '#15803D',
-                                                                        }}
-                                                                    >
-                                                                        Restore
-                                                                    </button>
-                                                                )
-                                                            ) : (
-                                                                canDelete && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => openSoftDeleteModal(cust)}
-                                                                        style={rowActionBtnStyle}
-                                                                    >
-                                                                        Delete
-                                                                    </button>
-                                                                )
-                                                            )}
-                                                        </div>
+                                                Loading customers...
+                                            </td>
+                                        </tr>
+                                    ) : filteredCustomers.length === 0 ? (
+                                        <tr>
+                                            <td
+                                                colSpan={(canEdit || canDelete) ? 7 : 6}
+                                                style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}
+                                            >
+                                                No customers found.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        filteredCustomers.map((cust, index) => {
+                                            const isInactive = cust.status?.toLowerCase() === 'inactive';
+                                            return (
+                                                <tr
+                                                    key={`${cust.id}-${index}`}
+                                                    style={{
+                                                        borderBottom: '1px solid #F1F5F9',
+                                                        background: isInactive ? '#FAFAFA' : '#FFFFFF',
+                                                    }}
+                                                >
+                                                    <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                                        {cust.id}
                                                     </td>
-                                                )}
-                                            </tr>
-                                        );
-                                    })}
+                                                    <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                                        {cust.name}
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                        {cust.address}
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                        {cust.pay_terms}
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
+                                                        <span
+                                                            style={{
+                                                                background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                color: isInactive ? '#B91C1C' : '#15803D',
+                                                                padding: '3px 10px',
+                                                                borderRadius: '999px',
+                                                                fontSize: '0.72rem',
+                                                                fontWeight: 700,
+                                                                display: 'inline-block',
+                                                            }}
+                                                        >
+                                                            {cust.status}
+                                                        </span>
+                                                    </td>
+                                                    <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
+                                                        {cust.stamp}
+                                                    </td>
+                                                    {(canEdit || canDelete) && (
+                                                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
+                                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                                {canEdit && !isInactive && (
+                                                                    <button type="button" onClick={() => handleOpenEdit(cust)} style={rowActionBtnStyle}>
+                                                                        Edit
+                                                                    </button>
+                                                                )}
+                                                                {isInactive ? (
+                                                                    (canDelete || canEdit) && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => openRestoreModal(cust)}
+                                                                            style={{
+                                                                                ...rowActionBtnStyle,
+                                                                                borderColor: '#86EFAC',
+                                                                                background: '#F0FDF4',
+                                                                                color: '#15803D',
+                                                                            }}
+                                                                        >
+                                                                            Restore
+                                                                        </button>
+                                                                    )
+                                                                ) : (
+                                                                    canDelete && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => openSoftDeleteModal(cust)}
+                                                                            style={rowActionBtnStyle}
+                                                                        >
+                                                                            Delete
+                                                                        </button>
+                                                                    )
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    )}
+                                                </tr>
+                                            );
+                                        })
+                                    )}
                                     </tbody>
                                 </table>
                             </div>
@@ -836,6 +901,8 @@ export default function Customers({ onNavigate, currentUser }) {
                 mode={formMode}
                 customer={editingCustomer}
                 nextCustNo={getNextCustNo()}
+                userId={loggedInUser.id}
+                currentUserName={loggedInUser.full_name}
                 actorName={loggedInUser.full_name}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveCustomer}
@@ -843,10 +910,25 @@ export default function Customers({ onNavigate, currentUser }) {
 
             <ConfirmActionModal
                 isOpen={confirmModal.isOpen}
-                actionType={confirmModal.actionType}
-                customer={confirmModal.customer}
+                title={confirmModal.actionType === 'delete' ? 'Deactivate Customer' : 'Restore Customer'}
+                message={
+                    confirmModal.actionType === 'delete'
+                        ? `Are you sure you want to deactivate customer ${confirmModal.customer?.id || ''}?`
+                        : `Restore customer ${confirmModal.customer?.id || ''} to Active status?`
+                }
+                confirmLabel={confirmModal.actionType === 'delete' ? 'Deactivate' : 'Restore'}
+                variant={confirmModal.actionType === 'delete' ? 'danger' : 'success'}
+                isSubmitting={isActionLoading}
                 isProcessing={isActionLoading}
-                onClose={() => setConfirmModal({ isOpen: false, actionType: 'delete', customer: null })}
+                errorMessage={confirmModal.errorMessage}
+                onClose={() =>
+                    setConfirmModal({
+                        isOpen: false,
+                        actionType: 'delete',
+                        customer: null,
+                        errorMessage: '',
+                    })
+                }
                 onConfirm={handleConfirmStatusAction}
             />
         </div>
