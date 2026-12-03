@@ -1,20 +1,18 @@
-\# S2-DBA-04: Verify Child-Record Delete Checks
+-S2-DBA-04: Verify Child-Record Delete Checks
 
 
 
-\## Objective
+-Objective
 
 Verify that customer and product records are protected from deletion when related child records exist.
 
 
 
-\## Database Verification
+-Database Verification
 
 
 
 | Parent Table | Child Table | Foreign Key | Delete Rule |
-
-|---|---|---|---|
 
 | customer | sales | sales\_custno\_fkey | NO ACTION |
 
@@ -24,7 +22,7 @@ Verify that customer and product records are protected from deletion when relate
 
 
 
-\## Existing Child Records
+- Existing Child Records
 
 
 
@@ -36,7 +34,7 @@ Verify that customer and product records are protected from deletion when relate
 
 
 
-\## Verification Result
+- Verification Result
 
 
 
@@ -44,7 +42,7 @@ The foreign key constraints use `NO ACTION`, preventing deletion of parent recor
 
 
 
-\## Test Status
+- Test Status
 
 
 
@@ -56,7 +54,7 @@ The foreign key constraints use `NO ACTION`, preventing deletion of parent recor
 
 
 
-\## Conclusion
+- Conclusion
 
 
 
