@@ -14,8 +14,6 @@ Verify that customer and product records are protected from deletion when relate
 
 | Parent Table | Child Table | Foreign Key | Delete Rule |
 
-|---|---|---|---|
-
 | customer | sales | sales\_custno\_fkey | NO ACTION |
 
 | product | salesdetail | salesdetail\_prodcode\_fkey | NO ACTION |
