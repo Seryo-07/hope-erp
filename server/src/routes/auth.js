@@ -58,44 +58,68 @@ router.post('/login', async (req, res) => {
 
 // Register Route
 router.post('/register', async (req, res) => {
-    const { full_name, email, password } = req.body;
+    const fullName = typeof req.body?.full_name === 'string' ? req.body.full_name.trim() : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    if (!email || !password) {
+        return res.status(400).json({ error: 'Email and password are required.' });
+    }
 
     try {
+        const emailRedirectTo =
+            process.env.EMAIL_REDIRECT_URL || 'http://localhost:5173';
+
         const { data, error } = await supabase.auth.signUp({
             email,
             password,
             options: {
-                data: { full_name },
-                emailRedirectTo: 'http://localhost:5173',
+                data: { full_name: fullName },
+                emailRedirectTo,
             },
         });
 
-        if (error) return res.status(400).json({ error: error.message });
+        if (error) {
+            console.error('[register] supabase error:', error.message);
+            return res.status(400).json({ error: error.message });
+        }
 
         return res.status(200).json({
             message: 'Registration successful! Please check your email to confirm your account.',
             user: data.user
         });
     } catch (err) {
+        console.error('[register] unexpected error:', err);
         return res.status(500).json({ error: 'Server error during registration' });
     }
 });
 
 // Request Password Reset Link
 router.post('/forgot-password', async (req, res) => {
-    const { email } = req.body;
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+
+    if (!email) {
+        return res.status(400).json({ error: 'Email is required.' });
+    }
 
     try {
+        const redirectTo =
+            process.env.PASSWORD_RESET_REDIRECT_URL || 'http://localhost:5173/reset-password';
+
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: 'http://localhost:5173/reset-password',
+            redirectTo,
         });
 
-        if (error) return res.status(400).json({ error: error.message });
+        if (error) {
+            console.error('[forgot-password] supabase error:', error.message);
+            return res.status(400).json({ error: error.message });
+        }
 
         return res.status(200).json({
-            message: 'Password reset link sent to your email.'
+            message: 'Password reset link sent to your email.',
         });
     } catch (err) {
+        console.error('[forgot-password] unexpected error:', err);
         return res.status(500).json({ error: 'Server error requesting password reset' });
     }
 });

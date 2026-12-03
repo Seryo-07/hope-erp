@@ -68,23 +68,83 @@ export function Register({ onNavigate, onRegister }) {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [submittedMessage, setSubmittedMessage] = useState('');
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         setErrorMessage('');
         setSubmittedMessage('');
+
+        const trimmedName = fullName.trim();
+        const trimmedEmail = email.trim();
+
+        if (!trimmedEmail || !password) {
+            setErrorMessage('Email and password are required.');
+            return;
+        }
 
         if (password !== confirmPassword) {
             setErrorMessage('Passwords do not match.');
             return;
         }
 
-        if (onRegister) {
-            onRegister({ fullName, email, password });
-        } else {
-            setSubmittedMessage('Registration submitted. Pending Administrator approval before sign-in.');
+        try {
+            setLoading(true);
+
+            if (onRegister) {
+                await onRegister({
+                    fullName: trimmedName,
+                    full_name: trimmedName,
+                    email: trimmedEmail,
+                    password,
+                });
+                setSubmittedMessage('Registration submitted. Pending Administrator approval before sign-in.');
+                return;
+            }
+
+            const response = await fetch('http://localhost:5000/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    full_name: trimmedName,
+                    email: trimmedEmail,
+                    password,
+                }),
+            });
+
+            const rawText = await response.text();
+            let data = {};
+
+            if (rawText) {
+                try {
+                    data = JSON.parse(rawText);
+                } catch {
+                    throw new Error('Server returned an invalid response format.');
+                }
+            }
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error ||
+                    data.message ||
+                    `Registration failed with status ${response.status}.`
+                );
+            }
+
+            setSubmittedMessage(
+                data.message ||
+                'Registration submitted. Pending Administrator approval before sign-in.'
+            );
+        } catch (err) {
+            if (err instanceof TypeError) {
+                setErrorMessage('Unable to reach the server. Please check your connection and try again.');
+            } else {
+                setErrorMessage(err?.message || 'An unexpected error occurred during registration.');
+            }
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -195,7 +255,10 @@ export function Register({ onNavigate, onRegister }) {
                             id="register-fullname"
                             type="text"
                             value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
+                            onChange={(e) => {
+                                setFullName(e.target.value);
+                                if (errorMessage) setErrorMessage('');
+                            }}
                             placeholder="Enter your full name"
                             required
                             style={{
@@ -230,7 +293,10 @@ export function Register({ onNavigate, onRegister }) {
                             id="register-email"
                             type="email"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={(e) => {
+                                setEmail(e.target.value);
+                                if (errorMessage) setErrorMessage('');
+                            }}
                             placeholder="your@email.com"
                             required
                             style={{
@@ -273,7 +339,10 @@ export function Register({ onNavigate, onRegister }) {
                                 id="register-password"
                                 type={showPassword ? 'text' : 'password'}
                                 value={password}
-                                onChange={(e) => setPassword(e.target.value)}
+                                onChange={(e) => {
+                                    setPassword(e.target.value);
+                                    if (errorMessage) setErrorMessage('');
+                                }}
                                 placeholder="Create a password"
                                 required
                                 style={{
@@ -336,7 +405,10 @@ export function Register({ onNavigate, onRegister }) {
                             id="register-confirm-password"
                             type="password"
                             value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            onChange={(e) => {
+                                setConfirmPassword(e.target.value);
+                                if (errorMessage) setErrorMessage('');
+                            }}
                             placeholder="Re-enter password"
                             required
                             style={{
@@ -384,21 +456,23 @@ export function Register({ onNavigate, onRegister }) {
 
                     <button
                         type="submit"
+                        disabled={loading}
                         style={{
                             width: '100%',
                             height: '46px',
                             borderRadius: '8px',
                             border: 'none',
-                            background: '#312E81',
+                            background: loading ? '#4338CA' : '#312E81',
                             color: '#FFFFFF',
                             fontWeight: 700,
                             fontSize: '0.92rem',
-                            cursor: 'pointer',
+                            cursor: loading ? 'not-allowed' : 'pointer',
+                            opacity: loading ? 0.85 : 1,
                             boxSizing: 'border-box',
                             display: 'block',
                         }}
                     >
-                        Create account
+                        {loading ? 'Creating account...' : 'Create account'}
                     </button>
                 </form>
             </div>
