@@ -1,24 +1,9 @@
-﻿import React, { useState, useEffect, useMemo, useCallback } from 'react';
-
-const resolveApiBaseUrl = () => {
-    try {
-        if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) {
-            return String(import.meta.env.VITE_API_URL).replace(/\/+$/, '');
-        }
-    } catch (_) {
-        // Fallback to default localhost URL
-    }
-    return 'http://localhost:5000';
-};
-
-const API_BASE_URL = resolveApiBaseUrl();
-const DEFAULT_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
+import React, { useState, useEffect, useMemo } from 'react';
 
 export function PriceHistoryModal({
                                       isOpen,
                                       onClose,
                                       product = null,
-                                      userId = DEFAULT_USER_ID,
                                       currentUserName = 'Jose Marie',
                                       canCreate = true,
                                       canEdit = true,
@@ -27,9 +12,6 @@ export function PriceHistoryModal({
                                   }) {
     const [activeTab, setActiveTab] = useState('Active');
     const [entries, setEntries] = useState([]);
-    const [isLoading, setIsLoading] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [listError, setListError] = useState('');
     const [isEditorOpen, setIsEditorOpen] = useState(false);
     const [editingEntry, setEditingEntry] = useState(null);
     const [formValues, setFormValues] = useState({
@@ -39,42 +21,18 @@ export function PriceHistoryModal({
     });
     const [formError, setFormError] = useState('');
 
-    const prodCode = useMemo(
-        () => String(product?.prodcode ?? product?.id ?? '').trim(),
-        [product]
-    );
-
-    const buildHeaders = useCallback((includeJson = false) => {
-        const headers = {
-            'x-user-id': userId || DEFAULT_USER_ID
-        };
-        if (currentUserName) {
-            headers['x-user-name'] = currentUserName;
-        }
-        if (includeJson) {
-            headers['Content-Type'] = 'application/json';
-        }
-        return headers;
-    }, [userId, currentUserName]);
-
-    const normalizeEntry = useCallback((row) => {
-        const effDate = row.effective_date || row.effdate || '';
-        const priceVal = Number(row.unit_price ?? row.unitprice ?? 0);
-        const isInactive =
-            Boolean(row.is_deleted) || String(row.status || '').toLowerCase() === 'inactive';
-
-        return {
-            id: row.id || `${prodCode}__${effDate}`,
-            prodcode: row.prodcode || prodCode,
-            effective_date: effDate,
-            effdate: effDate,
-            unit_price: Number.isFinite(priceVal) ? priceVal : 0,
-            unitprice: Number.isFinite(priceVal) ? priceVal : 0,
-            is_deleted: isInactive,
-            status: isInactive ? 'Inactive' : 'Active',
-            stamp: row.stamp || ''
-        };
-    }, [prodCode]);
+    const formatStamp = (actionType) => {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        let hours = now.getHours();
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        const actor = currentUserName?.trim().split(' ')[0].toLowerCase() || 'user';
+        return `${actionType} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
+    };
 
     const formatPeso = (amount) => {
         const num = Number(amount) || 0;
@@ -84,65 +42,35 @@ export function PriceHistoryModal({
         })}`;
     };
 
-    const syncCurrentPrice = useCallback((nextEntries) => {
-        if (!onUpdateProductPrice || !product) return;
-        const sortedActive = [...nextEntries]
-            .filter((item) => item.status?.toLowerCase() === 'active')
-            .sort((a, b) => String(b.effective_date || '').localeCompare(String(a.effective_date || '')));
-        const latestActive = sortedActive[0];
-        onUpdateProductPrice(
-            product.id ?? prodCode,
-            latestActive ? Number(latestActive.unit_price) : null,
-            nextEntries
-        );
-    }, [onUpdateProductPrice, product, prodCode]);
-
-    const fetchPriceHistory = useCallback(async ({ syncParent = false } = {}) => {
-        if (!prodCode) return;
-        setIsLoading(true);
-        setListError('');
-
-        try {
-            const response = await fetch(
-                `${API_BASE_URL}/api/products/${encodeURIComponent(prodCode)}/price-history`,
-                {
-                    method: 'GET',
-                    headers: buildHeaders(false)
-                }
-            );
-
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(data.error || `Failed to load price history (${response.status})`);
-            }
-
-            const rawList = Array.isArray(data.priceHistory)
-                ? data.priceHistory
-                : Array.isArray(data.entries)
-                    ? data.entries
-                    : [];
-
-            const normalized = rawList.map(normalizeEntry);
-            setEntries(normalized);
-            if (syncParent) {
-                syncCurrentPrice(normalized);
-            }
-        } catch (err) {
-            setListError(err.message || 'Unable to fetch price history from server.');
-        } finally {
-            setIsLoading(false);
-        }
-    }, [prodCode, buildHeaders, normalizeEntry, syncCurrentPrice]);
-
     useEffect(() => {
-        if (!isOpen || !product || !prodCode) return;
+        if (!isOpen || !product) return;
 
+        const basePrice = Number(product.unit_price) || 0;
+        const initialHistory = Array.isArray(product.priceHistory) && product.priceHistory.length > 0
+            ? product.priceHistory
+            : [
+                {
+                    id: `${product.id}-PH-1`,
+                    effective_date: '2026-06-01',
+                    unit_price: basePrice,
+                    status: 'Active',
+                    stamp: product.stamp || 'CREATED system 2026-06-01 8:00 AM'
+                },
+                {
+                    id: `${product.id}-PH-2`,
+                    effective_date: '2026-01-01',
+                    unit_price: Math.max(0, Number((basePrice * 0.9).toFixed(2))),
+                    status: 'Active',
+                    stamp: 'CREATED system 2026-01-01 8:00 AM'
+                }
+            ];
+
+        setEntries(initialHistory);
         setActiveTab('Active');
         setIsEditorOpen(false);
         setEditingEntry(null);
         setFormError('');
-        fetchPriceHistory({ syncParent: false });
-    }, [isOpen, product, prodCode, fetchPriceHistory]);
+    }, [isOpen, product]);
 
     const activeCount = useMemo(
         () => entries.filter((item) => item.status?.toLowerCase() === 'active').length,
@@ -153,14 +81,6 @@ export function PriceHistoryModal({
         [entries]
     );
     const allCount = entries.length;
-
-    const activePriceForDisplay = useMemo(() => {
-        const latestActive = [...entries]
-            .filter((item) => item.status?.toLowerCase() === 'active')
-            .sort((a, b) => String(b.effective_date || '').localeCompare(String(a.effective_date || '')))[0];
-        if (latestActive) return latestActive.unit_price;
-        return product?.unit_price ?? product?.unitprice ?? 0;
-    }, [entries, product]);
 
     const filteredEntries = useMemo(() => {
         const list = Array.isArray(entries) ? entries : [];
@@ -180,7 +100,18 @@ export function PriceHistoryModal({
     const allowEditPrice = canEdit && !isProductInactive;
     const allowDeletePrice = canDelete && !isProductInactive;
 
-    const displayName = product.name || product.description || prodCode;
+    const syncCurrentPrice = (nextEntries) => {
+        if (!onUpdateProductPrice) return;
+        const sortedActive = [...nextEntries]
+            .filter((item) => item.status?.toLowerCase() === 'active')
+            .sort((a, b) => String(b.effective_date || '').localeCompare(String(a.effective_date || '')));
+        const latestActive = sortedActive[0];
+        onUpdateProductPrice(
+            product.id,
+            latestActive ? Number(latestActive.unit_price) : null,
+            nextEntries
+        );
+    };
 
     const openAddPrice = () => {
         if (!allowAddPrice) return;
@@ -188,7 +119,7 @@ export function PriceHistoryModal({
         setEditingEntry(null);
         setFormValues({
             effective_date: today,
-            unit_price: activePriceForDisplay || '',
+            unit_price: product.unit_price ?? '',
             status: 'Active'
         });
         setFormError('');
@@ -207,102 +138,63 @@ export function PriceHistoryModal({
         setIsEditorOpen(true);
     };
 
-    const handleSavePriceEntry = async (e) => {
+    const handleSavePriceEntry = (e) => {
         e.preventDefault();
         const priceNum = Number(formValues.unit_price);
 
         if (!formValues.effective_date) {
-            setFormError('Please select an effective date.');
+            setFormError('Piliin ang effective date.');
             return;
         }
         if (!Number.isFinite(priceNum) || priceNum <= 0) {
-            setFormError('Please enter a valid unit price greater than 0.');
+            setFormError('Maglagay ng valid na presyong mas mataas sa 0.');
             return;
         }
 
-        const formattedPrice = Number(priceNum.toFixed(2));
-        setIsSubmitting(true);
-        setFormError('');
+        const formattedPrice = parseFloat(priceNum.toFixed(2));
+        const stamp = formatStamp(editingEntry ? 'EDITED' : 'CREATED');
 
-        try {
-            let response;
-            if (editingEntry) {
-                const targetDate = editingEntry.effective_date || formValues.effective_date;
-                response = await fetch(
-                    `${API_BASE_URL}/api/products/${encodeURIComponent(prodCode)}/price-history/${encodeURIComponent(targetDate)}`,
-                    {
-                        method: 'PATCH',
-                        headers: buildHeaders(true),
-                        body: JSON.stringify({
-                            unitprice: formattedPrice,
-                            status: formValues.status,
-                            is_deleted: formValues.status?.toLowerCase() === 'inactive'
-                        })
+        let updatedList;
+        if (editingEntry) {
+            updatedList = entries.map((item) =>
+                item.id === editingEntry.id
+                    ? {
+                        ...item,
+                        effective_date: formValues.effective_date,
+                        unit_price: formattedPrice,
+                        status: formValues.status,
+                        stamp
                     }
-                );
-            } else {
-                response = await fetch(
-                    `${API_BASE_URL}/api/products/${encodeURIComponent(prodCode)}/price-history`,
-                    {
-                        method: 'POST',
-                        headers: buildHeaders(true),
-                        body: JSON.stringify({
-                            effdate: formValues.effective_date,
-                            unitprice: formattedPrice,
-                            status: formValues.status,
-                            is_deleted: formValues.status?.toLowerCase() === 'inactive'
-                        })
-                    }
-                );
-            }
-
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(data.error || `Failed to save price entry (${response.status})`);
-            }
-
-            await fetchPriceHistory({ syncParent: true });
-            setIsEditorOpen(false);
-            setEditingEntry(null);
-        } catch (err) {
-            setFormError(err.message || 'Unable to save price entry.');
-        } finally {
-            setIsSubmitting(false);
+                    : item
+            );
+        } else {
+            const newEntry = {
+                id: `${product.id}-PH-${Date.now()}`,
+                effective_date: formValues.effective_date,
+                unit_price: formattedPrice,
+                status: formValues.status,
+                stamp
+            };
+            updatedList = [newEntry, ...entries];
         }
+
+        setEntries(updatedList);
+        syncCurrentPrice(updatedList);
+        setIsEditorOpen(false);
+        setEditingEntry(null);
+        setFormError('');
     };
 
-    const handleDeletePriceEntry = async (entry) => {
-        if (!allowDeletePrice || isSubmitting) return;
-        const targetDate = entry.effective_date || entry.effdate;
-        if (!targetDate) return;
-
-        setIsSubmitting(true);
-        setListError('');
-
-        try {
-            const response = await fetch(
-                `${API_BASE_URL}/api/products/${encodeURIComponent(prodCode)}/price-history/${encodeURIComponent(targetDate)}`,
-                {
-                    method: 'PATCH',
-                    headers: buildHeaders(true),
-                    body: JSON.stringify({
-                        status: 'Inactive',
-                        is_deleted: true
-                    })
-                }
-            );
-
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(data.error || `Failed to deactivate price entry (${response.status})`);
-            }
-
-            await fetchPriceHistory({ syncParent: true });
-        } catch (err) {
-            setListError(err.message || 'Unable to mark price entry as Inactive.');
-        } finally {
-            setIsSubmitting(false);
-        }
+    const handleDeletePriceEntry = (entry) => {
+        if (!allowDeletePrice) return;
+        const stamp = formatStamp('DELETED');
+        const updatedList = entries.map((item) =>
+            item.id === entry.id
+                ? { ...item, status: 'Inactive', stamp }
+                : item
+        );
+        setEntries(updatedList);
+        syncCurrentPrice(updatedList);
     };
 
     return (
@@ -310,9 +202,9 @@ export function PriceHistoryModal({
             <div style={modalCardStyle}>
                 <div style={headerStyle}>
                     <div>
-                        <h3 style={titleStyle}>Price History — {prodCode}</h3>
+                        <h3 style={titleStyle}>Price History — {product.id}</h3>
                         <p style={subtitleStyle}>
-                            {displayName} · Unit: {product.unit || 'pcs'}
+                            {product.name} · Unit: {product.unit || 'pcs'}
                         </p>
                     </div>
                     <button
@@ -328,11 +220,11 @@ export function PriceHistoryModal({
                 <div style={summaryStripStyle}>
                     <div>
                         <div style={summaryLabelStyle}>PRODUCT NO.</div>
-                        <div style={summaryValueStyle}>{prodCode}</div>
+                        <div style={summaryValueStyle}>{product.id}</div>
                     </div>
                     <div>
                         <div style={summaryLabelStyle}>PRODUCT NAME</div>
-                        <div style={summaryValueStyle}>{displayName}</div>
+                        <div style={summaryValueStyle}>{product.name}</div>
                     </div>
                     <div>
                         <div style={summaryLabelStyle}>CATEGORY</div>
@@ -340,7 +232,7 @@ export function PriceHistoryModal({
                     </div>
                     <div style={{ textAlign: 'right' }}>
                         <div style={summaryLabelStyle}>CURRENT UNIT PRICE</div>
-                        <div style={summaryPriceStyle}>{formatPeso(activePriceForDisplay)}</div>
+                        <div style={summaryPriceStyle}>{formatPeso(product.unit_price)}</div>
                     </div>
                 </div>
 
@@ -361,7 +253,6 @@ export function PriceHistoryModal({
                                         padding: '6px 14px',
                                         borderRadius: '7px',
                                         border: 'none',
-                                        fontFamily: 'inherit',
                                         fontSize: '0.8rem',
                                         fontWeight: selected ? 700 : 500,
                                         background: selected ? '#FFFFFF' : 'transparent',
@@ -380,15 +271,12 @@ export function PriceHistoryModal({
                         <button
                             type="button"
                             onClick={openAddPrice}
-                            disabled={isSubmitting}
                             style={addPriceBtnStyle}
                         >
                             + Add Price
                         </button>
                     )}
                 </div>
-
-                {listError && <div style={errorBannerStyle}>{listError}</div>}
 
                 <div style={tableWrapperStyle}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
@@ -404,77 +292,61 @@ export function PriceHistoryModal({
                         </tr>
                         </thead>
                         <tbody>
-                        {isLoading ? (
-                            <tr>
-                                <td colSpan={5} style={{ ...tdStyle, textAlign: 'center', color: '#64748B' }}>
-                                    Loading price history...
-                                </td>
-                            </tr>
-                        ) : filteredEntries.length === 0 ? (
-                            <tr>
-                                <td colSpan={5} style={{ ...tdStyle, textAlign: 'center', color: '#64748B' }}>
-                                    No {activeTab.toLowerCase()} price history records found.
-                                </td>
-                            </tr>
-                        ) : (
-                            filteredEntries.map((entry) => {
-                                const isInactive = entry.status?.toLowerCase() === 'inactive';
-                                return (
-                                    <tr key={entry.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                        <td style={{ ...tdStyle, color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                                            {entry.effective_date}
-                                        </td>
-                                        <td style={{ ...tdStyle, color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                                            {formatPeso(entry.unit_price)}
-                                        </td>
+                        {filteredEntries.map((entry) => {
+                            const isInactive = entry.status?.toLowerCase() === 'inactive';
+                            return (
+                                <tr key={entry.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                    <td style={{ ...tdStyle, color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                        {entry.effective_date}
+                                    </td>
+                                    <td style={{ ...tdStyle, color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                        {formatPeso(entry.unit_price)}
+                                    </td>
+                                    <td style={tdStyle}>
+                                        <span
+                                            style={{
+                                                background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                color: isInactive ? '#B91C1C' : '#15803D',
+                                                padding: '3px 10px',
+                                                borderRadius: '999px',
+                                                fontSize: '0.72rem',
+                                                fontWeight: 700,
+                                                display: 'inline-block'
+                                            }}
+                                        >
+                                            {entry.status}
+                                        </span>
+                                    </td>
+                                    <td style={{ ...tdStyle, color: '#475569', fontSize: '0.75rem', lineHeight: 1.4 }}>
+                                        {entry.stamp}
+                                    </td>
+                                    {(allowEditPrice || allowDeletePrice) && (
                                         <td style={tdStyle}>
-                                            <span
-                                                style={{
-                                                    background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                    color: isInactive ? '#B91C1C' : '#15803D',
-                                                    padding: '3px 10px',
-                                                    borderRadius: '999px',
-                                                    fontSize: '0.72rem',
-                                                    fontWeight: 700,
-                                                    display: 'inline-block'
-                                                }}
-                                            >
-                                                {entry.status}
-                                            </span>
+                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                {allowEditPrice && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEditPrice(entry)}
+                                                        style={smallBtnStyle}
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                )}
+                                                {allowDeletePrice && !isInactive && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeletePriceEntry(entry)}
+                                                        style={smallBtnStyle}
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                )}
+                                            </div>
                                         </td>
-                                        <td style={{ ...tdStyle, color: '#475569', fontSize: '0.75rem', lineHeight: 1.4 }}>
-                                            {entry.stamp}
-                                        </td>
-                                        {(allowEditPrice || allowDeletePrice) && (
-                                            <td style={tdStyle}>
-                                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                    {allowEditPrice && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openEditPrice(entry)}
-                                                            disabled={isSubmitting}
-                                                            style={smallBtnStyle}
-                                                        >
-                                                            Edit
-                                                        </button>
-                                                    )}
-                                                    {allowDeletePrice && !isInactive && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDeletePriceEntry(entry)}
-                                                            disabled={isSubmitting}
-                                                            style={smallBtnStyle}
-                                                        >
-                                                            Delete
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        )}
-                                    </tr>
-                                );
-                            })
-                        )}
+                                    )}
+                                </tr>
+                            );
+                        })}
                         </tbody>
                     </table>
                 </div>
@@ -509,7 +381,7 @@ export function PriceHistoryModal({
                                 <label style={labelStyle}>Product Code</label>
                                 <input
                                     type="text"
-                                    value={prodCode}
+                                    value={product.id}
                                     disabled
                                     style={disabledInputStyle}
                                 />
@@ -520,9 +392,8 @@ export function PriceHistoryModal({
                                 <input
                                     type="date"
                                     value={formValues.effective_date}
-                                    disabled={Boolean(editingEntry)}
                                     onChange={(e) => setFormValues({ ...formValues, effective_date: e.target.value })}
-                                    style={editingEntry ? disabledInputStyle : inputStyle}
+                                    style={inputStyle}
                                 />
                             </div>
 
@@ -558,15 +429,13 @@ export function PriceHistoryModal({
                             <div style={subActionsStyle}>
                                 <button
                                     type="submit"
-                                    disabled={isSubmitting}
                                     style={savePriceBtnStyle}
                                 >
-                                    {isSubmitting ? 'Saving...' : 'Save Price'}
+                                    Save Price
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setIsEditorOpen(false)}
-                                    disabled={isSubmitting}
                                     style={cancelBtnStyle}
                                 >
                                     Cancel
@@ -598,7 +467,7 @@ const modalCardStyle = {
     borderRadius: '16px',
     border: '1px solid #E2E8F0',
     width: '100%',
-    maxWidth: '820px',
+    maxWidth: '760px',
     padding: '24px 28px',
     boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.22)',
     boxSizing: 'border-box'
@@ -608,12 +477,12 @@ const headerStyle = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: '16px'
+    marginBottom: '18px'
 };
 
 const titleStyle = {
     margin: 0,
-    fontSize: '1.25rem',
+    fontSize: '1.2rem',
     fontWeight: 800,
     color: '#0F172A',
     letterSpacing: '-0.02em'
@@ -623,45 +492,6 @@ const subtitleStyle = {
     margin: '4px 0 0 0',
     fontSize: '0.82rem',
     color: '#64748B'
-};
-
-const summaryStripStyle = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-    gap: '16px',
-    background: '#F8FAFC',
-    border: '1px solid #E2E8F0',
-    borderRadius: '12px',
-    padding: '14px 18px',
-    marginBottom: '16px',
-    alignItems: 'center'
-};
-
-const summaryLabelStyle = {
-    fontSize: '0.68rem',
-    fontWeight: 700,
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
-    marginBottom: '4px'
-};
-
-const summaryValueStyle = {
-    fontSize: '0.9rem',
-    fontWeight: 800,
-    color: '#0F172A'
-};
-
-const summaryValueRegularStyle = {
-    fontSize: '0.88rem',
-    fontWeight: 500,
-    color: '#334155'
-};
-
-const summaryPriceStyle = {
-    fontSize: '1rem',
-    fontWeight: 800,
-    color: '#25329A'
 };
 
 const closeBtnStyle = {
@@ -697,77 +527,41 @@ const addPriceBtnStyle = {
     border: 'none',
     borderRadius: '8px',
     padding: '9px 16px',
-    fontFamily: 'inherit',
     fontSize: '0.82rem',
     fontWeight: 700,
     cursor: 'pointer'
 };
 
-const subBackdropStyle = {
-    position: 'fixed',
-    inset: 0,
-    background: 'rgba(15, 23, 42, 0.35)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '20px',
-    zIndex: 70,
-    boxSizing: 'border-box'
-};
-
-const subModalCardStyle = {
-    background: '#FFFFFF',
-    borderRadius: '16px',
+const editorBoxStyle = {
+    background: '#F8FAFC',
     border: '1px solid #E2E8F0',
-    width: '100%',
-    maxWidth: '460px',
-    padding: '24px',
-    boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.25)',
-    boxSizing: 'border-box'
+    borderRadius: '10px',
+    padding: '14px 16px',
+    marginBottom: '16px'
 };
 
-const subHeaderStyle = {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: '18px'
-};
-
-const subTitleStyle = {
-    margin: 0,
-    fontSize: '1.15rem',
-    fontWeight: 800,
-    color: '#0F172A',
-    letterSpacing: '-0.02em'
-};
-
-const subSubtitleStyle = {
-    margin: '4px 0 0 0',
-    fontSize: '0.8rem',
-    color: '#64748B'
-};
-
-const formFieldGroupStyle = {
-    marginBottom: '14px'
+const editorGridStyle = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+    gap: '12px'
 };
 
 const labelStyle = {
     display: 'block',
-    fontSize: '0.8rem',
+    fontSize: '0.75rem',
     fontWeight: 700,
-    color: '#0F172A',
-    marginBottom: '6px'
+    color: '#334155',
+    marginBottom: '5px'
 };
 
 const inputStyle = {
     width: '100%',
-    height: '40px',
-    padding: '0 12px',
+    height: '38px',
+    padding: '0 10px',
     borderRadius: '8px',
     border: '1px solid #CBD5E1',
     background: '#FFFFFF',
-    fontFamily: 'inherit',
-    fontSize: '0.84rem',
+    fontSize: '0.82rem',
     color: '#0F172A',
     boxSizing: 'border-box'
 };
@@ -779,52 +573,28 @@ const disabledInputStyle = {
     cursor: 'not-allowed'
 };
 
-const errorBannerStyle = {
-    background: '#FEF2F2',
-    border: '1px solid #FECACA',
-    color: '#B91C1C',
-    borderRadius: '8px',
-    padding: '10px 14px',
-    fontSize: '0.8rem',
-    fontWeight: 600,
-    marginBottom: '14px'
-};
-
 const errorTextStyle = {
     color: '#DC2626',
-    fontSize: '0.76rem',
+    fontSize: '0.75rem',
     fontWeight: 600,
-    marginTop: '6px'
+    marginTop: '8px'
 };
 
-const subActionsStyle = {
+const editorActionsStyle = {
     display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    marginTop: '20px'
+    justifyContent: 'flex-end',
+    gap: '8px',
+    marginTop: '12px'
 };
 
 const savePriceBtnStyle = {
     background: '#25329A',
     color: '#FFFFFF',
     border: 'none',
-    borderRadius: '8px',
-    padding: '10px 20px',
-    fontFamily: 'inherit',
-    fontSize: '0.84rem',
+    borderRadius: '6px',
+    padding: '6px 14px',
+    fontSize: '0.78rem',
     fontWeight: 700,
-    cursor: 'pointer'
-};
-
-const cancelBtnStyle = {
-    background: '#FFFFFF',
-    color: '#0F172A',
-    border: '1px solid #E2E8F0',
-    borderRadius: '8px',
-    padding: '10px 18px',
-    fontFamily: 'inherit',
-    fontSize: '0.84rem',
-    fontWeight: 600,
     cursor: 'pointer'
 };
 
@@ -859,7 +629,6 @@ const smallBtnStyle = {
     border: '1px solid #E2E8F0',
     background: '#FFFFFF',
     color: '#334155',
-    fontFamily: 'inherit',
     fontSize: '0.75rem',
     fontWeight: 600,
     cursor: 'pointer'
