@@ -12,7 +12,22 @@ const navItemStyle = {
     color: '#94A3B8',
     fontWeight: 500,
     marginBottom: '4px',
-    boxSizing: 'border-box'
+    background: 'transparent',
+    border: 'none',
+    width: '100%',
+    textAlign: 'left',
+    fontFamily: 'inherit',
+    fontSize: '0.86rem',
+    lineHeight: 'normal',
+    appearance: 'none',
+    boxSizing: 'border-box',
+};
+
+const activeNavItemStyle = {
+    ...navItemStyle,
+    background: '#1E293B',
+    color: '#FFFFFF',
+    fontWeight: 600,
 };
 
 const actionBtnStyle = {
@@ -20,19 +35,46 @@ const actionBtnStyle = {
     border: '1px solid #CBD5E1',
     borderRadius: '4px',
     padding: '4px 10px',
+    fontFamily: 'inherit',
     fontSize: '0.68rem',
     fontWeight: 700,
     color: '#475569',
     cursor: 'pointer',
     textTransform: 'uppercase',
-    whiteSpace: 'nowrap'
+    whiteSpace: 'nowrap',
+    lineHeight: 1.2,
+    boxSizing: 'border-box',
 };
 
+const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ flexShrink: 0 }}
+    >
+        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+        <polyline points="2 17 12 22 22 17" />
+        <polyline points="2 12 12 17 22 12" />
+    </svg>
+);
+
 export default function UserManagement({ onNavigate, currentUser }) {
-    const loggedInUser = currentUser || {
-        full_name: 'Maria Clara',
-        email: 'superadmin@hope.com',
-        role: 'Admin'
+    const rawRole = currentUser?.role?.toLowerCase();
+    const fallbackName = rawRole === 'superadmin' ? 'Jose Marie' : 'Maria Clara';
+    const rawUserName = currentUser?.full_name?.trim();
+    const resolvedName =
+        rawUserName && rawUserName !== 'Admin User' ? rawUserName : fallbackName;
+
+    const loggedInUser = {
+        full_name: resolvedName,
+        email: currentUser?.email || 'superadmin@hope.com',
+        role: currentUser?.role || 'Admin',
     };
 
     const isSuperadmin = loggedInUser.role?.toLowerCase() === 'superadmin';
@@ -120,7 +162,8 @@ export default function UserManagement({ onNavigate, currentUser }) {
                 borderRadius: '4px',
                 fontSize: '0.7rem',
                 fontWeight: 700,
-                textTransform: 'uppercase'
+                textTransform: 'uppercase',
+                display: 'inline-block',
             }}>
                 {role}
             </span>
@@ -138,7 +181,8 @@ export default function UserManagement({ onNavigate, currentUser }) {
                 borderRadius: '4px',
                 fontSize: '0.7rem',
                 fontWeight: 700,
-                textTransform: 'uppercase'
+                textTransform: 'uppercase',
+                display: 'inline-block',
             }}>
                 {status}
             </span>
@@ -153,10 +197,10 @@ export default function UserManagement({ onNavigate, currentUser }) {
         if (targetUser.status?.toUpperCase() === 'PENDING') {
             return (
                 <>
-                    <button onClick={() => handleApprove(targetUser.id)} style={actionBtnStyle}>APPROVE</button>
-                    <button style={actionBtnStyle}>DISAPPROVE</button>
-                    <button onClick={() => handleRightsClick(targetUser)} style={actionBtnStyle}>RIGHTS</button>
-                    <button onClick={() => handleEditClick(targetUser)} style={actionBtnStyle}>EDIT</button>
+                    <button type="button" onClick={() => handleApprove(targetUser.id)} style={actionBtnStyle}>APPROVE</button>
+                    <button type="button" style={actionBtnStyle}>DISAPPROVE</button>
+                    <button type="button" onClick={() => handleRightsClick(targetUser)} style={actionBtnStyle}>RIGHTS</button>
+                    <button type="button" onClick={() => handleEditClick(targetUser)} style={actionBtnStyle}>EDIT</button>
                 </>
             );
         }
@@ -164,35 +208,32 @@ export default function UserManagement({ onNavigate, currentUser }) {
         return (
             <>
                 {targetUser.role !== 'Admin' && (
-                    <button onClick={() => handleBlockToggle(targetUser)} style={actionBtnStyle}>
+                    <button type="button" onClick={() => handleBlockToggle(targetUser)} style={actionBtnStyle}>
                         {targetUser.status === 'Blocked' ? 'UNBLOCK' : 'BLOCK'}
                     </button>
                 )}
-                <button onClick={() => handleEditClick(targetUser)} style={actionBtnStyle}>EDIT</button>
+                <button type="button" onClick={() => handleEditClick(targetUser)} style={actionBtnStyle}>EDIT</button>
                 {targetUser.role === 'User' && (
-                    <button onClick={() => handleRightsClick(targetUser)} style={actionBtnStyle}>RIGHTS</button>
+                    <button type="button" onClick={() => handleRightsClick(targetUser)} style={actionBtnStyle}>RIGHTS</button>
                 )}
             </>
         );
     };
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', width: '100%', background: '#F8FAFC', fontFamily: "'Plus Jakarta Sans', sans-serif", boxSizing: 'border-box' }}>
+        <div style={{ display: 'flex', minHeight: '100vh', width: '100%', background: '#F8FAFC', fontFamily: "'Plus Jakarta Sans', sans-serif", boxSizing: 'border-box', scrollbarGutter: 'stable' }}>
+            {/* ----------------- SIDEBAR (LOCKED 256px) ----------------- */}
             <aside style={{ width: '256px', minWidth: '256px', maxWidth: '256px', background: '#0B1120', color: '#94A3B8', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flexShrink: 0, boxSizing: 'border-box' }}>
                 <div>
                     {/* Header Logo */}
                     <div style={{ height: '64px', minHeight: '64px', padding: '0 20px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxSizing: 'border-box' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                             <div style={{ width: '32px', height: '32px', background: '#4F46E5', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-                                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                                    <polyline points="2 17 12 22 22 17"></polyline>
-                                    <polyline points="2 12 17 22 12"></polyline>
-                                </svg>
+                                <BrandLayersIcon size={16} stroke="#FFFFFF" />
                             </div>
                             <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#FFFFFF', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}>HOPE, Inc. ERP</span>
                         </div>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="2" style={{ cursor: 'pointer', flexShrink: 0 }}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ cursor: 'pointer', flexShrink: 0 }}>
                             <rect x="3" y="3" width="18" height="18" rx="2" />
                             <line x1="9" y1="3" x2="9" y2="21" />
                         </svg>
@@ -201,51 +242,47 @@ export default function UserManagement({ onNavigate, currentUser }) {
                     <nav style={{ padding: '16px 12px', fontSize: '0.86rem', boxSizing: 'border-box' }}>
                         <div style={{ padding: '4px 12px 10px', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.6px' }}>WORKSPACE</div>
 
-                        <div onClick={() => onNavigate && onNavigate('dashboard')} style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', marginBottom: '2px' }}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
-                                <rect x="3" y="3" width="7" height="7" />
-                                <rect x="14" y="3" width="7" height="7" />
-                                <rect x="14" y="14" width="7" height="7" />
-                                <rect x="3" y="14" width="7" height="7" />
+                        <button type="button" onClick={() => onNavigate?.('dashboard')} style={navItemStyle}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                <rect x="3" y="3" width="7" height="7" rx="1" />
+                                <rect x="14" y="3" width="7" height="7" rx="1" />
+                                <rect x="14" y="14" width="7" height="7" rx="1" />
+                                <rect x="3" y="14" width="7" height="7" rx="1" />
                             </svg>
                             <span>Dashboard</span>
-                        </div>
+                        </button>
 
-                        <div onClick={() => onNavigate && onNavigate('customers')} style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', marginBottom: '2px' }}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                        <button type="button" onClick={() => onNavigate?.('customers')} style={navItemStyle}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                                 <circle cx="12" cy="7" r="4" />
                             </svg>
                             <span>Customers</span>
-                        </div>
+                        </button>
 
-                        <div onClick={() => onNavigate && onNavigate('products')} style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', marginBottom: '2px' }}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
-                                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                                <polyline points="2 17 12 22 22 17"></polyline>
-                                <polyline points="2 12 17 22 12"></polyline>
-                            </svg>
+                        <button type="button" onClick={() => onNavigate?.('products')} style={navItemStyle}>
+                            <BrandLayersIcon size={17} stroke="currentColor" />
                             <span>Products</span>
-                        </div>
+                        </button>
 
-                        <div style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', marginBottom: '2px' }}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                        <button type="button" onClick={() => onNavigate?.('hr')} style={navItemStyle}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
                                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
                             </svg>
                             <span>Human Resources</span>
-                        </div>
+                        </button>
 
-                        <div style={{ padding: '10px 12px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', color: '#94A3B8', marginBottom: '2px' }}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+                        <button type="button" onClick={() => onNavigate?.('sales')} style={navItemStyle}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <line x1="18" y1="20" x2="18" y2="10" />
                                 <line x1="12" y1="20" x2="12" y2="4" />
                                 <line x1="6" y1="20" x2="6" y2="14" />
                             </svg>
                             <span>Sales</span>
-                        </div>
+                        </button>
 
-                        <div style={{ ...navItemStyle, marginBottom: '18px' }}>
+                        <button type="button" onClick={() => onNavigate?.('reports')} style={{ ...navItemStyle, marginBottom: '18px' }}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                                 <polyline points="14 2 14 8 20 8" />
@@ -253,24 +290,20 @@ export default function UserManagement({ onNavigate, currentUser }) {
                                 <line x1="16" y1="17" x2="8" y2="17" />
                             </svg>
                             <span>Reports</span>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                <polyline points="14 2 14 8 20 8" />
-                            </svg>
-                        </div>
+                        </button>
 
                         <div style={{ padding: '4px 12px 10px', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.6px' }}>ADMINISTRATION</div>
 
                         {/* ACTIVE NAV BOX */}
-                        <div style={{ padding: '10px 12px', background: '#1E293B', borderRadius: '8px', color: '#FFFFFF', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
-                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <button type="button" style={activeNavItemStyle}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                                 <circle cx="9" cy="7" r="4" />
-                                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                                 <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                             </svg>
                             <span>User Management</span>
-                        </div>
+                        </button>
                     </nav>
                 </div>
 
@@ -313,8 +346,9 @@ export default function UserManagement({ onNavigate, currentUser }) {
                         </span>
                     </div>
                     <button
-                        onClick={() => onNavigate && onNavigate('landing')}
-                        style={{ background: 'none', border: 'none', color: '#64748B', fontSize: '0.78rem', fontWeight: 500, cursor: 'pointer', flexShrink: 0, padding: '4px' }}
+                        type="button"
+                        onClick={() => onNavigate?.('landing')}
+                        style={{ background: 'none', border: 'none', color: '#64748B', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 500, cursor: 'pointer', flexShrink: 0, padding: '4px' }}
                     >
                         Logout
                     </button>
@@ -342,25 +376,25 @@ export default function UserManagement({ onNavigate, currentUser }) {
                         Superadmin: manage all accounts, assign Admin role, and set rights for Users.
                     </p>
 
-                    <div style={{ background: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', width: '100%', boxSizing: 'border-box' }}>
+                    <div style={{ background: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', overflowX: 'auto', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', width: '100%', boxSizing: 'border-box' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
                             <thead>
                             <tr style={{ background: '#F3E8FF', color: '#6B21A8', textTransform: 'uppercase', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.5px', borderBottom: '1px solid #E9D5FF' }}>
-                                <th style={{ padding: '14px 20px' }}>NAME</th>
-                                <th style={{ padding: '14px 20px' }}>EMAIL</th>
-                                <th style={{ padding: '14px 20px' }}>ROLE</th>
-                                <th style={{ padding: '14px 20px' }}>STATUS</th>
-                                <th style={{ padding: '14px 20px' }}>ACTIONS</th>
+                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>NAME</th>
+                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>EMAIL</th>
+                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>ROLE</th>
+                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>STATUS</th>
+                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>ACTIONS</th>
                             </tr>
                             </thead>
                             <tbody>
                             {users.map((u) => (
                                 <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                    <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A' }}>{u.full_name}</td>
-                                    <td style={{ padding: '16px 20px', color: '#475569' }}>{u.email}</td>
-                                    <td style={{ padding: '16px 20px' }}>{getRoleBadge(u.role)}</td>
-                                    <td style={{ padding: '16px 20px' }}>{getStatusBadge(u.status)}</td>
-                                    <td style={{ padding: '16px 20px' }}>
+                                    <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>{u.full_name}</td>
+                                    <td style={{ padding: '16px 20px', color: '#475569', whiteSpace: 'nowrap' }}>{u.email}</td>
+                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{getRoleBadge(u.role)}</td>
+                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{getStatusBadge(u.status)}</td>
+                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
                                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                             {renderRowActions(u)}
                                         </div>
