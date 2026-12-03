@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 
 export function PriceHistoryModal({
                                       isOpen,
@@ -143,11 +143,11 @@ export function PriceHistoryModal({
         const priceNum = Number(formValues.unit_price);
 
         if (!formValues.effective_date) {
-            setFormError('Piliin ang effective date.');
+            setFormError('Please select an effective date.');
             return;
         }
         if (!Number.isFinite(priceNum) || priceNum <= 0) {
-            setFormError('Maglagay ng valid na presyong mas mataas sa 0.');
+            setFormError('Please enter a valid unit price greater than 0.');
             return;
         }
 
@@ -217,6 +217,25 @@ export function PriceHistoryModal({
                     </button>
                 </div>
 
+                <div style={summaryStripStyle}>
+                    <div>
+                        <div style={summaryLabelStyle}>PRODUCT NO.</div>
+                        <div style={summaryValueStyle}>{product.id}</div>
+                    </div>
+                    <div>
+                        <div style={summaryLabelStyle}>PRODUCT NAME</div>
+                        <div style={summaryValueStyle}>{product.name}</div>
+                    </div>
+                    <div>
+                        <div style={summaryLabelStyle}>CATEGORY</div>
+                        <div style={summaryValueRegularStyle}>{product.category || 'General'}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                        <div style={summaryLabelStyle}>CURRENT UNIT PRICE</div>
+                        <div style={summaryPriceStyle}>{formatPeso(product.unit_price)}</div>
+                    </div>
+                </div>
+
                 <div style={toolbarStyle}>
                     <div style={tabGroupStyle}>
                         {[
@@ -234,6 +253,7 @@ export function PriceHistoryModal({
                                         padding: '6px 14px',
                                         borderRadius: '7px',
                                         border: 'none',
+                                        fontFamily: 'inherit',
                                         fontSize: '0.8rem',
                                         fontWeight: selected ? 700 : 500,
                                         background: selected ? '#FFFFFF' : 'transparent',
@@ -258,62 +278,6 @@ export function PriceHistoryModal({
                         </button>
                     )}
                 </div>
-
-                {isEditorOpen && (
-                    <form onSubmit={handleSavePriceEntry} style={editorBoxStyle}>
-                        <div style={editorGridStyle}>
-                            <div>
-                                <label style={labelStyle}>Effective Date *</label>
-                                <input
-                                    type="date"
-                                    value={formValues.effective_date}
-                                    onChange={(e) => setFormValues({ ...formValues, effective_date: e.target.value })}
-                                    style={inputStyle}
-                                />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Unit Price (₱) *</label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    value={formValues.unit_price}
-                                    onChange={(e) => setFormValues({ ...formValues, unit_price: e.target.value })}
-                                    style={inputStyle}
-                                />
-                            </div>
-                            <div>
-                                <label style={labelStyle}>Status</label>
-                                <select
-                                    value={formValues.status}
-                                    onChange={(e) => setFormValues({ ...formValues, status: e.target.value })}
-                                    style={inputStyle}
-                                >
-                                    <option value="Active">Active</option>
-                                    <option value="Inactive">Inactive</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        {formError && <div style={errorTextStyle}>{formError}</div>}
-
-                        <div style={editorActionsStyle}>
-                            <button
-                                type="button"
-                                onClick={() => setIsEditorOpen(false)}
-                                style={smallBtnStyle}
-                            >
-                                Cancel Edit
-                            </button>
-                            <button
-                                type="submit"
-                                style={savePriceBtnStyle}
-                            >
-                                {editingEntry ? 'Save Price' : 'Add Entry'}
-                            </button>
-                        </div>
-                    </form>
-                )}
 
                 <div style={tableWrapperStyle}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
@@ -340,18 +304,19 @@ export function PriceHistoryModal({
                                         {formatPeso(entry.unit_price)}
                                     </td>
                                     <td style={tdStyle}>
-                                            <span
-                                                style={{
-                                                    background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                    color: isInactive ? '#B91C1C' : '#15803D',
-                                                    padding: '3px 10px',
-                                                    borderRadius: '999px',
-                                                    fontSize: '0.72rem',
-                                                    fontWeight: 700
-                                                }}
-                                            >
-                                                {entry.status}
-                                            </span>
+                                        <span
+                                            style={{
+                                                background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                color: isInactive ? '#B91C1C' : '#15803D',
+                                                padding: '3px 10px',
+                                                borderRadius: '999px',
+                                                fontSize: '0.72rem',
+                                                fontWeight: 700,
+                                                display: 'inline-block'
+                                            }}
+                                        >
+                                            {entry.status}
+                                        </span>
                                     </td>
                                     <td style={{ ...tdStyle, color: '#475569', fontSize: '0.75rem', lineHeight: 1.4 }}>
                                         {entry.stamp}
@@ -387,6 +352,100 @@ export function PriceHistoryModal({
                     </table>
                 </div>
             </div>
+
+            {isEditorOpen && (
+                <div style={subBackdropStyle}>
+                    <div style={subModalCardStyle}>
+                        <div style={subHeaderStyle}>
+                            <div>
+                                <h4 style={subTitleStyle}>
+                                    {editingEntry ? 'Edit Price' : 'Add Price'}
+                                </h4>
+                                <p style={subSubtitleStyle}>
+                                    {editingEntry
+                                        ? 'Update effective unit price and status'
+                                        : 'Set a new effective unit price'}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setIsEditorOpen(false)}
+                                aria-label="Close price form"
+                                style={closeBtnStyle}
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSavePriceEntry}>
+                            <div style={formFieldGroupStyle}>
+                                <label style={labelStyle}>Product Code</label>
+                                <input
+                                    type="text"
+                                    value={product.id}
+                                    disabled
+                                    style={disabledInputStyle}
+                                />
+                            </div>
+
+                            <div style={formFieldGroupStyle}>
+                                <label style={labelStyle}>Effective Date</label>
+                                <input
+                                    type="date"
+                                    value={formValues.effective_date}
+                                    onChange={(e) => setFormValues({ ...formValues, effective_date: e.target.value })}
+                                    style={inputStyle}
+                                />
+                            </div>
+
+                            <div style={formFieldGroupStyle}>
+                                <label style={labelStyle}>Unit Price (₱)</label>
+                                <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    placeholder="0.00"
+                                    value={formValues.unit_price}
+                                    onChange={(e) => setFormValues({ ...formValues, unit_price: e.target.value })}
+                                    style={inputStyle}
+                                />
+                            </div>
+
+                            {editingEntry && (
+                                <div style={formFieldGroupStyle}>
+                                    <label style={labelStyle}>Status</label>
+                                    <select
+                                        value={formValues.status}
+                                        onChange={(e) => setFormValues({ ...formValues, status: e.target.value })}
+                                        style={inputStyle}
+                                    >
+                                        <option value="Active">Active</option>
+                                        <option value="Inactive">Inactive</option>
+                                    </select>
+                                </div>
+                            )}
+
+                            {formError && <div style={errorTextStyle}>{formError}</div>}
+
+                            <div style={subActionsStyle}>
+                                <button
+                                    type="submit"
+                                    style={savePriceBtnStyle}
+                                >
+                                    Save Price
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsEditorOpen(false)}
+                                    style={cancelBtnStyle}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
@@ -409,7 +468,7 @@ const modalCardStyle = {
     borderRadius: '16px',
     border: '1px solid #E2E8F0',
     width: '100%',
-    maxWidth: '760px',
+    maxWidth: '820px',
     padding: '24px 28px',
     boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.22)',
     boxSizing: 'border-box'
@@ -419,12 +478,12 @@ const headerStyle = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: '18px'
+    marginBottom: '16px'
 };
 
 const titleStyle = {
     margin: 0,
-    fontSize: '1.2rem',
+    fontSize: '1.25rem',
     fontWeight: 800,
     color: '#0F172A',
     letterSpacing: '-0.02em'
@@ -434,6 +493,45 @@ const subtitleStyle = {
     margin: '4px 0 0 0',
     fontSize: '0.82rem',
     color: '#64748B'
+};
+
+const summaryStripStyle = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+    gap: '16px',
+    background: '#F8FAFC',
+    border: '1px solid #E2E8F0',
+    borderRadius: '12px',
+    padding: '14px 18px',
+    marginBottom: '16px',
+    alignItems: 'center'
+};
+
+const summaryLabelStyle = {
+    fontSize: '0.68rem',
+    fontWeight: 700,
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+    marginBottom: '4px'
+};
+
+const summaryValueStyle = {
+    fontSize: '0.9rem',
+    fontWeight: 800,
+    color: '#0F172A'
+};
+
+const summaryValueRegularStyle = {
+    fontSize: '0.88rem',
+    fontWeight: 500,
+    color: '#334155'
+};
+
+const summaryPriceStyle = {
+    fontSize: '1rem',
+    fontWeight: 800,
+    color: '#25329A'
 };
 
 const closeBtnStyle = {
@@ -469,67 +567,123 @@ const addPriceBtnStyle = {
     border: 'none',
     borderRadius: '8px',
     padding: '9px 16px',
+    fontFamily: 'inherit',
     fontSize: '0.82rem',
     fontWeight: 700,
     cursor: 'pointer'
 };
 
-const editorBoxStyle = {
-    background: '#F8FAFC',
-    border: '1px solid #E2E8F0',
-    borderRadius: '10px',
-    padding: '14px 16px',
-    marginBottom: '16px'
+const subBackdropStyle = {
+    position: 'fixed',
+    inset: 0,
+    background: 'rgba(15, 23, 42, 0.35)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '20px',
+    zIndex: 70,
+    boxSizing: 'border-box'
 };
 
-const editorGridStyle = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-    gap: '12px'
+const subModalCardStyle = {
+    background: '#FFFFFF',
+    borderRadius: '16px',
+    border: '1px solid #E2E8F0',
+    width: '100%',
+    maxWidth: '460px',
+    padding: '24px',
+    boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.25)',
+    boxSizing: 'border-box'
+};
+
+const subHeaderStyle = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: '18px'
+};
+
+const subTitleStyle = {
+    margin: 0,
+    fontSize: '1.15rem',
+    fontWeight: 800,
+    color: '#0F172A',
+    letterSpacing: '-0.02em'
+};
+
+const subSubtitleStyle = {
+    margin: '4px 0 0 0',
+    fontSize: '0.8rem',
+    color: '#64748B'
+};
+
+const formFieldGroupStyle = {
+    marginBottom: '14px'
 };
 
 const labelStyle = {
     display: 'block',
-    fontSize: '0.75rem',
+    fontSize: '0.8rem',
     fontWeight: 700,
-    color: '#334155',
-    marginBottom: '5px'
+    color: '#0F172A',
+    marginBottom: '6px'
 };
 
 const inputStyle = {
     width: '100%',
-    height: '38px',
-    padding: '0 10px',
+    height: '40px',
+    padding: '0 12px',
     borderRadius: '8px',
     border: '1px solid #CBD5E1',
     background: '#FFFFFF',
-    fontSize: '0.82rem',
+    fontFamily: 'inherit',
+    fontSize: '0.84rem',
     color: '#0F172A',
     boxSizing: 'border-box'
 };
 
-const errorTextStyle = {
-    color: '#DC2626',
-    fontSize: '0.75rem',
-    fontWeight: 600,
-    marginTop: '8px'
+const disabledInputStyle = {
+    ...inputStyle,
+    background: '#F8FAFC',
+    color: '#334155',
+    cursor: 'not-allowed'
 };
 
-const editorActionsStyle = {
+const errorTextStyle = {
+    color: '#DC2626',
+    fontSize: '0.76rem',
+    fontWeight: 600,
+    marginTop: '6px'
+};
+
+const subActionsStyle = {
     display: 'flex',
-    justifyContent: 'flex-end',
-    gap: '8px',
-    marginTop: '12px'
+    alignItems: 'center',
+    gap: '10px',
+    marginTop: '20px'
 };
 
 const savePriceBtnStyle = {
     background: '#25329A',
     color: '#FFFFFF',
     border: 'none',
-    borderRadius: '6px',
-    padding: '6px 14px',
-    fontSize: '0.78rem',
+    borderRadius: '8px',
+    padding: '10px 20px',
+    fontFamily: 'inherit',
+    fontSize: '0.84rem',
     fontWeight: 700,
+    cursor: 'pointer'
+};
+
+const cancelBtnStyle = {
+    background: '#FFFFFF',
+    color: '#0F172A',
+    border: '1px solid #E2E8F0',
+    borderRadius: '8px',
+    padding: '10px 18px',
+    fontFamily: 'inherit',
+    fontSize: '0.84rem',
+    fontWeight: 600,
     cursor: 'pointer'
 };
 
@@ -564,6 +718,7 @@ const smallBtnStyle = {
     border: '1px solid #E2E8F0',
     background: '#FFFFFF',
     color: '#334155',
+    fontFamily: 'inherit',
     fontSize: '0.75rem',
     fontWeight: 600,
     cursor: 'pointer'
