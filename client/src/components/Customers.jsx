@@ -10,7 +10,24 @@ const navItemStyle = {
     alignItems: 'center',
     gap: '12px',
     color: '#94A3B8',
-    marginBottom: '2px'
+    fontWeight: 500,
+    marginBottom: '4px',
+    background: 'transparent',
+    border: 'none',
+    width: '100%',
+    textAlign: 'left',
+    fontFamily: 'inherit',
+    fontSize: '0.86rem',
+    lineHeight: 'normal',
+    appearance: 'none',
+    boxSizing: 'border-box',
+};
+
+const activeNavItemStyle = {
+    ...navItemStyle,
+    background: '#3730A3',
+    color: '#FFFFFF',
+    fontWeight: 600,
 };
 
 const rowActionBtnStyle = {
@@ -149,9 +166,9 @@ export default function Customers({ onNavigate, currentUser }) {
         };
 
         if (mode === 'edit') {
-            setCustomers(customers.map((c) => (c.id === savedCustomer.id ? savedCustomer : c)));
+            setCustomers(customers.map((c) => (c.id === savedCustomer.id ? normalizedCustomer : c)));
         } else {
-            setCustomers([...customers, savedCustomer]);
+            setCustomers([...customers, normalizedCustomer]);
         }
     };
 
@@ -276,7 +293,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                 style={{
                                     width: '32px',
                                     height: '32px',
-                                    background: '#4F46E5',
+                                    background: '#FFFFFF',
                                     borderRadius: '8px',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -284,7 +301,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                     flexShrink: 0,
                                 }}
                             >
-                                <BrandLayersIcon size={16} stroke="#FFFFFF" />
+                                <BrandLayersIcon size={16} stroke="#0B1120" />
                             </div>
                             <span
                                 style={{
@@ -314,7 +331,7 @@ export default function Customers({ onNavigate, currentUser }) {
                         </svg>
                     </div>
 
-                    {/* Nav Links (Matched exact sizing & spacing with SuperAdminDashboard) */}
+                    {/* Nav Links */}
                     <nav style={{ padding: '16px 12px', fontSize: '0.86rem', boxSizing: 'border-box' }}>
                         <div
                             style={{
@@ -471,7 +488,7 @@ export default function Customers({ onNavigate, currentUser }) {
                     </nav>
                 </div>
 
-                {/* Footer Profile (Synced with SuperAdminDashboard) */}
+                {/* Footer Profile */}
                 <div
                     style={{
                         padding: '16px 20px',
@@ -628,6 +645,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                             const isSelected = activeTab === tab.key;
                                             return (
                                                 <button
+                                                    type="button"
                                                     key={tab.key}
                                                     onClick={() => setActiveTab(tab.key)}
                                                     style={{
