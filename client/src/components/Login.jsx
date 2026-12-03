@@ -80,7 +80,6 @@ export default function Login({ onLoginSuccess }) {
 
     return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-            <div className="w-full max-w-md bg-white border border-slate-200 rounded-lg shadow-sm p-8">
 
                 {/* FIRST LOGIN MODAL OVERLAY */}
                 {firstLoginUser ? (
@@ -133,7 +132,6 @@ export default function Login({ onLoginSuccess }) {
                 ) : (
                     /* STANDARD LOGIN FORM */
                     <div>
-                        <div className="mb-6">
                             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">HOPE ERP</h1>
                             <p className="text-xs text-slate-500 mt-1">Sign in to your enterprise operational account</p>
                         </div>

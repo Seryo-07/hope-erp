@@ -100,8 +100,6 @@ export default function MainDashboard({ currentUser }) {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
                     {allowedModules.map((mod) => (
                         <div key={mod.name} className="table-card" style={{ padding: '24px', position: 'relative', overflow: 'hidden' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '12px' }}>
-                                <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: `${mod.color}20`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                     <i className={`fa-solid ${mod.icon}`} style={{ color: mod.color, fontSize: '1.2rem' }}></i>
                                 </div>
                                 <h3 style={{ color: 'white', fontWeight: 700, margin: 0 }}>{mod.name}</h3>

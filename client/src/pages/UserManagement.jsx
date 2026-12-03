@@ -58,7 +58,6 @@ export default function UserManagement() {
                     <span style={{ fontWeight: 800, fontSize: '1.1rem', color: 'white' }}>Hope ERP</span>
                 </div>
                 <div className="sidebar-menu">
-                    <div style={{ color: 'var(--text-subtle)', fontSize: '0.75rem', fontWeight: 700, marginBottom: '12px' }}>
                         CORE MODULES
                     </div>
                     <a className="btn btn-ghost" style={{ width: '100%', justifyContent: 'flex-start', marginBottom: '8px' }}>
@@ -94,7 +93,6 @@ export default function UserManagement() {
             {/* MAIN TABLE WRAPPER */}
             <main className="main-wrapper">
                 <div className="table-card">
-                    <div className="table-toolbar">
                         <div>
                             <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'white' }}>User Management</h2>
                             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
