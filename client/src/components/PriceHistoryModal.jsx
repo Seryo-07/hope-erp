@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 
 export function PriceHistoryModal({
                                       isOpen,
@@ -143,11 +143,11 @@ export function PriceHistoryModal({
         const priceNum = Number(formValues.unit_price);
 
         if (!formValues.effective_date) {
-            setFormError('Please select an effective date.');
+            setFormError('Piliin ang effective date.');
             return;
         }
         if (!Number.isFinite(priceNum) || priceNum <= 0) {
-            setFormError('Please enter a valid unit price greater than 0.');
+            setFormError('Maglagay ng valid na presyong mas mataas sa 0.');
             return;
         }
 
@@ -253,7 +253,6 @@ export function PriceHistoryModal({
                                         padding: '6px 14px',
                                         borderRadius: '7px',
                                         border: 'none',
-                                        fontFamily: 'inherit',
                                         fontSize: '0.8rem',
                                         fontWeight: selected ? 700 : 500,
                                         background: selected ? '#FFFFFF' : 'transparent',
@@ -468,7 +467,7 @@ const modalCardStyle = {
     borderRadius: '16px',
     border: '1px solid #E2E8F0',
     width: '100%',
-    maxWidth: '820px',
+    maxWidth: '760px',
     padding: '24px 28px',
     boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.22)',
     boxSizing: 'border-box'
@@ -478,12 +477,12 @@ const headerStyle = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: '16px'
+    marginBottom: '18px'
 };
 
 const titleStyle = {
     margin: 0,
-    fontSize: '1.25rem',
+    fontSize: '1.2rem',
     fontWeight: 800,
     color: '#0F172A',
     letterSpacing: '-0.02em'
@@ -493,45 +492,6 @@ const subtitleStyle = {
     margin: '4px 0 0 0',
     fontSize: '0.82rem',
     color: '#64748B'
-};
-
-const summaryStripStyle = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-    gap: '16px',
-    background: '#F8FAFC',
-    border: '1px solid #E2E8F0',
-    borderRadius: '12px',
-    padding: '14px 18px',
-    marginBottom: '16px',
-    alignItems: 'center'
-};
-
-const summaryLabelStyle = {
-    fontSize: '0.68rem',
-    fontWeight: 700,
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
-    marginBottom: '4px'
-};
-
-const summaryValueStyle = {
-    fontSize: '0.9rem',
-    fontWeight: 800,
-    color: '#0F172A'
-};
-
-const summaryValueRegularStyle = {
-    fontSize: '0.88rem',
-    fontWeight: 500,
-    color: '#334155'
-};
-
-const summaryPriceStyle = {
-    fontSize: '1rem',
-    fontWeight: 800,
-    color: '#25329A'
 };
 
 const closeBtnStyle = {
@@ -567,77 +527,41 @@ const addPriceBtnStyle = {
     border: 'none',
     borderRadius: '8px',
     padding: '9px 16px',
-    fontFamily: 'inherit',
     fontSize: '0.82rem',
     fontWeight: 700,
     cursor: 'pointer'
 };
 
-const subBackdropStyle = {
-    position: 'fixed',
-    inset: 0,
-    background: 'rgba(15, 23, 42, 0.35)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '20px',
-    zIndex: 70,
-    boxSizing: 'border-box'
-};
-
-const subModalCardStyle = {
-    background: '#FFFFFF',
-    borderRadius: '16px',
+const editorBoxStyle = {
+    background: '#F8FAFC',
     border: '1px solid #E2E8F0',
-    width: '100%',
-    maxWidth: '460px',
-    padding: '24px',
-    boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.25)',
-    boxSizing: 'border-box'
+    borderRadius: '10px',
+    padding: '14px 16px',
+    marginBottom: '16px'
 };
 
-const subHeaderStyle = {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: '18px'
-};
-
-const subTitleStyle = {
-    margin: 0,
-    fontSize: '1.15rem',
-    fontWeight: 800,
-    color: '#0F172A',
-    letterSpacing: '-0.02em'
-};
-
-const subSubtitleStyle = {
-    margin: '4px 0 0 0',
-    fontSize: '0.8rem',
-    color: '#64748B'
-};
-
-const formFieldGroupStyle = {
-    marginBottom: '14px'
+const editorGridStyle = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+    gap: '12px'
 };
 
 const labelStyle = {
     display: 'block',
-    fontSize: '0.8rem',
+    fontSize: '0.75rem',
     fontWeight: 700,
-    color: '#0F172A',
-    marginBottom: '6px'
+    color: '#334155',
+    marginBottom: '5px'
 };
 
 const inputStyle = {
     width: '100%',
-    height: '40px',
-    padding: '0 12px',
+    height: '38px',
+    padding: '0 10px',
     borderRadius: '8px',
     border: '1px solid #CBD5E1',
     background: '#FFFFFF',
-    fontFamily: 'inherit',
-    fontSize: '0.84rem',
+    fontSize: '0.82rem',
     color: '#0F172A',
     boxSizing: 'border-box'
 };
@@ -651,39 +575,26 @@ const disabledInputStyle = {
 
 const errorTextStyle = {
     color: '#DC2626',
-    fontSize: '0.76rem',
+    fontSize: '0.75rem',
     fontWeight: 600,
-    marginTop: '6px'
+    marginTop: '8px'
 };
 
-const subActionsStyle = {
+const editorActionsStyle = {
     display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    marginTop: '20px'
+    justifyContent: 'flex-end',
+    gap: '8px',
+    marginTop: '12px'
 };
 
 const savePriceBtnStyle = {
     background: '#25329A',
     color: '#FFFFFF',
     border: 'none',
-    borderRadius: '8px',
-    padding: '10px 20px',
-    fontFamily: 'inherit',
-    fontSize: '0.84rem',
+    borderRadius: '6px',
+    padding: '6px 14px',
+    fontSize: '0.78rem',
     fontWeight: 700,
-    cursor: 'pointer'
-};
-
-const cancelBtnStyle = {
-    background: '#FFFFFF',
-    color: '#0F172A',
-    border: '1px solid #E2E8F0',
-    borderRadius: '8px',
-    padding: '10px 18px',
-    fontFamily: 'inherit',
-    fontSize: '0.84rem',
-    fontWeight: 600,
     cursor: 'pointer'
 };
 
@@ -718,7 +629,6 @@ const smallBtnStyle = {
     border: '1px solid #E2E8F0',
     background: '#FFFFFF',
     color: '#334155',
-    fontFamily: 'inherit',
     fontSize: '0.75rem',
     fontWeight: 600,
     cursor: 'pointer'
