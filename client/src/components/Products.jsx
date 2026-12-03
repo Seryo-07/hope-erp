@@ -26,7 +26,7 @@ const navItemStyle = {
 
 const activeNavItemStyle = {
     ...navItemStyle,
-    background: '#1E293B',
+    background: '#3730A3',
     color: '#FFFFFF',
     fontWeight: 600,
 };
@@ -48,6 +48,24 @@ const rowActionBtnStyle = {
     gap: '5px',
     boxSizing: 'border-box',
 };
+
+const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={stroke}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ flexShrink: 0 }}
+    >
+        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+        <polyline points="2 17 12 22 22 17" />
+        <polyline points="2 12 12 17 22 12" />
+    </svg>
+);
 
 export default function Products({ onNavigate, currentUser, onOpenPriceHistory }) {
     const loggedInUser = currentUser || {
@@ -221,7 +239,7 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
         return matchesTab && matchesCategory && matchesSearch;
     });
 
-    const hasActionsColumn = canEdit || canDelete || !isProductInactive;
+    const hasActionsColumn = true;
     const isTargetInactive = statusTargetProduct?.status?.toLowerCase() === 'inactive';
 
     const formatCurrency = (amount) => {
@@ -774,7 +792,7 @@ export default function Products({ onNavigate, currentUser, onOpenPriceHistory }
                                                                         <circle cx="12" cy="12" r="9" />
                                                                         <polyline points="12 7 12 12 15 15" />
                                                                     </svg>
-                                                                    <span>History</span>
+                                                                    <span>Price</span>
                                                                 </button>
                                                             )}
                                                             {!isInactive && canEdit && (
