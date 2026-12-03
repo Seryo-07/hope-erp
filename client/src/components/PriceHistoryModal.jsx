@@ -4,6 +4,7 @@ export function PriceHistoryModal({
                                       isOpen,
                                       onClose,
                                       product = null,
+                                      userId = '',
                                       currentUserName = 'Jose Marie',
                                       canCreate = true,
                                       canEdit = true,
@@ -198,13 +199,13 @@ export function PriceHistoryModal({
     };
 
     return (
-        <div style={backdropStyle}>
+        <div style={backdropStyle} data-user-id={userId}>
             <div style={modalCardStyle}>
                 <div style={headerStyle}>
                     <div>
                         <h3 style={titleStyle}>Price History — {product.id}</h3>
                         <p style={subtitleStyle}>
-                            {product.name} · Unit: {product.unit || 'pcs'}
+                            {product.name} · Unit: {product.unit || 'pc'}
                         </p>
                     </div>
                     <button
@@ -504,6 +505,46 @@ const closeBtnStyle = {
     lineHeight: 1
 };
 
+const summaryStripStyle = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '16px',
+    flexWrap: 'wrap',
+    background: '#F8FAFC',
+    border: '1px solid #E2E8F0',
+    borderRadius: '10px',
+    padding: '12px 16px',
+    marginBottom: '16px'
+};
+
+const summaryLabelStyle = {
+    fontSize: '0.66rem',
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+    color: '#64748B',
+    marginBottom: '3px'
+};
+
+const summaryValueStyle = {
+    fontSize: '0.86rem',
+    fontWeight: 700,
+    color: '#0F172A'
+};
+
+const summaryValueRegularStyle = {
+    fontSize: '0.84rem',
+    fontWeight: 600,
+    color: '#334155'
+};
+
+const summaryPriceStyle = {
+    fontSize: '0.92rem',
+    fontWeight: 800,
+    color: '#25329A'
+};
+
 const toolbarStyle = {
     display: 'flex',
     justifyContent: 'space-between',
@@ -532,18 +573,51 @@ const addPriceBtnStyle = {
     cursor: 'pointer'
 };
 
-const editorBoxStyle = {
-    background: '#F8FAFC',
+const subBackdropStyle = {
+    position: 'fixed',
+    inset: 0,
+    background: 'rgba(15, 23, 42, 0.5)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '20px',
+    zIndex: 70,
+    boxSizing: 'border-box'
+};
+
+const subModalCardStyle = {
+    background: '#FFFFFF',
+    borderRadius: '14px',
     border: '1px solid #E2E8F0',
-    borderRadius: '10px',
-    padding: '14px 16px',
+    width: '100%',
+    maxWidth: '420px',
+    padding: '20px 24px',
+    boxShadow: '0 20px 40px -12px rgba(15, 23, 42, 0.25)',
+    boxSizing: 'border-box'
+};
+
+const subHeaderStyle = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
     marginBottom: '16px'
 };
 
-const editorGridStyle = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-    gap: '12px'
+const subTitleStyle = {
+    margin: 0,
+    fontSize: '1.05rem',
+    fontWeight: 800,
+    color: '#0F172A'
+};
+
+const subSubtitleStyle = {
+    margin: '3px 0 0 0',
+    fontSize: '0.78rem',
+    color: '#64748B'
+};
+
+const formFieldGroupStyle = {
+    marginBottom: '12px'
 };
 
 const labelStyle = {
@@ -580,21 +654,32 @@ const errorTextStyle = {
     marginTop: '8px'
 };
 
-const editorActionsStyle = {
+const subActionsStyle = {
     display: 'flex',
     justifyContent: 'flex-end',
     gap: '8px',
-    marginTop: '12px'
+    marginTop: '16px'
 };
 
 const savePriceBtnStyle = {
     background: '#25329A',
     color: '#FFFFFF',
     border: 'none',
-    borderRadius: '6px',
-    padding: '6px 14px',
-    fontSize: '0.78rem',
+    borderRadius: '8px',
+    padding: '8px 16px',
+    fontSize: '0.8rem',
     fontWeight: 700,
+    cursor: 'pointer'
+};
+
+const cancelBtnStyle = {
+    background: '#FFFFFF',
+    color: '#334155',
+    border: '1px solid #CBD5E1',
+    borderRadius: '8px',
+    padding: '8px 14px',
+    fontSize: '0.8rem',
+    fontWeight: 600,
     cursor: 'pointer'
 };
 

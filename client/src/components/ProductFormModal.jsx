@@ -1,11 +1,19 @@
 import React, { useState, useEffect } from 'react';
 
+const API_BASE_URL = (
+    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
+    'http://localhost:5000'
+).replace(/\/+$/, '');
+
+const DEFAULT_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
+
 export function ProductFormModal({
                                      isOpen,
                                      onClose,
                                      mode = 'create', // 'create' | 'edit'
                                      product = null,
                                      nextProdNo = 'P-006',
+                                     userId = DEFAULT_USER_ID,
                                      currentUserName = 'Jose Marie',
                                      canSubmit = true,
                                      onSave
@@ -23,11 +31,13 @@ export function ProductFormModal({
         status: 'Active'
     });
     const [errors, setErrors] = useState({});
+    const [submitError, setSubmitError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         if (!isOpen) return;
         setErrors({});
+        setSubmitError('');
 
         if (isEdit && product) {
             setFormData({
@@ -92,48 +102,59 @@ export function ProductFormModal({
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!isActionAllowed || !validate()) return;
+        if (!isActionAllowed || !validate() || isSubmitting) return;
 
         setIsSubmitting(true);
+        setSubmitError('');
+
         const nextPrice = parseFloat(Number(formData.unit_price).toFixed(2));
         const prevPrice = isEdit && product?.unit_price !== undefined ? Number(product.unit_price) : nextPrice;
         const priceChanged = isEdit && prevPrice !== nextPrice;
 
         const payload = {
             id: formData.id,
+            prodcode: formData.id,
             name: formData.name.trim(),
+            description: formData.name.trim(),
             category: formData.category.trim(),
             unit_price: nextPrice,
+            unitprice: nextPrice,
             stock: parseInt(formData.stock, 10),
             status: formData.status,
+            is_deleted: formData.status.toLowerCase() === 'inactive',
             stamp: formatStamp(isEdit ? 'EDITED' : 'CREATED'),
             ...(priceChanged ? { previous_price: prevPrice, price_changed: true } : {})
         };
 
         try {
             const url = isEdit
-                ? `http://localhost:5000/api/products/${encodeURIComponent(payload.id)}`
-                : 'http://localhost:5000/api/products';
+                ? `${API_BASE_URL}/api/products/${encodeURIComponent(payload.id)}`
+                : `${API_BASE_URL}/api/products`;
             const method = isEdit ? 'PUT' : 'POST';
 
             const res = await fetch(url, {
                 method,
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-user-id': userId || DEFAULT_USER_ID,
+                    'x-user-name': currentUserName || 'Jose Marie'
+                },
                 body: JSON.stringify(payload)
             });
 
-            if (res.ok) {
-                const saved = await res.json();
-                onSave({ ...payload, ...saved }, mode);
-            } else {
-                onSave(payload, mode);
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok) {
+                throw new Error(data.error || `Failed to save product (${res.status})`);
             }
+
+            const savedProduct = data.product || data;
+            await onSave?.({ ...payload, ...savedProduct }, mode);
+            onClose();
         } catch (err) {
-            // Fallback to local state while DB/API is not yet connected
-            onSave(payload, mode);
+            setSubmitError(err.message || 'Unable to save product to server.');
         } finally {
             setIsSubmitting(false);
-            onClose();
         }
     };
 
@@ -151,8 +172,14 @@ export function ProductFormModal({
                             {isEdit ? `Updating record for ${formData.id}` : 'Fill in the product catalog details below.'}
                         </p>
                     </div>
-                    <button type="button" onClick={onClose} style={closeBtnStyle}>✕</button>
+                    <button type="button" onClick={onClose} disabled={isSubmitting} style={closeBtnStyle}>✕</button>
                 </div>
+
+                {submitError && (
+                    <div role="alert" style={submitErrorBoxStyle}>
+                        {submitError}
+                    </div>
+                )}
 
                 <form onSubmit={handleSubmit}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
@@ -277,6 +304,17 @@ const modalCardStyle = {
     padding: '24px',
     boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
     boxSizing: 'border-box'
+};
+
+const submitErrorBoxStyle = {
+    background: '#FEF2F2',
+    border: '1px solid #FECACA',
+    color: '#991B1B',
+    borderRadius: '8px',
+    padding: '10px 12px',
+    marginBottom: '14px',
+    fontSize: '0.78rem',
+    fontWeight: 600
 };
 
 const labelStyle = {

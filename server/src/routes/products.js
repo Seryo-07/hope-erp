@@ -3,6 +3,16 @@ const router = express.Router();
 const supabase = require('../config/supabaseClient');
 const checkPermission = require('../middleware/checkPermission');
 
+const ALLOWED_UNITS = ['pc', 'ea', 'mtr', 'pkg', 'ltr'];
+
+const normalizeUnit = (rawUnit) => {
+    const cleaned = String(rawUnit || '').trim().toLowerCase();
+    if (cleaned === 'pcs' || cleaned === 'piece' || cleaned === 'pieces') {
+        return 'pc';
+    }
+    return ALLOWED_UNITS.includes(cleaned) ? cleaned : 'pc';
+};
+
 const formatPriceStamp = (action, user) => {
     const actor = (user?.full_name || user?.empno || user?.role || 'user')
         .toString()
@@ -34,6 +44,51 @@ const toPriceHistoryDto = (row) => ({
     stamp: row.stamp || ''
 });
 
+const getLatestActivePriceMap = async () => {
+    const { data: prices, error: priceError } = await supabase
+        .from('pricehist')
+        .select('prodcode, effdate, unitprice, is_deleted, stamp')
+        .order('effdate', { ascending: false });
+
+    if (priceError) {
+        return { latestPriceByProd: null, priceError };
+    }
+
+    const latestPriceByProd = new Map();
+    for (const row of prices || []) {
+        if (row.is_deleted) continue;
+        if (!latestPriceByProd.has(row.prodcode)) {
+            latestPriceByProd.set(row.prodcode, row);
+        }
+    }
+
+    return { latestPriceByProd, priceError: null };
+};
+
+const mapSupabaseStatusError = (err, fallbackMessage) => {
+    const message = err?.message || fallbackMessage;
+    const lower = message.toLowerCase();
+    const code = err?.code || '';
+
+    if (
+        lower.includes('active related record') ||
+        lower.includes('related record') ||
+        code === '23503'
+    ) {
+        return { status: 409, error: message };
+    }
+
+    if (code === '23505') {
+        return { status: 409, error: message };
+    }
+
+    if (code === '22P02' || code === '23502' || code === '23514' || code === 'P0001') {
+        return { status: 400, error: message };
+    }
+
+    return { status: 500, error: message };
+};
+
 // GET /api/products
 router.get('/', checkPermission('Product', 'can_view'), async (req, res) => {
     try {
@@ -46,21 +101,10 @@ router.get('/', checkPermission('Product', 'can_view'), async (req, res) => {
             return res.status(500).json({ error: prodError.message || 'Failed to fetch products' });
         }
 
-        const { data: prices, error: priceError } = await supabase
-            .from('pricehist')
-            .select('prodcode, effdate, unitprice, is_deleted, stamp')
-            .order('effdate', { ascending: false });
+        const { latestPriceByProd, priceError } = await getLatestActivePriceMap();
 
         if (priceError) {
             return res.status(500).json({ error: priceError.message || 'Failed to fetch price history' });
-        }
-
-        const latestPriceByProd = new Map();
-        for (const row of prices || []) {
-            if (row.is_deleted) continue;
-            if (!latestPriceByProd.has(row.prodcode)) {
-                latestPriceByProd.set(row.prodcode, row);
-            }
         }
 
         const formatted = (products || []).map((p) => {
@@ -70,7 +114,7 @@ router.get('/', checkPermission('Product', 'can_view'), async (req, res) => {
                 prodcode: p.prodcode,
                 name: p.description,
                 description: p.description,
-                unit: p.unit || 'pcs',
+                unit: p.unit || 'pc',
                 status: p.is_deleted ? 'Inactive' : 'Active',
                 is_deleted: Boolean(p.is_deleted),
                 unit_price: latest ? Number(latest.unitprice) : 0,
@@ -85,6 +129,121 @@ router.get('/', checkPermission('Product', 'can_view'), async (req, res) => {
         });
     } catch (err) {
         return res.status(500).json({ error: err.message || 'Server error fetching products' });
+    }
+});
+
+// POST /api/products
+router.post('/', checkPermission('Product', 'can_edit'), async (req, res) => {
+    try {
+        const prodcode = String(req.body.prodcode ?? req.body.id ?? '').trim();
+        const description = String(req.body.description ?? req.body.name ?? '').trim();
+        const unit = normalizeUnit(req.body.unit);
+
+        let isDeleted = false;
+        if (typeof req.body.is_deleted === 'boolean') {
+            isDeleted = req.body.is_deleted;
+        } else if (typeof req.body.status === 'string') {
+            isDeleted = req.body.status.trim().toLowerCase() === 'inactive';
+        }
+
+        const rawPrice = req.body.unit_price ?? req.body.unitprice;
+        const hasPrice = rawPrice !== undefined && rawPrice !== null && String(rawPrice).trim() !== '';
+        const priceNum = hasPrice ? Number(rawPrice) : 0;
+
+        if (!prodcode) {
+            return res.status(400).json({ error: 'Product code (prodcode / id) is required' });
+        }
+        if (!description) {
+            return res.status(400).json({ error: 'Product name / description is required' });
+        }
+        if (!Number.isFinite(priceNum) || priceNum < 0) {
+            return res.status(400).json({ error: 'Unit price must be a non-negative number' });
+        }
+
+        const { data: existing, error: dupError } = await supabase
+            .from('product')
+            .select('prodcode')
+            .eq('prodcode', prodcode)
+            .maybeSingle();
+
+        if (dupError) {
+            return res.status(500).json({ error: dupError.message || 'Failed to check existing product' });
+        }
+
+        if (existing) {
+            return res.status(409).json({ error: `Product '${prodcode}' already exists` });
+        }
+
+        const stamp = formatPriceStamp('CREATED', req.user);
+
+        const { data: inserted, error: insertError } = await supabase
+            .from('product')
+            .insert({
+                prodcode,
+                description,
+                unit,
+                is_deleted: isDeleted,
+                stamp
+            })
+            .select('prodcode, description, unit, is_deleted, stamp')
+            .single();
+
+        if (insertError) {
+            const mapped = mapSupabaseStatusError(insertError, 'Failed to create product');
+            return res.status(mapped.status).json({ error: mapped.error });
+        }
+
+        let finalPrice = 0;
+        let finalStamp = inserted.stamp || '';
+
+        if (priceNum > 0) {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const effdate = `${yyyy}-${mm}-${dd}`;
+            const roundedPrice = Number(priceNum.toFixed(2));
+
+            const { data: priceInserted, error: priceInsertError } = await supabase
+                .from('pricehist')
+                .insert({
+                    prodcode: inserted.prodcode,
+                    effdate,
+                    unitprice: roundedPrice,
+                    is_deleted: false,
+                    stamp
+                })
+                .select('unitprice, stamp')
+                .single();
+
+            if (priceInsertError) {
+                return res.status(500).json({
+                    error: priceInsertError.message || 'Product created, but failed to create initial price history'
+                });
+            }
+
+            finalPrice = Number(priceInserted.unitprice);
+            finalStamp = priceInserted.stamp || finalStamp;
+        }
+
+        return res.status(201).json({
+            message: `Product '${inserted.prodcode}' created successfully`,
+            product: {
+                id: inserted.prodcode,
+                prodcode: inserted.prodcode,
+                name: inserted.description,
+                description: inserted.description,
+                unit: inserted.unit || 'pc',
+                status: inserted.is_deleted ? 'Inactive' : 'Active',
+                is_deleted: Boolean(inserted.is_deleted),
+                unit_price: finalPrice,
+                unitprice: finalPrice,
+                stamp: finalStamp
+            }
+        });
+    } catch (err) {
+        const mapped = mapSupabaseStatusError(err, 'Server error creating product');
+        return res.status(mapped.status).json({ error: mapped.error });
     }
 });
 
@@ -337,8 +496,13 @@ router.patch('/:prodcode/status', checkPermission('Product', 'can_edit'), async 
             .single();
 
         if (updateError) {
-            return res.status(500).json({ error: updateError.message || 'Failed to update product status' });
+            console.error('[products] status update error:', updateError);
+            const mapped = mapSupabaseStatusError(updateError, 'Failed to update product status');
+            return res.status(mapped.status).json({ error: mapped.error });
         }
+
+        const { latestPriceByProd } = await getLatestActivePriceMap();
+        const latestPrice = latestPriceByProd?.get(updated.prodcode);
 
         return res.status(200).json({
             message: `Product '${prodcode}' marked as ${isDeleted ? 'Inactive' : 'Active'}`,
@@ -347,14 +511,18 @@ router.patch('/:prodcode/status', checkPermission('Product', 'can_edit'), async 
                 prodcode: updated.prodcode,
                 name: updated.description,
                 description: updated.description,
-                unit: updated.unit || 'pcs',
+                unit: updated.unit || 'pc',
                 status: updated.is_deleted ? 'Inactive' : 'Active',
                 is_deleted: Boolean(updated.is_deleted),
+                unit_price: latestPrice ? Number(latestPrice.unitprice) : 0,
+                unitprice: latestPrice ? Number(latestPrice.unitprice) : 0,
                 stamp: updated.stamp || ''
             }
         });
     } catch (err) {
-        return res.status(500).json({ error: err.message || 'Server error updating product status' });
+        console.error('[products] unexpected status update error:', err);
+        const mapped = mapSupabaseStatusError(err, 'Server error updating product status');
+        return res.status(mapped.status).json({ error: mapped.error });
     }
 });
 
