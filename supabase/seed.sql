@@ -1,34 +1,29 @@
--- S2-DBA-05: Demo data for customer, product, price history
+-- S3-DBA-04: HR Demo Data
+-- Adds 5 sample employees and their job history records.
+-- Safe to rerun: existing records will not be duplicated.
 
--- 1. Demo Customers
-INSERT INTO public.customer
-(custno, custname, address, payterm, is_deleted)
-VALUES
-('C0083', 'Hope Demo Trading', 'Quezon City', '30D', false),
-('C0084', 'Manila Tech Supply', 'Manila', 'COD', false),
-('C0085', 'Prime Office Sol.', 'Makati', '45D', false),
-('C0086', 'Global IT Resources', 'Pasig', '30D', false),
-('C0087', 'Metro Business Ctr', 'Taguig', 'COD', false)
-ON CONFLICT (custno) DO NOTHING;
+BEGIN;
 
--- 2. Demo Products
-INSERT INTO public.product
-(prodcode, description, unit, is_deleted)
+-- Insert demo employees
+INSERT INTO public.employee
+    (empno, firstname, lastname, gender, birthdate, hiredate, sepdate, is_deleted)
 VALUES
-('PS0004', 'Wireless Keyboard', 'ea', false),
-('PS0005', 'Optical Mouse', 'ea', false),
-('PS0006', 'USB Flash Drive 64GB', 'pc', false),
-('PS0007', 'HDMI Cable 2M', 'pc', false),
-('PS0008', 'Laptop Stand', 'ea', false)
-ON CONFLICT (prodcode) DO NOTHING;
+    ('00064', 'Marco',  'Santos',  'M', '1990-03-15', '2012-07-01', NULL, false),
+    ('00065', 'Angela', 'Reyes',   'F', '1992-06-20', '2012-07-01', NULL, false),
+    ('00066', 'Daniel', 'Cruz',    'M', '1988-11-10', '2012-07-01', NULL, false),
+    ('00067', 'Sofia',  'Garcia',  'F', '1991-08-25', '2012-07-01', NULL, false),
+    ('00068', 'Miguel', 'Torres',  'M', '1989-01-12', '2012-07-01', NULL, false)
+ON CONFLICT (empno) DO NOTHING;
 
--- 3. Demo Price History
-INSERT INTO public.pricehist
-(prodcode, effdate, unitprice, is_deleted)
+-- Insert corresponding job history records
+INSERT INTO public.jobhistory
+    (empno, jobcode, effdate, salary, deptcode, is_deleted)
 VALUES
-('PS0004', '2011-03-01', 850.00, false),
-('PS0005', '2011-03-01', 450.00, false),
-('PS0006', '2011-03-01', 350.00, false),
-('PS0007', '2011-03-01', 250.00, false),
-('PS0008', '2011-03-01', 650.00, false)
-ON CONFLICT (prodcode, effdate) DO NOTHING;
+    ('00064', 'HRS',  '2012-07-01', 28000, 'HRD', false),
+    ('00065', 'ACCT', '2012-07-01', 30000, 'ACT', false),
+    ('00066', 'PR2',  '2012-07-01', 35000, 'IT',  false),
+    ('00067', 'SA1',  '2012-07-01', 24000, 'BR1', false),
+    ('00068', 'WMAN', '2012-07-01', 22000, 'WHS', false)
+ON CONFLICT (empno, effdate) DO NOTHING;
+
+COMMIT;
