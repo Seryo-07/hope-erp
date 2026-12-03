@@ -118,6 +118,7 @@ export default function Products({ onNavigate, currentUser }) {
     const [statusTargetProduct, setStatusTargetProduct] = useState(null);
     const [nextStatusValue, setNextStatusValue] = useState('Inactive');
     const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
+    const [statusError, setStatusError] = useState('');
 
     const normalizeProduct = useCallback((row) => {
         const code = String(row.prodcode ?? row.id ?? '').trim();
@@ -241,6 +242,7 @@ export default function Products({ onNavigate, currentUser }) {
     };
 
     const handleStatusToggle = (prod, targetStatus) => {
+        setStatusError('');
         setStatusTargetProduct(prod);
         setNextStatusValue(targetStatus);
     };
@@ -248,6 +250,7 @@ export default function Products({ onNavigate, currentUser }) {
     const handleConfirmToggleStatus = async () => {
         if (!statusTargetProduct || isStatusSubmitting) return;
         setIsStatusSubmitting(true);
+        setStatusError('');
 
         const targetProdCode = String(statusTargetProduct.prodcode ?? statusTargetProduct.id ?? '').trim();
         const isNextInactive = nextStatusValue === 'Inactive';
@@ -294,7 +297,7 @@ export default function Products({ onNavigate, currentUser }) {
             setStatusTargetProduct(null);
         } catch (err) {
             console.error('Error toggling product status:', err);
-            alert(err.message || 'Unable to update product status.');
+            setStatusError(err.message || 'Unable to update product status.');
         } finally {
             setIsStatusSubmitting(false);
         }
@@ -808,6 +811,43 @@ export default function Products({ onNavigate, currentUser }) {
                                     )}
                                 </div>
                             </div>
+
+                            {statusError && (
+                                <div
+                                    role="alert"
+                                    style={{
+                                        background: '#FEF2F2',
+                                        border: '1px solid #FECACA',
+                                        color: '#991B1B',
+                                        borderRadius: '8px',
+                                        padding: '12px 16px',
+                                        marginBottom: '16px',
+                                        fontSize: '0.85rem',
+                                        fontWeight: 600,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: '12px',
+                                    }}
+                                >
+                                    <span>{statusError}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setStatusError('')}
+                                        style={{
+                                            background: 'transparent',
+                                            border: 'none',
+                                            color: '#991B1B',
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            fontSize: '0.82rem',
+                                            padding: '2px 6px',
+                                        }}
+                                    >
+                                        Dismiss
+                                    </button>
+                                </div>
+                            )}
 
                             <div style={{ background: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', overflowX: 'auto', width: '100%', boxShadow: '0 1px 2px rgba(0,0,0,0.03)', boxSizing: 'border-box' }}>
                                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>

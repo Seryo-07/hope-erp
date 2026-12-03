@@ -11,33 +11,50 @@ export default function ForgotPassword({ onNavigate }) {
         setError('');
         setMessage('');
 
-        if (!email) {
-            return setError('Please enter your email address.');
+        const trimmedEmail = email.trim();
+        if (!trimmedEmail) {
+            setError('Please enter your email address.');
+            return;
         }
 
         try {
             setLoading(true);
+
             const response = await fetch('http://localhost:5000/api/auth/forgot-password', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email }),
+                body: JSON.stringify({ email: trimmedEmail }),
             });
 
-            const text = await response.text();
+            const rawText = await response.text();
             let data = {};
-            try {
-                data = text ? JSON.parse(text) : {};
-            } catch (err) {
-                throw new Error('Server returned an invalid response format.');
+
+            if (rawText) {
+                try {
+                    data = JSON.parse(rawText);
+                } catch {
+                    throw new Error('Server returned an invalid response format.');
+                }
             }
 
             if (!response.ok) {
-                throw new Error(data.error || data.message || 'Failed to send reset link.');
+                throw new Error(
+                    data.error ||
+                    data.message ||
+                    `Request failed with status ${response.status}.`
+                );
             }
 
-            setMessage(data.message || 'If an account exists for this email, password reset instructions have been sent.');
+            setMessage(
+                data.message ||
+                'If an account exists for this email, password reset instructions have been sent.'
+            );
         } catch (err) {
-            setError(err.message || 'An error occurred. Please try again.');
+            if (err instanceof TypeError) {
+                setError('Unable to reach the server. Please check your connection and try again.');
+            } else {
+                setError(err?.message || 'An unexpected error occurred. Please try again.');
+            }
         } finally {
             setLoading(false);
         }
@@ -64,12 +81,12 @@ export default function ForgotPassword({ onNavigate }) {
                         transition: 'all 0.2s ease'
                     }}
                 >
-                        <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4338CA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                        <polyline points="22,6 12,13 2,6"></polyline>
-                    </svg>
-                </div>
+                    <div style={{ width: '30px', height: '30px', background: '#312E81', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EEF2FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                            <polyline points="22,6 12,13 2,6"></polyline>
+                        </svg>
+                    </div>
                 </div>
 
                 <h2 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#0F172A', marginBottom: '8px', letterSpacing: '-0.5px' }}>
@@ -99,9 +116,12 @@ export default function ForgotPassword({ onNavigate }) {
                         <input
                             type="email"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={(e) => {
+                                setEmail(e.target.value);
+                                if (error) setError('');
+                            }}
                             placeholder="your@email.com"
-                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A' }}
+                            style={{ width: '100%', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.95rem', color: '#0F172A', boxSizing: 'border-box' }}
                             required
                         />
                     </div>
@@ -109,7 +129,7 @@ export default function ForgotPassword({ onNavigate }) {
                     <button
                         type="submit"
                         disabled={loading}
-                        style={{ width: '100%', padding: '12px', borderRadius: '8px', background: '#2E2A72', color: '#FFFFFF', border: 'none', fontWeight: 600, fontSize: '0.95rem', cursor: 'pointer' }}
+                        style={{ width: '100%', padding: '12px', borderRadius: '8px', background: loading ? '#4338CA' : '#2E2A72', color: '#FFFFFF', border: 'none', fontWeight: 600, fontSize: '0.95rem', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.85 : 1 }}
                     >
                         {loading ? 'Sending link...' : 'Send reset Link'}
                     </button>
