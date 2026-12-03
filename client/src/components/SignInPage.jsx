@@ -94,7 +94,7 @@ export function SignIn({ onNavigate, onLogin }) {
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '44px 20px 36px',
+                padding: '48px 20px 40px',
                 fontFamily: "'Plus Jakarta Sans', sans-serif",
                 boxSizing: 'border-box',
             }}
@@ -106,8 +106,8 @@ export function SignIn({ onNavigate, onLogin }) {
                     background: '#FFFFFF',
                     borderRadius: '14px',
                     padding: '40px 40px 36px',
-                    boxShadow: '0 6px 24px rgba(15, 23, 42, 0.045)',
-                    border: '1px solid #F1F5F9',
+                    boxShadow: '0 2px 12px rgba(15, 23, 42, 0.025)',
+                    border: '1px solid #F8FAFC',
                     boxSizing: 'border-box',
                 }}
             >
@@ -142,11 +142,11 @@ export function SignIn({ onNavigate, onLogin }) {
 
                 <div
                     style={{
-                        background: '#F1F5F9',
+                        background: '#F8FAFC',
                         borderRadius: '9px',
                         padding: '16px 18px',
                         marginBottom: '24px',
-                        fontSize: '0.88rem',
+                        fontSize: '0.86rem',
                         lineHeight: 1.65,
                         color: '#EAB308',
                     }}
@@ -171,7 +171,7 @@ export function SignIn({ onNavigate, onLogin }) {
                             htmlFor="signin-email"
                             style={{
                                 display: 'block',
-                                fontSize: '0.92rem',
+                                fontSize: '0.9rem',
                                 fontWeight: 600,
                                 color: '#334155',
                                 marginBottom: '8px',
@@ -184,13 +184,14 @@ export function SignIn({ onNavigate, onLogin }) {
                             type="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
+                            placeholder="you@company.com"
                             style={{
                                 width: '100%',
                                 height: '48px',
                                 padding: '0 16px',
                                 borderRadius: '8px',
-                                border: '1px solid #CBD5E1',
-                                fontSize: '1rem',
+                                border: '1px solid #E2E8F0',
+                                fontSize: '0.95rem',
                                 color: '#0F172A',
                                 background: '#FFFFFF',
                                 boxSizing: 'border-box',
@@ -204,7 +205,7 @@ export function SignIn({ onNavigate, onLogin }) {
                             htmlFor="signin-password"
                             style={{
                                 display: 'block',
-                                fontSize: '0.92rem',
+                                fontSize: '0.9rem',
                                 fontWeight: 600,
                                 color: '#334155',
                                 marginBottom: '8px',
@@ -224,8 +225,8 @@ export function SignIn({ onNavigate, onLogin }) {
                                     height: '48px',
                                     padding: '0 46px 0 16px',
                                     borderRadius: '8px',
-                                    border: '1px solid #CBD5E1',
-                                    fontSize: '0.98rem',
+                                    border: '1px solid #E2E8F0',
+                                    fontSize: '0.95rem',
                                     color: '#0F172A',
                                     background: '#FFFFFF',
                                     boxSizing: 'border-box',
@@ -315,7 +316,7 @@ export function SignIn({ onNavigate, onLogin }) {
                             background: '#312E81',
                             color: '#FFFFFF',
                             fontWeight: 700,
-                            fontSize: '1rem',
+                            fontSize: '0.98rem',
                             cursor: 'pointer',
                             boxSizing: 'border-box',
                         }}
@@ -331,7 +332,7 @@ export function SignIn({ onNavigate, onLogin }) {
                         gap: '12px',
                         margin: '22px 0 18px',
                         color: '#64748B',
-                        fontSize: '0.86rem',
+                        fontSize: '0.85rem',
                     }}
                 >
                     <div style={{ flex: 1, height: '1px', background: '#E2E8F0' }} />
@@ -346,11 +347,11 @@ export function SignIn({ onNavigate, onLogin }) {
                         width: '100%',
                         height: '48px',
                         borderRadius: '8px',
-                        border: '1px solid #94A3B8',
+                        border: '1px solid #CBD5E1',
                         background: '#FFFFFF',
                         color: '#1E293B',
                         fontWeight: 700,
-                        fontSize: '0.95rem',
+                        fontSize: '0.94rem',
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -367,8 +368,8 @@ export function SignIn({ onNavigate, onLogin }) {
             <div
                 style={{
                     marginTop: '24px',
-                    fontSize: '0.9rem',
-                    color: '#475569',
+                    fontSize: '0.88rem',
+                    color: '#64748B',
                     textAlign: 'center',
                 }}
             >
@@ -381,12 +382,12 @@ export function SignIn({ onNavigate, onLogin }) {
                         border: 'none',
                         padding: 0,
                         color: '#3730A3',
-                        fontWeight: 700,
-                        fontSize: '0.9rem',
+                        fontWeight: 600,
+                        fontSize: '0.88rem',
                         cursor: 'pointer',
                     }}
                 >
-                    Create an account
+                    Register
                 </button>
             </div>
         </div>
