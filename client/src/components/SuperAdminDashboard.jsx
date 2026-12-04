@@ -258,7 +258,7 @@ export function SuperAdminDashboard({ onNavigate, user }) {
                             <span>Products</span>
                         </div>
 
-                        <div style={navItemStyle}>
+                        <div onClick={() => onNavigate?.('hr')} style={navItemStyle}>
                             <svg
                                 width="17"
                                 height="17"
@@ -583,7 +583,7 @@ export function SuperAdminDashboard({ onNavigate, user }) {
                                 <span>Manage Product</span>
                             </button>
 
-                            <button style={quickActionButtonStyle}>
+                            <button type="button" onClick={() => onNavigate?.('hr')} style={quickActionButtonStyle}>
                                 <svg
                                     width="16"
                                     height="16"

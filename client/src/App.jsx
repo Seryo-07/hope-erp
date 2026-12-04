@@ -8,6 +8,7 @@ import Register from './components/Register';
 import ResetPassword from './components/ResetPassword';
 import UserDashboard from './components/UserDashboard';
 import Customers from './components/Customers';
+import HumanResources from './components/HumanResources';
 import Products from './components/Products';
 import ProductPriceHistory from './components/ProductPriceHistory';
 
@@ -164,6 +165,10 @@ export default function App() {
 
     if (currentView === 'customers') {
         return <Customers onNavigate={handleNavigate} currentUser={currentUser} />;
+    }
+
+    if (currentView === 'hr' || currentView === 'human-resources') {
+        return <HumanResources onNavigate={handleNavigate} currentUser={currentUser} />;
     }
 
     if (currentView === 'products') {
