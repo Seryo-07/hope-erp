@@ -1,5 +1,3 @@
-import React from 'react';
-
 export function ConfirmActionModal({
                                        isOpen,
                                        title,
@@ -8,12 +6,15 @@ export function ConfirmActionModal({
                                        cancelLabel = 'Cancel',
                                        variant = 'danger',
                                        isSubmitting = false,
+                                       isProcessing = false,
+                                       errorMessage = '',
                                        onConfirm,
                                        onClose,
                                    }) {
     if (!isOpen) return null;
 
     const isDanger = variant === 'danger';
+    const busy = Boolean(isSubmitting || isProcessing);
 
     return (
         <div
@@ -75,15 +76,33 @@ export function ConfirmActionModal({
                 <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: 800, color: '#0F172A' }}>
                     {title}
                 </h3>
-                <p style={{ margin: '0 0 22px 0', fontSize: '0.86rem', color: '#64748B', lineHeight: 1.5 }}>
+                <p style={{ margin: '0 0 16px 0', fontSize: '0.86rem', color: '#64748B', lineHeight: 1.5 }}>
                     {message}
                 </p>
+
+                {errorMessage && (
+                    <div
+                        style={{
+                            background: '#FEE2E2',
+                            border: '1px solid #FCA5A5',
+                            color: '#991B1B',
+                            padding: '10px 12px',
+                            borderRadius: '8px',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            marginBottom: '18px',
+                            lineHeight: 1.4,
+                        }}
+                    >
+                        {errorMessage}
+                    </div>
+                )}
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                     <button
                         type="button"
                         onClick={onClose}
-                        disabled={isSubmitting}
+                        disabled={busy}
                         style={{
                             padding: '9px 16px',
                             borderRadius: '8px',
@@ -100,7 +119,7 @@ export function ConfirmActionModal({
                     <button
                         type="button"
                         onClick={onConfirm}
-                        disabled={isSubmitting}
+                        disabled={busy}
                         style={{
                             padding: '9px 16px',
                             borderRadius: '8px',
@@ -112,7 +131,7 @@ export function ConfirmActionModal({
                             cursor: 'pointer',
                         }}
                     >
-                        {isSubmitting ? 'Processing...' : confirmLabel}
+                        {busy ? 'Processing...' : confirmLabel}
                     </button>
                 </div>
             </div>
