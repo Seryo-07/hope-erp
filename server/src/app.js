@@ -25,8 +25,6 @@ app.use('/api/users', userRoutes);
 app.use('/api/permissions', permissionsRoutes);
 app.use('/api/modules', modulesRoutes);
 app.use('/api/products', productsRoutes);
-app.use('/api/customers', customersRoutes);
-app.use('/api/departments', departmentsRoutes);
 
 // Root Health Check Route
 app.get('/', (req, res) => {
