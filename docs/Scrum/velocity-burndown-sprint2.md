@@ -35,7 +35,7 @@
  
 ## 3. Burndown
  
-[Sprint 2 burndown, Nov 17 to Dec 4](velocity-burndown-sprint2.png)
+![Sprint 2 burndown, Nov 17 to Dec 4](velocity-burndown-sprint2.png)
  
 | Date | Ideal remaining | Actual remaining | Merged that day |
 |---|---|---|---|
