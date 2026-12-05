@@ -18,6 +18,7 @@ const modulesRoutes = require('./routes/modules');
 const productsRoutes = require('./routes/products');
 const customersRoutes = require('./routes/customers');
 const departmentsRoutes = require('./routes/departments');
+const jobsRoutes = require('./routes/jobs');
 
 // 4. Mount Routes
 app.use('/api/auth', authRoutes);
@@ -27,6 +28,7 @@ app.use('/api/modules', modulesRoutes);
 app.use('/api/products', productsRoutes);
 app.use('/api/customers', customersRoutes);
 app.use('/api/departments', departmentsRoutes);
+app.use('/api/jobs', jobsRoutes);
 
 // Root Health Check Route
 app.get('/', (req, res) => {
