@@ -2,7 +2,7 @@ const supabase = require('../config/supabaseClient');
 
 /**
  * Middleware to enforce server-side permission checks by role & module rights.
- * @param {string} requiredModule - e.g., 'Customer', 'Product', 'Human Resources', 'Sales', 'Reports'
+ * @param {string} requiredModule - e.g., 'Customer', 'Product', 'Human Resources', 'Sales', 'Reports', 'Job'
  * @param {string} requiredAction - 'can_view' | 'can_search' | 'can_edit' | 'can_delete'
  */
 const ALLOWED_ACTIONS = ['can_view', 'can_search', 'can_edit', 'can_delete'];
@@ -74,7 +74,7 @@ const checkPermission = (requiredModule, requiredAction = 'can_view') => {
             }
 
             req.user = user;
-            next();
+            return next();
         } catch (err) {
             return res.status(500).json({ error: err.message || 'Server permission check failed' });
         }
