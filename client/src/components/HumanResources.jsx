@@ -97,6 +97,7 @@ const getStoredHopeUser = () => {
             hr: { view: true, create: true, edit: true, delete: true },
             departments: { view: true, create: true, edit: true, delete: true },
             jobs: { view: true, create: true, edit: true, delete: true },
+            employees: { view: true, create: true, edit: true, delete: true },
         },
     };
 };
@@ -134,6 +135,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                     hr: { view: true, create: true, edit: true, delete: true },
                     departments: { view: true, create: true, edit: true, delete: true },
                     jobs: { view: true, create: true, edit: true, delete: true },
+                    employees: { view: true, create: true, edit: true, delete: true },
                 },
         };
     }, [currentUser]);
@@ -142,7 +144,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
 
-    const [activeSection, setActiveSection] = useState('departments'); // 'departments' | 'jobs' | 'employees'
+    const [activeSection, setActiveSection] = useState('departments');
 
     const sectionConfig = useMemo(() => {
         if (activeSection === 'jobs') {
@@ -154,6 +156,18 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 apiUrl: `${API_BASE_ROOT}/jobs`,
                 codeField: 'job_code',
                 nameField: 'job_description',
+            };
+        }
+
+        if (activeSection === 'employees') {
+            return {
+                key: 'employees',
+                singular: 'Employee',
+                plural: 'Employees',
+                heading: 'Employees',
+                apiUrl: `${API_BASE_ROOT}/employees`,
+                codeField: 'empno',
+                nameField: 'full_name',
             };
         }
 
@@ -179,10 +193,18 @@ export default function HumanResources({ onNavigate, currentUser }) {
     const canDelete = Boolean(isSuperadmin || isAdmin || sectionRights.delete);
 
     const [records, setRecords] = useState([]);
-    const [activeTab, setActiveTab] = useState('Active'); // 'Active' | 'Inactive' | 'All'
+    const [activeTab, setActiveTab] = useState('Active');
     const [searchQuery, setSearchQuery] = useState('');
     const [apiError, setApiError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+
+    // State para sa Employees tab (GET /api/employees)
+    const [employees, setEmployees] = useState([]);
+    const [isEmployeesLoading, setIsEmployeesLoading] = useState(false);
+    const [employeesError, setEmployeesError] = useState('');
+    const [employeeSearch, setEmployeeSearch] = useState('');
+    const [genderFilter, setGenderFilter] = useState('All');
+    const [employeeStatusFilter, setEmployeeStatusFilter] = useState('All');
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState('create');
@@ -200,7 +222,11 @@ export default function HumanResources({ onNavigate, currentUser }) {
         setActiveSection(nextSection);
         setActiveTab('Active');
         setSearchQuery('');
+        setEmployeeSearch('');
+        setGenderFilter('All');
+        setEmployeeStatusFilter('All');
         setApiError('');
+        setEmployeesError('');
     }, []);
 
     const getAuthHeaders = useCallback(() => {
@@ -243,9 +269,41 @@ export default function HumanResources({ onNavigate, currentUser }) {
         }
     }, [activeSection, canView, sectionConfig.apiUrl, sectionConfig.plural, getAuthHeaders]);
 
+    const fetchEmployees = useCallback(async () => {
+        if (activeSection !== 'employees' || !canView) return;
+        setIsEmployeesLoading(true);
+        setEmployeesError('');
+
+        try {
+            const res = await fetch(`${API_BASE_ROOT}/employees`, {
+                headers: getAuthHeaders(),
+            });
+            const data = await res.json().catch(() => null);
+
+            if (!res.ok) {
+                setEmployeesError(
+                    data?.error || 'Failed to load employees from server.'
+                );
+                setEmployees([]);
+                return;
+            }
+
+            setEmployees(Array.isArray(data) ? data : []);
+        } catch {
+            setEmployeesError('Unable to reach the server while loading employees.');
+            setEmployees([]);
+        } finally {
+            setIsEmployeesLoading(false);
+        }
+    }, [activeSection, canView, getAuthHeaders]);
+
     useEffect(() => {
         fetchRecords();
     }, [fetchRecords]);
+
+    useEffect(() => {
+        fetchEmployees();
+    }, [fetchEmployees]);
 
     const handleOpenCreate = () => {
         if (!canCreate) return;
@@ -345,6 +403,57 @@ export default function HumanResources({ onNavigate, currentUser }) {
         } finally {
             setIsActionLoading(false);
         }
+    };
+
+    const genderOptions = useMemo(() => {
+        const uniqueGenders = Array.from(
+            new Set(
+                employees
+                    .map((emp) => String(emp.gender || '').trim().toUpperCase())
+                    .filter(Boolean)
+            )
+        );
+        return ['All', ...uniqueGenders];
+    }, [employees]);
+
+    const filteredEmployees = useMemo(() => {
+        const q = employeeSearch.trim().toLowerCase();
+
+        return employees.filter((emp) => {
+            const empGender = String(emp.gender || '').trim().toUpperCase();
+            const resolvedFullName =
+                emp.full_name ||
+                `${emp.firstname || ''} ${emp.lastname || ''}`.trim();
+            const resolvedStatus = emp.sepdate ? 'Inactive' : (emp.status || 'Active');
+
+            const matchesGender =
+                genderFilter === 'All' || empGender === genderFilter;
+            const matchesStatus =
+                employeeStatusFilter === 'All' ||
+                resolvedStatus.toLowerCase() === employeeStatusFilter.toLowerCase();
+
+            const matchesQuery =
+                !q ||
+                String(emp.empno || emp.employee_code || '').toLowerCase().includes(q) ||
+                String(resolvedFullName).toLowerCase().includes(q) ||
+                String(emp.gender || '').toLowerCase().includes(q) ||
+                String(emp.hiredate || '').toLowerCase().includes(q) ||
+                String(emp.sepdate || '').toLowerCase().includes(q) ||
+                String(resolvedStatus).toLowerCase().includes(q);
+
+            return matchesGender && matchesStatus && matchesQuery;
+        });
+    }, [employees, employeeSearch, genderFilter, employeeStatusFilter]);
+
+    const hasActiveEmployeeFilters =
+        employeeSearch.trim() !== '' ||
+        genderFilter !== 'All' ||
+        employeeStatusFilter !== 'All';
+
+    const handleResetEmployeeFilters = () => {
+        setEmployeeSearch('');
+        setGenderFilter('All');
+        setEmployeeStatusFilter('All');
     };
 
     const activeCount = records.filter((r) => r.status?.toLowerCase() === 'active').length;
@@ -717,60 +826,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                         })}
                     </div>
 
-                    {activeSection === 'employees' ? (
-                        <div
-                            style={{
-                                background: '#FFFFFF',
-                                border: '1px solid #E2E8F0',
-                                borderRadius: '12px',
-                                padding: '44px 32px',
-                                textAlign: 'center',
-                            }}
-                        >
-                            <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0F172A', margin: '0 0 8px 0' }}>
-                                Employees
-                            </h1>
-                            <p style={{ color: '#64748B', fontSize: '0.88rem', margin: 0 }}>
-                                Employee management is coming soon. Switch to{' '}
-                                <button
-                                    type="button"
-                                    onClick={() => handleSectionSwitch('departments')}
-                                    style={{
-                                        background: 'none',
-                                        border: 'none',
-                                        padding: 0,
-                                        color: '#312E81',
-                                        fontWeight: 700,
-                                        cursor: 'pointer',
-                                        textDecoration: 'underline',
-                                        fontFamily: 'inherit',
-                                        fontSize: 'inherit',
-                                    }}
-                                >
-                                    Departments
-                                </button>{' '}
-                                or{' '}
-                                <button
-                                    type="button"
-                                    onClick={() => handleSectionSwitch('jobs')}
-                                    style={{
-                                        background: 'none',
-                                        border: 'none',
-                                        padding: 0,
-                                        color: '#312E81',
-                                        fontWeight: 700,
-                                        cursor: 'pointer',
-                                        textDecoration: 'underline',
-                                        fontFamily: 'inherit',
-                                        fontSize: 'inherit',
-                                    }}
-                                >
-                                    Jobs
-                                </button>{' '}
-                                to manage records.
-                            </p>
-                        </div>
-                    ) : !canView ? (
+                    {!canView ? (
                         <div
                             style={{
                                 background: '#FFFFFF',
@@ -787,6 +843,228 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                 You do not have permission to view {sectionConfig.plural}. Please contact an Admin to request access.
                             </p>
                         </div>
+                    ) : activeSection === 'employees' ? (
+                        <>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    marginBottom: '18px',
+                                    gap: '16px',
+                                    flexWrap: 'wrap',
+                                }}
+                            >
+                                <div>
+                                    <h1
+                                        style={{
+                                            fontSize: '1.35rem',
+                                            fontWeight: 800,
+                                            color: '#0F172A',
+                                            margin: 0,
+                                            letterSpacing: '-0.3px',
+                                        }}
+                                    >
+                                        Employees
+                                    </h1>
+                                    <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748B' }}>
+                                        Showing {filteredEmployees.length} of {employees.length} employees
+                                    </p>
+                                </div>
+
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                    <input
+                                        type="text"
+                                        placeholder="Search empno, name, gender, hire date..."
+                                        value={employeeSearch}
+                                        onChange={(e) => setEmployeeSearch(e.target.value)}
+                                        style={{
+                                            padding: '8px 14px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #E2E8F0',
+                                            background: '#FFFFFF',
+                                            fontFamily: 'inherit',
+                                            fontSize: '0.82rem',
+                                            color: '#0F172A',
+                                            width: '240px',
+                                            outline: 'none',
+                                            boxSizing: 'border-box',
+                                        }}
+                                    />
+
+                                    <select
+                                        aria-label="Filter by Gender"
+                                        value={genderFilter}
+                                        onChange={(e) => setGenderFilter(e.target.value)}
+                                        style={{
+                                            padding: '8px 12px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #E2E8F0',
+                                            background: '#FFFFFF',
+                                            fontFamily: 'inherit',
+                                            fontSize: '0.82rem',
+                                            color: '#0F172A',
+                                            cursor: 'pointer',
+                                            outline: 'none',
+                                        }}
+                                    >
+                                        {genderOptions.map((g) => (
+                                            <option key={g} value={g}>
+                                                {g === 'All' ? 'All Genders' : g}
+                                            </option>
+                                        ))}
+                                    </select>
+
+                                    <select
+                                        aria-label="Filter by Status"
+                                        value={employeeStatusFilter}
+                                        onChange={(e) => setEmployeeStatusFilter(e.target.value)}
+                                        style={{
+                                            padding: '8px 12px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #E2E8F0',
+                                            background: '#FFFFFF',
+                                            fontFamily: 'inherit',
+                                            fontSize: '0.82rem',
+                                            color: '#0F172A',
+                                            cursor: 'pointer',
+                                            outline: 'none',
+                                        }}
+                                    >
+                                        <option value="All">All Status</option>
+                                        <option value="Active">Active</option>
+                                        <option value="Inactive">Inactive</option>
+                                    </select>
+
+                                    {hasActiveEmployeeFilters && (
+                                        <button
+                                            type="button"
+                                            onClick={handleResetEmployeeFilters}
+                                            style={rowActionBtnStyle}
+                                        >
+                                            Clear Filters
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {employeesError && (
+                                <div
+                                    style={{
+                                        background: '#FEE2E2',
+                                        border: '1px solid #FCA5A5',
+                                        color: '#991B1B',
+                                        padding: '12px 16px',
+                                        borderRadius: '10px',
+                                        fontSize: '0.82rem',
+                                        fontWeight: 600,
+                                        marginBottom: '16px',
+                                    }}
+                                >
+                                    {employeesError}
+                                </div>
+                            )}
+
+                            <div
+                                style={{
+                                    background: '#FFFFFF',
+                                    border: '1px solid #E2E8F0',
+                                    overflowX: 'auto',
+                                    boxSizing: 'border-box',
+                                }}
+                            >
+                                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                                    <thead>
+                                    <tr style={{ borderBottom: '1px solid #E2E8F0', background: '#F8FAFC' }}>
+                                        <th style={{ padding: '14px 20px', fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                            EMP NO
+                                        </th>
+                                        <th style={{ padding: '14px 20px', fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                            EMPLOYEE NAME
+                                        </th>
+                                        <th style={{ padding: '14px 20px', fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                            GENDER
+                                        </th>
+                                        <th style={{ padding: '14px 20px', fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                            HIRE DATE
+                                        </th>
+                                        <th style={{ padding: '14px 20px', fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                            SEP DATE
+                                        </th>
+                                        <th style={{ padding: '14px 20px', fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                            STATUS
+                                        </th>
+                                        <th style={{ padding: '14px 20px', fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                            STAMP
+                                        </th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {isEmployeesLoading ? (
+                                        <tr>
+                                            <td colSpan={7} style={{ padding: '28px 20px', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
+                                                Loading employees...
+                                            </td>
+                                        </tr>
+                                    ) : filteredEmployees.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={7} style={{ padding: '28px 20px', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
+                                                No matching employees found.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        filteredEmployees.map((emp) => {
+                                            const resolvedFullName =
+                                                emp.full_name ||
+                                                `${emp.firstname || ''} ${emp.lastname || ''}`.trim();
+                                            const resolvedStatus = emp.sepdate
+                                                ? 'Inactive'
+                                                : (emp.status || 'Active');
+                                            const isEmpInactive = resolvedStatus.toLowerCase() === 'inactive';
+
+                                            return (
+                                                <tr key={emp.id || emp.empno} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                                    <td style={{ padding: '14px 20px', fontSize: '0.82rem', fontWeight: 700, color: '#0F172A' }}>
+                                                        {emp.empno || emp.employee_code}
+                                                    </td>
+                                                    <td style={{ padding: '14px 20px', fontSize: '0.82rem', fontWeight: 600, color: '#0F172A' }}>
+                                                        {resolvedFullName}
+                                                    </td>
+                                                    <td style={{ padding: '14px 20px', fontSize: '0.82rem', color: '#334155' }}>
+                                                        {emp.gender || '-'}
+                                                    </td>
+                                                    <td style={{ padding: '14px 20px', fontSize: '0.82rem', color: '#334155' }}>
+                                                        {emp.hiredate || '-'}
+                                                    </td>
+                                                    <td style={{ padding: '14px 20px', fontSize: '0.82rem', color: '#334155' }}>
+                                                        {emp.sepdate || '—'}
+                                                    </td>
+                                                    <td style={{ padding: '14px 20px', fontSize: '0.82rem' }}>
+                                                        <span
+                                                            style={{
+                                                                display: 'inline-block',
+                                                                padding: '3px 10px',
+                                                                borderRadius: '999px',
+                                                                fontSize: '0.7rem',
+                                                                fontWeight: 700,
+                                                                background: isEmpInactive ? '#F1F5F9' : '#DCFCE7',
+                                                                color: isEmpInactive ? '#64748B' : '#15803D',
+                                                            }}
+                                                        >
+                                                            {isEmpInactive ? 'Inactive' : 'Active'}
+                                                        </span>
+                                                    </td>
+                                                    <td style={{ padding: '14px 20px', fontSize: '0.75rem', color: '#64748B' }}>
+                                                        {emp.stamp}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })
+                                    )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
                     ) : (
                         <>
                             <div
