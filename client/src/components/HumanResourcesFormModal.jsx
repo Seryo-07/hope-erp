@@ -8,14 +8,6 @@ export function HumanResourcesFormModal({
                                             initialData = null,
                                             onClose,
                                             onSave,
-                                            apiUrl = DEFAULT_API_URL,
-                                            authHeaders = {},
-                                            entityType = 'departments',
-                                            entityLabel = 'Department',
-                                            codeField = 'deptcode',
-                                            nameField = 'deptname',
-                                            codeLabel = 'Department Code',
-                                            nameLabel = 'Department Name',
                                         }) {
     const isEdit = mode === 'edit' && Boolean(initialData);
     const isJob = entityType === 'jobs' || codeField === 'jobcode';
@@ -100,7 +92,6 @@ export function HumanResourcesFormModal({
                 },
                 body: JSON.stringify(payload),
             });
-
             const data = await res.json().catch(() => null);
 
             if (!res.ok) {
@@ -172,13 +163,10 @@ export function HumanResourcesFormModal({
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: '#64748B',
                             fontSize: '1.2rem',
                             lineHeight: 1,
                             cursor: 'pointer',
-                            padding: '4px',
                         }}
-                        aria-label="Close modal"
                     >
                         ×
                     </button>
@@ -216,7 +204,6 @@ export function HumanResourcesFormModal({
                         </label>
                         <input
                             type="text"
-                            required
                             maxLength={10}
                             disabled={isEdit || isSubmitting}
                             value={code}
@@ -250,7 +237,6 @@ export function HumanResourcesFormModal({
                         </label>
                         <input
                             type="text"
-                            required
                             maxLength={50}
                             disabled={isSubmitting}
                             value={name}
@@ -320,5 +306,3 @@ export function HumanResourcesFormModal({
         </div>
     );
 }
-
-export default HumanResourcesFormModal;

@@ -96,7 +96,6 @@ const getStoredHopeUser = () => {
         rights: {
             hr: { view: true, create: true, edit: true, delete: true },
             departments: { view: true, create: true, edit: true, delete: true },
-            jobs: { view: true, create: true, edit: true, delete: true },
         },
     };
 };
@@ -133,7 +132,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 stored?.rights || {
                     hr: { view: true, create: true, edit: true, delete: true },
                     departments: { view: true, create: true, edit: true, delete: true },
-                    jobs: { view: true, create: true, edit: true, delete: true },
                 },
         };
     }, [currentUser]);
@@ -161,49 +159,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
     });
     const [isActionLoading, setIsActionLoading] = useState(false);
 
-    const sectionConfig = useMemo(() => {
-        if (activeSection === 'jobs') {
-            return {
-                key: 'jobs',
-                singular: 'Job',
-                plural: 'Jobs',
-                heading: 'Job List Management',
-                codeLabel: 'Job Code',
-                nameLabel: 'Job Description',
-                codeField: 'jobcode',
-                nameField: 'jobdesc',
-                apiUrl: `${API_BASE_ROOT}/jobs`,
-                rights:
-                    loggedInUser.rights?.jobs ||
-                    loggedInUser.rights?.job ||
-                    loggedInUser.rights?.hr ||
-                    {},
-            };
-        }
-
-        return {
-            key: 'departments',
-            singular: 'Department',
-            plural: 'Departments',
-            heading: 'Human Resources Management',
-            codeLabel: 'Department Code',
-            nameLabel: 'Department Name',
-            codeField: 'deptcode',
-            nameField: 'deptname',
-            apiUrl: `${API_BASE_ROOT}/departments`,
-            rights:
-                loggedInUser.rights?.departments ||
-                loggedInUser.rights?.department ||
-                loggedInUser.rights?.hr ||
-                {},
-        };
-    }, [activeSection, loggedInUser.rights]);
-
-    const canView = isSuperadmin || isAdmin || sectionConfig.rights.view !== false;
-    const canCreate = isSuperadmin || isAdmin || Boolean(sectionConfig.rights.create);
-    const canEdit = isSuperadmin || isAdmin || Boolean(sectionConfig.rights.edit);
-    const canDelete = isSuperadmin || isAdmin || Boolean(sectionConfig.rights.delete);
-
     const getAuthHeaders = useCallback(() => {
         const headers = { 'Content-Type': 'application/json' };
         if (loggedInUser?.id) {
@@ -213,13 +168,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
     }, [loggedInUser?.id]);
 
     const fetchRecords = useCallback(async () => {
-        if (activeSection === 'employees') {
-            setRecords([]);
-            setApiError('');
-            setIsLoading(false);
-            return;
-        }
-
         if (!canView) return;
         setIsLoading(true);
         setApiError('');
@@ -240,8 +188,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
 
             if (Array.isArray(data)) {
                 setRecords(data);
-            } else {
-                setRecords([]);
             }
         } catch {
             setApiError(
@@ -257,23 +203,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
         fetchRecords();
     }, [fetchRecords]);
 
-    const handleSectionSwitch = (nextSection) => {
-        setActiveSection(nextSection);
-        setActiveTab('Active');
-        setSearchQuery('');
-        setApiError('');
-        setIsFormOpen(false);
-        setEditingRecord(null);
-        setConfirmModal({
-            isOpen: false,
-            actionType: 'delete',
-            record: null,
-            errorMessage: '',
-        });
-    };
-
     const handleOpenCreate = () => {
-        if (!canCreate || activeSection === 'employees') return;
         setApiError('');
         setFormMode('create');
         setEditingRecord(null);
@@ -935,12 +865,10 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                 </div>
                             )}
 
-                            {/* ----------------- DATA TABLE ----------------- */}
                             <div
                                 style={{
                                     background: '#FFFFFF',
                                     border: '1px solid #E2E8F0',
-                                    borderRadius: '12px',
                                     overflowX: 'auto',
                                     boxSizing: 'border-box',
                                 }}
@@ -981,9 +909,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                     ) : (
                                         filteredRecords.map((item) => {
                                             const isInactive = item.status?.toLowerCase() === 'inactive';
-                                            const codeDisplay = item.id || item[sectionConfig.codeField] || '';
-                                            const nameDisplay = item.name || item[sectionConfig.nameField] || '';
-
                                             return (
                                                 <tr key={item.id || codeDisplay} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                                     <td style={{ padding: '14px 20px', fontSize: '0.82rem', fontWeight: 700, color: '#0F172A' }}>
@@ -1053,30 +978,19 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 </div>
             </main>
 
-            {/* ----------------- CREATE / EDIT MODAL ----------------- */}
             <HumanResourcesFormModal
                 isOpen={isFormOpen}
                 mode={formMode}
                 initialData={editingRecord}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveRecord}
-                apiUrl={sectionConfig.apiUrl}
-                authHeaders={getAuthHeaders()}
-                entityType={sectionConfig.key}
-                entityLabel={sectionConfig.singular}
-                codeField={sectionConfig.codeField}
-                nameField={sectionConfig.nameField}
-                codeLabel={sectionConfig.codeLabel}
-                nameLabel={sectionConfig.nameLabel}
             />
 
-            {/* ----------------- CONFIRM ACTION MODAL ----------------- */}
             <ConfirmActionModal
                 isOpen={confirmModal.isOpen}
                 actionType={confirmModal.actionType}
                 record={confirmModal.record}
                 errorMessage={confirmModal.errorMessage}
-                isLoading={isActionLoading}
                 onClose={() =>
                     setConfirmModal({
                         isOpen: false,
