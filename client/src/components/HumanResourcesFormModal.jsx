@@ -1,6 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
-const DEFAULT_API_URL = 'http://localhost:5000/api/departments';
+const API_BASE_URL = 'http://localhost:5000/api/departments';
+const FALLBACK_APP_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
+
+const labelStyle = {
+    display: 'block',
+    fontSize: '0.76rem',
+    fontWeight: 700,
+    color: '#334155',
+    marginBottom: '6px',
+    textTransform: 'uppercase',
+    letterSpacing: '0.3px',
+};
+
+const inputStyle = {
+    width: '100%',
+    padding: '9px 12px',
+    borderRadius: '8px',
+    border: '1px solid #CBD5E1',
+    fontFamily: 'inherit',
+    fontSize: '0.84rem',
+    color: '#0F172A',
+    background: '#FFFFFF',
+    boxSizing: 'border-box',
+    outline: 'none',
+};
 
 export function HumanResourcesFormModal({
                                             isOpen,
@@ -38,8 +62,7 @@ export function HumanResourcesFormModal({
 
     useEffect(() => {
         if (!isOpen) return;
-
-        setErrorMsg('');
+        setErrorMessage('');
         setIsSubmitting(false);
 
         if (isEdit && initialData) {
@@ -63,72 +86,74 @@ export function HumanResourcesFormModal({
             setCode(String(existingCode).toUpperCase());
             setName(String(existingName));
         } else {
-            setCode('');
-            setName('');
+            setDeptcode('');
+            setDeptname('');
         }
-    }, [isOpen, isEdit, initialData, codeField, nameField]);
+    }, [isOpen, isEdit, activeRecord]);
 
     if (!isOpen) return null;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setErrorMsg('');
+        setErrorMessage('');
 
-        const normalizedCode = String(code || '')
+        const normalizedCode = String(deptcode || '')
             .trim()
             .replace(/[^A-Za-z0-9_-]/g, '')
             .toUpperCase();
-        const trimmedName = String(name || '').trim();
+        const trimmedName = String(deptname || '').trim();
 
         if (!normalizedCode || normalizedCode.length > 10) {
-            setErrorMsg(`${codeLabel} is required and must be at most 10 characters.`);
+            setErrorMessage('Code is required and must be at most 10 characters.');
             return;
         }
         if (!trimmedName || trimmedName.length > 50) {
-            setErrorMsg(`${nameLabel} is required and must be at most 50 characters.`);
+            setErrorMessage('Name is required and must be at most 50 characters.');
             return;
         }
 
         setIsSubmitting(true);
-
-        const targetId = isEdit
-            ? initialData.id || initialData[codeField] || normalizedCode
-            : normalizedCode;
-
-        const endpoint = isEdit
-            ? `${apiUrl}/${encodeURIComponent(targetId)}`
-            : apiUrl;
-        const method = isEdit ? 'PUT' : 'POST';
-
-        const payload = {
-            [codeField]: normalizedCode,
-            [nameField]: trimmedName,
-            ...(isEdit && initialData?.status ? { status: initialData.status } : {}),
-        };
-
         try {
-            const res = await fetch(endpoint, {
+            const url = isEdit
+                ? `${API_BASE_URL}/${encodeURIComponent(normalizedCode)}`
+                : API_BASE_URL;
+            const method = isEdit ? 'PUT' : 'POST';
+
+            const headers = {
+                'Content-Type': 'application/json',
+                'x-user-id': userId || FALLBACK_APP_USER_ID,
+            };
+
+            const payload = isEdit
+                ? {
+                    deptname: trimmedName,
+                    ...(currentUserName ? { actor_name: currentUserName } : {}),
+                }
+                : {
+                    deptcode: normalizedCode,
+                    deptname: trimmedName,
+                    ...(currentUserName ? { actor_name: currentUserName } : {}),
+                };
+
+            const res = await fetch(url, {
                 method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...authHeaders,
-                },
+                headers,
                 body: JSON.stringify(payload),
             });
             const data = await res.json().catch(() => null);
 
             if (!res.ok) {
-                setErrorMsg(
+                setErrorMessage(
                     data?.error ||
-                    `Failed to ${isEdit ? 'update' : 'create'} ${entityLabel.toLowerCase()}.`
+                    (isEdit ? 'Failed to update record.' : 'Failed to create record.')
                 );
                 return;
             }
 
-            onSave?.(data, isEdit ? 'edit' : 'create');
+            onSave?.(data, mode);
             onClose?.();
         } catch {
-            setErrorMsg(`Network error while saving ${entityLabel.toLowerCase()}.`);
+            setErrorMessage('Unable to reach the server while saving.');
         } finally {
             setIsSubmitting(false);
         }
@@ -139,13 +164,13 @@ export function HumanResourcesFormModal({
             style={{
                 position: 'fixed',
                 inset: 0,
-                zIndex: 50,
-                background: 'rgba(15, 23, 42, 0.45)',
+                background: 'rgba(15, 23, 42, 0.5)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 padding: '16px',
-                boxSizing: 'border-box',
+                zIndex: 1000,
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
             }}
         >
             <div
@@ -155,29 +180,21 @@ export function HumanResourcesFormModal({
                     background: '#FFFFFF',
                     borderRadius: '12px',
                     border: '1px solid #E2E8F0',
-                    boxShadow: '0 20px 25px -5px rgba(15, 23, 42, 0.15)',
-                    padding: '24px',
-                    boxSizing: 'border-box',
-                    fontFamily: "'Plus Jakarta Sans', sans-serif",
+                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+                    overflow: 'hidden',
                 }}
             >
                 <div
                     style={{
+                        padding: '18px 24px',
+                        borderBottom: '1px solid #E2E8F0',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        marginBottom: '16px',
                     }}
                 >
-                    <h3
-                        style={{
-                            margin: 0,
-                            fontSize: '1.05rem',
-                            fontWeight: 800,
-                            color: '#0F172A',
-                        }}
-                    >
-                        {isEdit ? `Edit ${entityLabel}` : `Add ${entityLabel}`}
+                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#0F172A' }}>
+                        {isEdit ? `Edit Human Resources (${deptcode})` : 'Add Human Resources'}
                     </h3>
                     <button
                         type="button"
@@ -188,6 +205,7 @@ export function HumanResourcesFormModal({
                             border: 'none',
                             fontSize: '1.2rem',
                             lineHeight: 1,
+                            color: '#64748B',
                             cursor: 'pointer',
                         }}
                     >
@@ -195,108 +213,71 @@ export function HumanResourcesFormModal({
                     </button>
                 </div>
 
-                {errorMsg && (
-                    <div
-                        style={{
-                            background: '#FEE2E2',
-                            border: '1px solid #FCA5A5',
-                            color: '#991B1B',
-                            padding: '10px 12px',
-                            borderRadius: '8px',
-                            fontSize: '0.8rem',
-                            fontWeight: 600,
-                            marginBottom: '14px',
-                        }}
-                    >
-                        {errorMsg}
-                    </div>
-                )}
-
-                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                    <div>
-                        <label
+                <form onSubmit={handleSubmit} style={{ padding: '20px 24px' }}>
+                    {errorMessage && (
+                        <div
                             style={{
-                                display: 'block',
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
-                                color: '#334155',
-                                marginBottom: '6px',
+                                background: '#FEE2E2',
+                                border: '1px solid #FCA5A5',
+                                color: '#991B1B',
+                                padding: '10px 12px',
+                                borderRadius: '8px',
+                                fontSize: '0.8rem',
+                                fontWeight: 600,
+                                marginBottom: '16px',
                             }}
                         >
-                            {codeLabel}
+                            {errorMessage}
+                        </div>
+                    )}
+
+                    <div style={{ marginBottom: '14px' }}>
+                        <label htmlFor="hr-deptcode" style={labelStyle}>
+                            Code
                         </label>
                         <input
+                            id="hr-deptcode"
                             type="text"
                             maxLength={10}
                             disabled={isEdit || isSubmitting}
-                            value={code}
-                            onChange={(e) => setCode(e.target.value.toUpperCase())}
-                            placeholder={isJob ? 'e.g. HRS' : 'e.g. HRD'}
+                            placeholder="e.g. HRD, OPS, ITD"
+                            value={deptcode}
+                            onChange={(e) => setDeptcode(e.target.value.toUpperCase())}
                             style={{
-                                width: '100%',
-                                padding: '9px 12px',
-                                borderRadius: '8px',
-                                border: '1px solid #CBD5E1',
+                                ...inputStyle,
                                 background: isEdit ? '#F1F5F9' : '#FFFFFF',
-                                color: '#0F172A',
-                                fontFamily: 'inherit',
-                                fontSize: '0.85rem',
-                                boxSizing: 'border-box',
+                                color: isEdit ? '#64748B' : '#0F172A',
                             }}
                         />
                     </div>
 
-                    <div>
-                        <label
-                            style={{
-                                display: 'block',
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
-                                color: '#334155',
-                                marginBottom: '6px',
-                            }}
-                        >
-                            {nameLabel}
+                    <div style={{ marginBottom: '20px' }}>
+                        <label htmlFor="hr-deptname" style={labelStyle}>
+                            Name
                         </label>
                         <input
+                            id="hr-deptname"
                             type="text"
                             maxLength={50}
                             disabled={isSubmitting}
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder={isJob ? 'e.g. HR Specialist' : 'e.g. Human Resource'}
-                            style={{
-                                width: '100%',
-                                padding: '9px 12px',
-                                borderRadius: '8px',
-                                border: '1px solid #CBD5E1',
-                                background: '#FFFFFF',
-                                color: '#0F172A',
-                                fontFamily: 'inherit',
-                                fontSize: '0.85rem',
-                                boxSizing: 'border-box',
-                            }}
+                            placeholder="e.g. Human Resources"
+                            value={deptname}
+                            onChange={(e) => setDeptname(e.target.value)}
+                            style={inputStyle}
                         />
                     </div>
 
-                    <div
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'flex-end',
-                            gap: '10px',
-                            marginTop: '6px',
-                        }}
-                    >
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                         <button
                             type="button"
                             onClick={onClose}
                             disabled={isSubmitting}
                             style={{
-                                padding: '8px 14px',
+                                padding: '8px 16px',
                                 borderRadius: '8px',
                                 border: '1px solid #E2E8F0',
                                 background: '#FFFFFF',
-                                color: '#475569',
+                                color: '#334155',
                                 fontFamily: 'inherit',
                                 fontSize: '0.82rem',
                                 fontWeight: 600,
@@ -309,7 +290,7 @@ export function HumanResourcesFormModal({
                             type="submit"
                             disabled={isSubmitting}
                             style={{
-                                padding: '8px 16px',
+                                padding: '8px 18px',
                                 borderRadius: '8px',
                                 border: 'none',
                                 background: '#312E81',
@@ -318,10 +299,10 @@ export function HumanResourcesFormModal({
                                 fontSize: '0.82rem',
                                 fontWeight: 700,
                                 cursor: 'pointer',
-                                opacity: isSubmitting ? 0.65 : 1,
+                                opacity: isSubmitting ? 0.7 : 1,
                             }}
                         >
-                            {isSubmitting ? 'Saving...' : 'Save'}
+                            {isSubmitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Create'}
                         </button>
                     </div>
                 </form>
