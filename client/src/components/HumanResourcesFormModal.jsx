@@ -5,12 +5,31 @@ const DEFAULT_API_URL = 'http://localhost:5000/api/departments';
 export function HumanResourcesFormModal({
                                             isOpen,
                                             mode = 'create',
+                                            section = null,
                                             initialData = null,
+                                            authHeaders = {},
                                             onClose,
                                             onSave,
                                         }) {
     const isEdit = mode === 'edit' && Boolean(initialData);
-    const isJob = entityType === 'jobs' || codeField === 'jobcode';
+
+    const entityType =
+        section?.key ||
+        (String(section?.apiUrl || '').includes('/jobs') ? 'jobs' : 'departments');
+    const isJob = entityType === 'jobs' || section?.codeField === 'job_code';
+
+    const codeField =
+        section?.codeField || (isJob ? 'job_code' : 'department_code');
+    const nameField =
+        section?.nameField || (isJob ? 'job_description' : 'department_name');
+    const apiUrl =
+        section?.apiUrl ||
+        (isJob ? 'http://localhost:5000/api/jobs' : DEFAULT_API_URL);
+
+    const entityLabel =
+        section?.singular || (isJob ? 'Job' : 'Department');
+    const codeLabel = isJob ? 'Job Code' : 'Department Code';
+    const nameLabel = isJob ? 'Job Description' : 'Department Name';
 
     const [code, setCode] = useState('');
     const [name, setName] = useState('');
@@ -26,12 +45,16 @@ export function HumanResourcesFormModal({
         if (isEdit && initialData) {
             const existingCode =
                 initialData[codeField] ||
+                initialData.job_code ||
+                initialData.department_code ||
                 initialData.jobcode ||
                 initialData.deptcode ||
                 initialData.id ||
                 '';
             const existingName =
                 initialData[nameField] ||
+                initialData.job_description ||
+                initialData.department_name ||
                 initialData.jobdesc ||
                 initialData.deptname ||
                 initialData.name ||

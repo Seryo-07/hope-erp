@@ -96,6 +96,7 @@ const getStoredHopeUser = () => {
         rights: {
             hr: { view: true, create: true, edit: true, delete: true },
             departments: { view: true, create: true, edit: true, delete: true },
+            jobs: { view: true, create: true, edit: true, delete: true },
         },
     };
 };
@@ -132,6 +133,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 stored?.rights || {
                     hr: { view: true, create: true, edit: true, delete: true },
                     departments: { view: true, create: true, edit: true, delete: true },
+                    jobs: { view: true, create: true, edit: true, delete: true },
                 },
         };
     }, [currentUser]);
@@ -141,6 +143,41 @@ export default function HumanResources({ onNavigate, currentUser }) {
     const isAdmin = role === 'admin';
 
     const [activeSection, setActiveSection] = useState('departments'); // 'departments' | 'jobs' | 'employees'
+
+    const sectionConfig = useMemo(() => {
+        if (activeSection === 'jobs') {
+            return {
+                key: 'jobs',
+                singular: 'Job',
+                plural: 'Jobs',
+                heading: 'Jobs',
+                apiUrl: `${API_BASE_ROOT}/jobs`,
+                codeField: 'job_code',
+                nameField: 'job_description',
+            };
+        }
+
+        return {
+            key: 'departments',
+            singular: 'Department',
+            plural: 'Departments',
+            heading: 'Departments',
+            apiUrl: `${API_BASE_ROOT}/departments`,
+            codeField: 'department_code',
+            nameField: 'department_name',
+        };
+    }, [activeSection]);
+
+    const sectionRights =
+        loggedInUser.rights?.[sectionConfig.key] ||
+        loggedInUser.rights?.hr ||
+        {};
+
+    const canView = Boolean(isSuperadmin || isAdmin || sectionRights.view);
+    const canCreate = Boolean(isSuperadmin || isAdmin || sectionRights.create);
+    const canEdit = Boolean(isSuperadmin || isAdmin || sectionRights.edit);
+    const canDelete = Boolean(isSuperadmin || isAdmin || sectionRights.delete);
+
     const [records, setRecords] = useState([]);
     const [activeTab, setActiveTab] = useState('Active'); // 'Active' | 'Inactive' | 'All'
     const [searchQuery, setSearchQuery] = useState('');
@@ -159,6 +196,13 @@ export default function HumanResources({ onNavigate, currentUser }) {
     });
     const [isActionLoading, setIsActionLoading] = useState(false);
 
+    const handleSectionSwitch = useCallback((nextSection) => {
+        setActiveSection(nextSection);
+        setActiveTab('Active');
+        setSearchQuery('');
+        setApiError('');
+    }, []);
+
     const getAuthHeaders = useCallback(() => {
         const headers = { 'Content-Type': 'application/json' };
         if (loggedInUser?.id) {
@@ -168,7 +212,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
     }, [loggedInUser?.id]);
 
     const fetchRecords = useCallback(async () => {
-        if (!canView) return;
+        if (!canView || activeSection === 'employees') return;
         setIsLoading(true);
         setApiError('');
 
@@ -204,6 +248,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
     }, [fetchRecords]);
 
     const handleOpenCreate = () => {
+        if (!canCreate) return;
         setApiError('');
         setFormMode('create');
         setEditingRecord(null);
@@ -254,7 +299,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
 
     const handleConfirmStatusAction = async () => {
         const { actionType, record } = confirmModal;
-        if (!record) return;
+        if (!record || isActionLoading) return;
 
         setIsActionLoading(true);
         const isDelete = actionType === 'delete';
@@ -312,12 +357,12 @@ export default function HumanResources({ onNavigate, currentUser }) {
             r.status?.toLowerCase() === activeTab.toLowerCase();
 
         const q = searchQuery.toLowerCase();
-        const codeValue = r.id || r[sectionConfig.codeField] || '';
-        const nameValue = r.name || r[sectionConfig.nameField] || '';
+        const codeValue = String(r[sectionConfig.codeField] || r.code || r.id || '');
+        const nameValue = String(r[sectionConfig.nameField] || r.name || r.description || '');
         const matchesSearch =
             codeValue.toLowerCase().includes(q) ||
             nameValue.toLowerCase().includes(q) ||
-            r.status?.toLowerCase().includes(q);
+            String(r.status || '').toLowerCase().includes(q);
 
         return matchesTab && matchesSearch;
     });
@@ -909,6 +954,17 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                     ) : (
                                         filteredRecords.map((item) => {
                                             const isInactive = item.status?.toLowerCase() === 'inactive';
+                                            const codeDisplay =
+                                                item[sectionConfig.codeField] ||
+                                                item.code ||
+                                                item.id ||
+                                                '';
+                                            const nameDisplay =
+                                                item[sectionConfig.nameField] ||
+                                                item.name ||
+                                                item.description ||
+                                                '';
+
                                             return (
                                                 <tr key={item.id || codeDisplay} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                                     <td style={{ padding: '14px 20px', fontSize: '0.82rem', fontWeight: 700, color: '#0F172A' }}>
@@ -981,6 +1037,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
             <HumanResourcesFormModal
                 isOpen={isFormOpen}
                 mode={formMode}
+                section={sectionConfig}
                 initialData={editingRecord}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveRecord}
@@ -989,8 +1046,10 @@ export default function HumanResources({ onNavigate, currentUser }) {
             <ConfirmActionModal
                 isOpen={confirmModal.isOpen}
                 actionType={confirmModal.actionType}
+                section={sectionConfig}
                 record={confirmModal.record}
                 errorMessage={confirmModal.errorMessage}
+                isLoading={isActionLoading}
                 onClose={() =>
                     setConfirmModal({
                         isOpen: false,
