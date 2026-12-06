@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { HumanResourcesFormModal } from './HumanResourcesFormModal';
 import { ConfirmActionModal } from './ConfirmActionModal';
 import { JobHistoryModal } from './JobHistoryModal';
+import { EmployeeProfileModal } from './EmployeeProfileModal';
 
 const API_BASE_ROOT = 'http://localhost:5000/api';
 const API_BASE_URL = `${API_BASE_ROOT}/departments`;
@@ -207,6 +208,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
     const [editingRecord, setEditingRecord] = useState(null);
 
     const [historyEmployee, setHistoryEmployee] = useState(null);
+    const [profileEmployee, setProfileEmployee] = useState(null);
 
     const [confirmModal, setConfirmModal] = useState({
         isOpen: false,
@@ -264,6 +266,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
         setActiveTab('Active');
         setApiError('');
         setHistoryEmployee(null);
+        setProfileEmployee(null);
     };
 
     const handleOpenCreate = () => {
@@ -1061,18 +1064,32 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                         <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
                                                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                                                 {isEmployeeSection && (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => setHistoryEmployee(item)}
-                                                                        style={{
-                                                                            ...rowActionBtnStyle,
-                                                                            borderColor: '#C7D2FE',
-                                                                            background: '#EEF2FF',
-                                                                            color: '#3730A3',
-                                                                        }}
-                                                                    >
-                                                                        History
-                                                                    </button>
+                                                                    <>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setProfileEmployee(item)}
+                                                                            style={{
+                                                                                ...rowActionBtnStyle,
+                                                                                borderColor: '#BFDBFE',
+                                                                                background: '#EFF6FF',
+                                                                                color: '#1D4ED8',
+                                                                            }}
+                                                                        >
+                                                                            Profile
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setHistoryEmployee(item)}
+                                                                            style={{
+                                                                                ...rowActionBtnStyle,
+                                                                                borderColor: '#C7D2FE',
+                                                                                background: '#EEF2FF',
+                                                                                color: '#3730A3',
+                                                                            }}
+                                                                        >
+                                                                            History
+                                                                        </button>
+                                                                    </>
                                                                 )}
                                                                 {canEdit && !isInactive && (
                                                                     <button type="button" onClick={() => handleOpenEdit(item)} style={rowActionBtnStyle}>
@@ -1129,6 +1146,18 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 currentUserName={loggedInUser.full_name}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveRecord}
+            />
+
+            <EmployeeProfileModal
+                isOpen={Boolean(profileEmployee)}
+                employee={profileEmployee}
+                authHeaders={getAuthHeaders()}
+                canEditHistory={canEdit}
+                onClose={() => setProfileEmployee(null)}
+                onOpenJobHistory={(emp) => {
+                    setProfileEmployee(null);
+                    setHistoryEmployee(emp);
+                }}
             />
 
             <JobHistoryModal
