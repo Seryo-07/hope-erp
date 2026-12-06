@@ -218,8 +218,11 @@ export default function HumanResources({ onNavigate, currentUser }) {
         if (loggedInUser?.id) {
             headers['x-user-id'] = loggedInUser.id;
         }
+        if (loggedInUser?.full_name) {
+            headers['x-user-name'] = loggedInUser.full_name;
+        }
         return headers;
-    }, [loggedInUser?.id]);
+    }, [loggedInUser?.id, loggedInUser?.full_name]);
 
     const fetchRecords = useCallback(async () => {
         if (!canView) return;
@@ -331,7 +334,9 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 {
                     method: 'PATCH',
                     headers: getAuthHeaders(),
-                    body: JSON.stringify({}),
+                    body: JSON.stringify({
+                        ...(loggedInUser?.full_name ? { actor_name: loggedInUser.full_name } : {}),
+                    }),
                 }
             );
             const data = await res.json().catch(() => null);
