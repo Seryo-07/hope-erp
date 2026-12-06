@@ -30,17 +30,26 @@ const activeNavItemStyle = {
     fontWeight: 600,
 };
 
+const kpiCardStyle = {
+    background: '#FFFFFF',
+    border: '1px solid #E2E8F0',
+    borderRadius: '10px',
+    padding: '18px 20px',
+    boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+    boxSizing: 'border-box',
+};
+
 const quickActionButtonStyle = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '10px',
-    background: '#F8FAFC',
+    background: '#FFFFFF',
     border: '1px solid #E2E8F0',
     borderRadius: '8px',
-    padding: '12px 18px',
+    padding: '11px 16px',
     fontWeight: 700,
-    fontSize: '0.85rem',
-    color: '#334155',
+    fontSize: '0.82rem',
+    color: '#1E293B',
     cursor: 'pointer',
     whiteSpace: 'nowrap',
     fontFamily: 'inherit',
@@ -80,17 +89,42 @@ const getStoredUser = () => {
     return null;
 };
 
-export function UserDashboard({ onNavigate, user, currentUser }) {
+const extractFullName = (obj) => {
+    if (!obj || typeof obj !== 'object') return '';
+    return (
+        obj.full_name ||
+        obj.fullName ||
+        obj.name ||
+        obj.display_name ||
+        obj.user_metadata?.full_name ||
+        obj.user_metadata?.name ||
+        obj.user?.full_name ||
+        obj.user?.name ||
+        ''
+    );
+};
+
+const getFirstName = (fullName) => {
+    const first = String(fullName || 'Jade').trim().split(/\s+/)[0];
+    return first || 'Jade';
+};
+
+export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats = {} }) {
     const activeUser = useMemo(() => {
         const stored = getStoredUser() || {};
         const provided = user || currentUser || {};
+        const resolvedName =
+            String(extractFullName(provided) || extractFullName(stored) || '').trim() || 'Jade Jenner';
+
         return {
             id: provided.id || provided.user_id || stored.id || stored.user_id || FALLBACK_APP_USER_ID,
-            full_name: provided.full_name || stored.full_name || 'Jade Jenner',
+            full_name: resolvedName,
             email: provided.email || stored.email || 'user@hope.com',
             role: provided.role || stored.role || 'User',
         };
     }, [user, currentUser]);
+
+    const firstName = getFirstName(activeUser.full_name);
 
     const getInitials = (name) => {
         const parts = String(name || 'JJ').trim().split(' ').filter(Boolean);
@@ -100,7 +134,46 @@ export function UserDashboard({ onNavigate, user, currentUser }) {
         return String(name || 'JJ').slice(0, 2).toUpperCase();
     };
 
+    const handleLogout = () => {
+        try {
+            localStorage.removeItem('hope_user');
+        } catch {
+            // Ignore storage remove error
+        }
+        if (typeof onLogout === 'function') {
+            onLogout();
+        }
+        onNavigate?.('landing');
+    };
+
     const userInitials = getInitials(activeUser.full_name);
+
+    const kpis = [
+        {
+            label: 'Total Customers',
+            value: stats.totalCustomers ?? '0',
+            subtext: stats.customersSubtext ?? '+24 this month',
+            tone: '#16A34A',
+        },
+        {
+            label: 'Products',
+            value: stats.productsCount ?? '0',
+            subtext: stats.productsSubtext ?? '5 new this month',
+            tone: '#16A34A',
+        },
+        {
+            label: 'Open Orders',
+            value: stats.openOrders ?? '0',
+            subtext: stats.ordersSubtext ?? '0% vs last week',
+            tone: '#16A34A',
+        },
+        {
+            label: 'Revenue (MTD)',
+            value: stats.revenueMtd ?? '$00.00',
+            subtext: stats.revenueSubtext ?? '0% vs last week',
+            tone: '#16A34A',
+        },
+    ];
 
     return (
         <div
@@ -293,12 +366,12 @@ export function UserDashboard({ onNavigate, user, currentUser }) {
                                 lineHeight: 1.2,
                             }}
                         >
-                            {String(activeUser.role || 'USER').toUpperCase()}
+                            {activeUser.role || 'User'}
                         </span>
                     </div>
                     <button
                         type="button"
-                        onClick={() => onNavigate?.('landing')}
+                        onClick={handleLogout}
                         style={{
                             background: 'none',
                             border: 'none',
@@ -344,57 +417,86 @@ export function UserDashboard({ onNavigate, user, currentUser }) {
                             borderRadius: '4px',
                         }}
                     >
-                        {String(activeUser.role || 'USER').toUpperCase()}
+                        {activeUser.role || 'User'}
                     </span>
                 </header>
 
-                <div style={{ padding: '32px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
-                    <div style={{ marginBottom: '24px' }}>
+                <div style={{ padding: '28px 36px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
+                    <div style={{ marginBottom: '22px' }}>
                         <h1
                             style={{
                                 fontSize: '1.65rem',
                                 fontWeight: 800,
                                 color: '#0F172A',
                                 margin: '0 0 6px 0',
-                                letterSpacing: '-0.5px',
+                                letterSpacing: '-0.4px',
                                 lineHeight: 1.2,
                             }}
                         >
-                            Welcome back, {activeUser.full_name}!
+                            Welcome back, {firstName}
                         </h1>
-                        <p style={{ color: '#64748B', fontSize: '0.85rem', margin: 0 }}>
-                            Access your assigned workspace modules and daily operations.
+                        <p style={{ color: '#64748B', fontSize: '0.84rem', margin: 0 }}>
+                            You can access the modules and actions assigned to your account. Contact an Admin if you need additional permissions.
                         </p>
                     </div>
 
+                    {/* 4 KPI CARDS */}
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                            gap: '16px',
+                            marginBottom: '22px',
+                        }}
+                    >
+                        {kpis.map((item) => (
+                            <div key={item.label} style={kpiCardStyle}>
+                                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: '12px' }}>
+                                    {item.label}
+                                </div>
+                                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.1, marginBottom: '12px' }}>
+                                    {item.value}
+                                </div>
+                                <div style={{ fontSize: '0.74rem', fontWeight: 600, color: item.tone }}>
+                                    {item.subtext}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* QUICK ACTIONS */}
                     <div
                         style={{
                             background: '#FFFFFF',
                             border: '1px solid #E2E8F0',
-                            borderRadius: '12px',
-                            padding: '24px',
+                            borderRadius: '10px',
+                            padding: '22px 24px',
                             boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
                             boxSizing: 'border-box',
                         }}
                     >
-                        <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0, marginBottom: '4px' }}>
+                        <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0F172A', margin: 0, marginBottom: '4px' }}>
                             Quick Actions
                         </h3>
-                        <p style={{ fontSize: '0.85rem', color: '#64748B', margin: 0, marginBottom: '20px' }}>
-                            Jump straight into your available workspace views.
+                        <p style={{ fontSize: '0.8rem', color: '#64748B', margin: 0, marginBottom: '18px' }}>
+                            Your most-used workspace tasks, one click away.
                         </p>
 
-                        <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                             <button type="button" onClick={() => onNavigate?.('customers')} style={quickActionButtonStyle}>
                                 <span>View Customers</span>
                             </button>
 
                             <button type="button" onClick={() => onNavigate?.('products')} style={quickActionButtonStyle}>
-                                <span>Manage Product</span>
+                                <span>Manage Products</span>
                             </button>
 
                             <button type="button" onClick={() => onNavigate?.('hr')} style={quickActionButtonStyle}>
                                 <span>Human Resources</span>
+                            </button>
+
+                            <button type="button" onClick={() => onNavigate?.('sales')} style={quickActionButtonStyle}>
+                                <span>Sales Management</span>
                             </button>
                         </div>
                     </div>
