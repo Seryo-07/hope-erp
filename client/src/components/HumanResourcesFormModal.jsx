@@ -262,7 +262,13 @@ export function HumanResourcesFormModal({
 
             const payload = isJob
                 ? {
-                    ...(isEdit ? {} : { job_code: normalizedCode }),
+                    ...(isEdit
+                        ? {}
+                        : {
+                            jobcode: normalizedCode,
+                            job_code: normalizedCode,
+                        }),
+                    jobdesc: trimmedName,
                     job_description: trimmedName,
                     ...(currentUserName ? { actor_name: currentUserName } : {}),
                 }
