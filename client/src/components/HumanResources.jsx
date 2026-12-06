@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { HumanResourcesFormModal } from './HumanResourcesFormModal';
 import { ConfirmActionModal } from './ConfirmActionModal';
+import { JobHistoryModal } from './JobHistoryModal';
 
 const API_BASE_ROOT = 'http://localhost:5000/api';
 const API_BASE_URL = `${API_BASE_ROOT}/departments`;
@@ -205,6 +206,8 @@ export default function HumanResources({ onNavigate, currentUser }) {
     const [formMode, setFormMode] = useState('create');
     const [editingRecord, setEditingRecord] = useState(null);
 
+    const [historyEmployee, setHistoryEmployee] = useState(null);
+
     const [confirmModal, setConfirmModal] = useState({
         isOpen: false,
         actionType: 'delete',
@@ -260,6 +263,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
         setSearchQuery('');
         setActiveTab('Active');
         setApiError('');
+        setHistoryEmployee(null);
     };
 
     const handleOpenCreate = () => {
@@ -418,7 +422,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
     };
 
     const avatarColors = getAvatarStyle();
-    const hasActionsCol = canEdit || canDelete;
+    const hasActionsCol = canEdit || canDelete || isEmployeeSection;
     const emptyColSpan = isEmployeeSection
         ? hasActionsCol ? 9 : 8
         : hasActionsCol ? 5 : 4;
@@ -1009,19 +1013,19 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                                 {formatDateDisplay(item.sepdate)}
                                                             </td>
                                                             <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                                                                    <span
-                                                                        style={{
-                                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                                            padding: '3px 10px',
-                                                                            borderRadius: '999px',
-                                                                            fontSize: '0.72rem',
-                                                                            fontWeight: 700,
-                                                                            display: 'inline-block',
-                                                                        }}
-                                                                    >
-                                                                        {item.status}
-                                                                    </span>
+                                                                <span
+                                                                    style={{
+                                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                        color: isInactive ? '#B91C1C' : '#15803D',
+                                                                        padding: '3px 10px',
+                                                                        borderRadius: '999px',
+                                                                        fontSize: '0.72rem',
+                                                                        fontWeight: 700,
+                                                                        display: 'inline-block',
+                                                                    }}
+                                                                >
+                                                                    {item.status}
+                                                                </span>
                                                             </td>
                                                         </>
                                                     ) : (
@@ -1033,19 +1037,19 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                                 {displayName}
                                                             </td>
                                                             <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                                    <span
-                                                                        style={{
-                                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                                            padding: '3px 10px',
-                                                                            borderRadius: '999px',
-                                                                            fontSize: '0.72rem',
-                                                                            fontWeight: 700,
-                                                                            display: 'inline-block',
-                                                                        }}
-                                                                    >
-                                                                        {item.status}
-                                                                    </span>
+                                                                <span
+                                                                    style={{
+                                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                        color: isInactive ? '#B91C1C' : '#15803D',
+                                                                        padding: '3px 10px',
+                                                                        borderRadius: '999px',
+                                                                        fontSize: '0.72rem',
+                                                                        fontWeight: 700,
+                                                                        display: 'inline-block',
+                                                                    }}
+                                                                >
+                                                                    {item.status}
+                                                                </span>
                                                             </td>
                                                             <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '240px', lineHeight: 1.4 }}>
                                                                 {item.stamp}
@@ -1056,6 +1060,20 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                     {hasActionsCol && (
                                                         <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
                                                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                                {isEmployeeSection && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setHistoryEmployee(item)}
+                                                                        style={{
+                                                                            ...rowActionBtnStyle,
+                                                                            borderColor: '#C7D2FE',
+                                                                            background: '#EEF2FF',
+                                                                            color: '#3730A3',
+                                                                        }}
+                                                                    >
+                                                                        History
+                                                                    </button>
+                                                                )}
                                                                 {canEdit && !isInactive && (
                                                                     <button type="button" onClick={() => handleOpenEdit(item)} style={rowActionBtnStyle}>
                                                                         Edit
@@ -1111,6 +1129,15 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 currentUserName={loggedInUser.full_name}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveRecord}
+            />
+
+            <JobHistoryModal
+                isOpen={Boolean(historyEmployee)}
+                employee={historyEmployee}
+                authHeaders={getAuthHeaders()}
+                currentUserName={loggedInUser.full_name}
+                canEdit={canEdit}
+                onClose={() => setHistoryEmployee(null)}
             />
 
             <ConfirmActionModal
