@@ -425,7 +425,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
     };
 
     const avatarColors = getAvatarStyle();
-    const hasActionsCol = canEdit || canDelete || isEmployeeSection;
+    const hasActionsCol = canEdit || canDelete;
     const emptyColSpan = isEmployeeSection
         ? hasActionsCol ? 9 : 8
         : hasActionsCol ? 5 : 4;
@@ -1016,19 +1016,19 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                                 {formatDateDisplay(item.sepdate)}
                                                             </td>
                                                             <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                                                                <span
-                                                                    style={{
-                                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                                        color: isInactive ? '#B91C1C' : '#15803D',
-                                                                        padding: '3px 10px',
-                                                                        borderRadius: '999px',
-                                                                        fontSize: '0.72rem',
-                                                                        fontWeight: 700,
-                                                                        display: 'inline-block',
-                                                                    }}
-                                                                >
-                                                                    {item.status}
-                                                                </span>
+                                                                    <span
+                                                                        style={{
+                                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                            color: isInactive ? '#B91C1C' : '#15803D',
+                                                                            padding: '3px 10px',
+                                                                            borderRadius: '999px',
+                                                                            fontSize: '0.72rem',
+                                                                            fontWeight: 700,
+                                                                            display: 'inline-block',
+                                                                        }}
+                                                                    >
+                                                                        {item.status}
+                                                                    </span>
                                                             </td>
                                                         </>
                                                     ) : (
@@ -1040,19 +1040,19 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                                 {displayName}
                                                             </td>
                                                             <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                                <span
-                                                                    style={{
-                                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                                        color: isInactive ? '#B91C1C' : '#15803D',
-                                                                        padding: '3px 10px',
-                                                                        borderRadius: '999px',
-                                                                        fontSize: '0.72rem',
-                                                                        fontWeight: 700,
-                                                                        display: 'inline-block',
-                                                                    }}
-                                                                >
-                                                                    {item.status}
-                                                                </span>
+                                                                    <span
+                                                                        style={{
+                                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                            color: isInactive ? '#B91C1C' : '#15803D',
+                                                                            padding: '3px 10px',
+                                                                            borderRadius: '999px',
+                                                                            fontSize: '0.72rem',
+                                                                            fontWeight: 700,
+                                                                            display: 'inline-block',
+                                                                        }}
+                                                                    >
+                                                                        {item.status}
+                                                                    </span>
                                                             </td>
                                                             <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '240px', lineHeight: 1.4 }}>
                                                                 {item.stamp}
