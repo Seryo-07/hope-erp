@@ -87,6 +87,38 @@ const BrandFooter = ({ onNavigate }) => (
     </footer>
 );
 
+function parseAuthCallbackParams() {
+    const hashRaw = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+    const searchRaw = window.location.search ? window.location.search.replace(/^\?/, '') : '';
+
+    const hashParams = new URLSearchParams(hashRaw);
+    const searchParams = new URLSearchParams(searchRaw);
+
+    const accessToken = hashParams.get('access_token') || searchParams.get('access_token') || '';
+    const refreshToken = hashParams.get('refresh_token') || searchParams.get('refresh_token') || '';
+    const code = searchParams.get('code') || hashParams.get('code') || '';
+    const type = hashParams.get('type') || searchParams.get('type') || '';
+    const error = hashParams.get('error') || searchParams.get('error') || '';
+    const errorCode = hashParams.get('error_code') || searchParams.get('error_code') || '';
+    const rawErrorDesc =
+        hashParams.get('error_description') || searchParams.get('error_description') || '';
+    const errorDescription = rawErrorDesc ? decodeURIComponent(rawErrorDesc.replace(/\+/g, ' ')) : '';
+
+    const hasAuthCallback = Boolean(
+        accessToken || code || type === 'recovery' || error || errorDescription
+    );
+
+    return {
+        hasAuthCallback,
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        code,
+        error,
+        error_code: errorCode,
+        error_description: errorDescription,
+    };
+}
+
 export default function App() {
     const [currentView, setCurrentView] = useState('landing');
     const [currentUser, setCurrentUser] = useState({
@@ -94,7 +126,14 @@ export default function App() {
         email: 'superadmin@hope.com',
         role: 'Superadmin',
     });
-    const [resetTokens, setResetTokens] = useState({ access_token: '', refresh_token: '' });
+    const [resetPayload, setResetPayload] = useState({
+        access_token: '',
+        refresh_token: '',
+        code: '',
+        error: '',
+        error_code: '',
+        error_description: '',
+    });
     const [selectedPriceHistoryProduct, setSelectedPriceHistoryProduct] = useState(null);
 
     const handleNavigate = (view, payload) => {
@@ -130,26 +169,28 @@ export default function App() {
     };
 
     useEffect(() => {
-        const handleUrlHash = () => {
-            const hash = window.location.hash;
-            if (hash && (hash.includes('type=recovery') || hash.includes('access_token='))) {
-                const params = new URLSearchParams(hash.replace('#', '?'));
-                const accessToken = params.get('access_token');
-                const refreshToken = params.get('refresh_token');
-
-                if (accessToken) {
-                    setResetTokens({
-                        access_token: accessToken,
-                        refresh_token: refreshToken || '',
-                    });
-                    setCurrentView('reset-password');
-                }
+        const syncAuthCallbackFromUrl = () => {
+            const parsed = parseAuthCallbackParams();
+            if (parsed.hasAuthCallback) {
+                setResetPayload({
+                    access_token: parsed.access_token,
+                    refresh_token: parsed.refresh_token,
+                    code: parsed.code,
+                    error: parsed.error,
+                    error_code: parsed.error_code,
+                    error_description: parsed.error_description,
+                });
+                setCurrentView('reset-password');
             }
         };
 
-        handleUrlHash();
-        window.addEventListener('hashchange', handleUrlHash);
-        return () => window.removeEventListener('hashchange', handleUrlHash);
+        syncAuthCallbackFromUrl();
+        window.addEventListener('hashchange', syncAuthCallbackFromUrl);
+        window.addEventListener('popstate', syncAuthCallbackFromUrl);
+        return () => {
+            window.removeEventListener('hashchange', syncAuthCallbackFromUrl);
+            window.removeEventListener('popstate', syncAuthCallbackFromUrl);
+        };
     }, []);
 
     if (currentView === 'dashboard') {
@@ -256,7 +297,11 @@ export default function App() {
                 }}
             >
                 <BrandHeader onNavigate={handleNavigate} />
-                <ResetPassword onNavigate={handleNavigate} tokens={resetTokens} />
+                <ResetPassword
+                    onNavigate={handleNavigate}
+                    tokens={resetPayload}
+                    callbackError={resetPayload.error_description || resetPayload.error}
+                />
                 <BrandFooter onNavigate={handleNavigate} />
             </div>
         );
