@@ -326,9 +326,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
         const recordId = record.empno ?? record.id;
 
         try {
-            const baseEndpoint = isEmployeeSection
-                ? `${API_BASE_ROOT}/employees`
-                : API_BASE_URL;
+            const baseEndpoint = sectionConfig.apiUrl;
             const res = await fetch(
                 `${baseEndpoint}/${encodeURIComponent(recordId)}/${endpoint}`,
                 {

@@ -17,11 +17,7 @@ const formatStamp = (action, user, providedStamp) => {
         return String(providedStamp).trim();
     }
 
-    const actor = (user?.full_name || user?.empno || user?.role || 'user')
-        .toString()
-        .trim()
-        .split(/\s+/)[0]
-        .toLowerCase();
+    const actor = 'system';
 
     const now = new Date();
     const yyyy = now.getFullYear();
