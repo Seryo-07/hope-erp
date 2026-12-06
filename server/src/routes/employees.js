@@ -9,10 +9,85 @@ const normalizeGender = (val) => {
     return clean ? clean.slice(0, 1) : null;
 };
 
+const normalizeDateOnly = (val) => {
+    if (!val) return null;
+    const str = String(val).trim();
+    if (!str) return null;
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+        return str.slice(0, 10);
+    }
+    const parsed = new Date(str);
+    if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toISOString().slice(0, 10);
+    }
+    return str;
+};
+
+const validateEmployeeDates = ({ birthdate, hiredate, sepdate }) => {
+    const b = normalizeDateOnly(birthdate);
+    const h = normalizeDateOnly(hiredate);
+    const s = normalizeDateOnly(sepdate);
+
+    if (b && h && h < b) {
+        return 'Hire date cannot be earlier than birth date.';
+    }
+    if (b && s && s < b) {
+        return 'Separation date cannot be earlier than birth date.';
+    }
+    if (h && s && s < h) {
+        return 'Separation date cannot be earlier than hire date.';
+    }
+    return null;
+};
+
+const formatStamp = (action, actorName) => {
+    const rawActor = String(actorName || 'system').trim();
+    const actor = (rawActor.split(/\s+/)[0] || 'system').toLowerCase();
+
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    let hours = now.getHours();
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+
+    return `${action} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
+};
+
+const isStampColumnMissing = (error) => {
+    const msg = String(error?.message || '').toLowerCase();
+    return msg.includes('stamp') && (msg.includes('column') || msg.includes('schema cache'));
+};
+
+const updateEmployeeWithOptionalStamp = async (eqColumn, eqValue, payload, stampValue) => {
+    const withStamp = stampValue ? { ...payload, stamp: stampValue } : payload;
+
+    let { data, error } = await supabase
+        .from('employee')
+        .update(withStamp)
+        .eq(eqColumn, eqValue)
+        .select('*')
+        .single();
+
+    if (error && stampValue && isStampColumnMissing(error)) {
+        ({ data, error } = await supabase
+            .from('employee')
+            .update(payload)
+            .eq(eqColumn, eqValue)
+            .select('*')
+            .single());
+    }
+
+    return { data, error };
+};
+
 const normalizeEmployee = (emp) => {
     const fullName = `${emp.firstname || ''} ${emp.lastname || ''}`.trim();
     const hasSepDate = Boolean(emp.sepdate && String(emp.sepdate).trim() !== '');
-    const derivedStatus = hasSepDate ? 'Inactive' : 'Active';
+    const isDeleted = Boolean(emp.is_deleted);
+    const derivedStatus = isDeleted || hasSepDate ? 'Inactive' : 'Active';
 
     return {
         id: emp.empno,
@@ -25,7 +100,7 @@ const normalizeEmployee = (emp) => {
         birthdate: emp.birthdate || '',
         hiredate: emp.hiredate || '',
         sepdate: emp.sepdate || '',
-        is_deleted: Boolean(emp.is_deleted),
+        is_deleted: isDeleted,
         status: derivedStatus,
         stamp: emp.stamp || '',
     };
@@ -87,15 +162,21 @@ router.post('/', async (req, res) => {
     const firstname = typeof req.body?.firstname === 'string' ? req.body.firstname.trim() : '';
     const lastname = typeof req.body?.lastname === 'string' ? req.body.lastname.trim() : '';
     const gender = normalizeGender(req.body?.gender);
-    const birthdate = req.body?.birthdate ? String(req.body.birthdate).trim() : null;
-    const hiredate = req.body?.hiredate ? String(req.body.hiredate).trim() : null;
-    const sepdate = req.body?.sepdate ? String(req.body.sepdate).trim() : null;
+    const birthdate = normalizeDateOnly(req.body?.birthdate);
+    const hiredate = normalizeDateOnly(req.body?.hiredate);
+    const sepdate = normalizeDateOnly(req.body?.sepdate);
+    const actorName = req.body?.actor_name || req.headers['x-user-name'] || 'system';
 
     if (!empno || empno.length > 20) {
         return res.status(400).json({ error: 'Employee No. (empno) is required and must be at most 20 characters.' });
     }
     if (!firstname || !lastname) {
         return res.status(400).json({ error: 'First name and last name are required.' });
+    }
+
+    const dateError = validateEmployeeDates({ birthdate, hiredate, sepdate });
+    if (dateError) {
+        return res.status(400).json({ error: dateError });
     }
 
     try {
@@ -113,22 +194,31 @@ router.post('/', async (req, res) => {
             return res.status(409).json({ error: `Employee No. "${empno}" already exists.` });
         }
 
-        const insertPayload = {
+        const stamp = formatStamp('CREATED', actorName);
+        const basePayload = {
             empno,
             firstname,
             lastname,
             gender,
-            birthdate: birthdate || null,
-            hiredate: hiredate || null,
-            sepdate: sepdate || null,
-            is_deleted: false,
+            birthdate,
+            hiredate,
+            sepdate,
+            is_deleted: Boolean(sepdate),
         };
 
-        const { data, error } = await supabase
+        let { data, error } = await supabase
             .from('employee')
-            .insert([insertPayload])
+            .insert([{ ...basePayload, stamp }])
             .select('*')
             .single();
+
+        if (error && isStampColumnMissing(error)) {
+            ({ data, error } = await supabase
+                .from('employee')
+                .insert([basePayload])
+                .select('*')
+                .single());
+        }
 
         if (error) {
             console.error('[employees POST] insert error:', error.message);
@@ -148,9 +238,10 @@ router.put('/:empno', async (req, res) => {
     const firstname = typeof req.body?.firstname === 'string' ? req.body.firstname.trim() : '';
     const lastname = typeof req.body?.lastname === 'string' ? req.body.lastname.trim() : '';
     const gender = normalizeGender(req.body?.gender);
-    const birthdate = req.body?.birthdate ? String(req.body.birthdate).trim() : null;
-    const hiredate = req.body?.hiredate ? String(req.body.hiredate).trim() : null;
-    const sepdate = req.body?.sepdate ? String(req.body.sepdate).trim() : null;
+    const birthdate = normalizeDateOnly(req.body?.birthdate);
+    const hiredate = normalizeDateOnly(req.body?.hiredate);
+    const sepdate = normalizeDateOnly(req.body?.sepdate);
+    const actorName = req.body?.actor_name || req.headers['x-user-name'] || 'system';
 
     if (!targetEmpno) {
         return res.status(400).json({ error: 'Employee No. is required in URL.' });
@@ -159,22 +250,29 @@ router.put('/:empno', async (req, res) => {
         return res.status(400).json({ error: 'First name and last name are required.' });
     }
 
+    const dateError = validateEmployeeDates({ birthdate, hiredate, sepdate });
+    if (dateError) {
+        return res.status(400).json({ error: dateError });
+    }
+
     try {
         const updatePayload = {
             firstname,
             lastname,
             gender,
-            birthdate: birthdate || null,
-            hiredate: hiredate || null,
-            sepdate: sepdate || null,
+            birthdate,
+            hiredate,
+            sepdate,
+            is_deleted: Boolean(sepdate),
         };
+        const stamp = formatStamp('EDITED', actorName);
 
-        const { data, error } = await supabase
-            .from('employee')
-            .update(updatePayload)
-            .eq('empno', targetEmpno)
-            .select('*')
-            .single();
+        const { data, error } = await updateEmployeeWithOptionalStamp(
+            'empno',
+            targetEmpno,
+            updatePayload,
+            stamp
+        );
 
         if (error) {
             console.error('[employees PUT] update error:', error.message);
@@ -191,6 +289,7 @@ router.put('/:empno', async (req, res) => {
 // PATCH /api/employees/:empno/deactivate — Set sepdate & is_deleted so status becomes Inactive
 router.patch('/:empno/deactivate', async (req, res) => {
     const targetEmpno = String(req.params?.empno || '').trim();
+    const actorName = req.body?.actor_name || req.headers['x-user-name'] || 'system';
 
     if (!targetEmpno) {
         return res.status(400).json({ error: 'Employee No. is required in URL.' });
@@ -208,17 +307,24 @@ router.patch('/:empno/deactivate', async (req, res) => {
         }
 
         const todayStr = new Date().toISOString().slice(0, 10);
-        const nextSepDate = currentRow.sepdate ? currentRow.sepdate : todayStr;
+        const existingSep = normalizeDateOnly(currentRow.sepdate);
+        const nextSepDate = existingSep || todayStr;
 
-        const { data, error } = await supabase
-            .from('employee')
-            .update({
+        const hireDateNormalized = normalizeDateOnly(currentRow.hiredate);
+        if (hireDateNormalized && nextSepDate < hireDateNormalized) {
+            return res.status(400).json({ error: 'Separation date cannot be earlier than hire date.' });
+        }
+
+        const stamp = formatStamp('DEACTIVATED', actorName);
+        const { data, error } = await updateEmployeeWithOptionalStamp(
+            'empno',
+            targetEmpno,
+            {
                 sepdate: nextSepDate,
                 is_deleted: true,
-            })
-            .eq('empno', targetEmpno)
-            .select('*')
-            .single();
+            },
+            stamp
+        );
 
         if (error) {
             console.error('[employees PATCH deactivate] error:', error.message);
@@ -235,21 +341,23 @@ router.patch('/:empno/deactivate', async (req, res) => {
 // PATCH /api/employees/:empno/restore — Clear sepdate & is_deleted so status becomes Active
 router.patch('/:empno/restore', async (req, res) => {
     const targetEmpno = String(req.params?.empno || '').trim();
+    const actorName = req.body?.actor_name || req.headers['x-user-name'] || 'system';
 
     if (!targetEmpno) {
         return res.status(400).json({ error: 'Employee No. is required in URL.' });
     }
 
     try {
-        const { data, error } = await supabase
-            .from('employee')
-            .update({
+        const stamp = formatStamp('RESTORED', actorName);
+        const { data, error } = await updateEmployeeWithOptionalStamp(
+            'empno',
+            targetEmpno,
+            {
                 sepdate: null,
                 is_deleted: false,
-            })
-            .eq('empno', targetEmpno)
-            .select('*')
-            .single();
+            },
+            stamp
+        );
 
         if (error) {
             console.error('[employees PATCH restore] error:', error.message);
