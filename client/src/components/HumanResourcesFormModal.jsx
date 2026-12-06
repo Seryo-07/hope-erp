@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-const API_BASE_URL = 'http://localhost:5000/api/departments';
+const DEFAULT_API_URL = 'http://localhost:5000/api/departments';
 const FALLBACK_APP_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
 
 const labelStyle = {
@@ -26,12 +26,33 @@ const inputStyle = {
     outline: 'none',
 };
 
+const toDateInputValue = (val) => {
+    if (!val) return '';
+    const str = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+        return str.slice(0, 10);
+    }
+    const parsed = new Date(str);
+    if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toISOString().slice(0, 10);
+    }
+    return '';
+};
+
+const normalizeGenderCode = (val) => {
+    const clean = String(val || '').trim().toUpperCase();
+    if (clean === 'M' || clean === 'MALE') return 'M';
+    if (clean === 'F' || clean === 'FEMALE') return 'F';
+    return clean ? clean.slice(0, 1) : '';
+};
+
 export function HumanResourcesFormModal({
                                             isOpen,
                                             mode = 'create',
                                             section = null,
                                             initialData = null,
                                             authHeaders = {},
+                                            currentUserName = '',
                                             onClose,
                                             onSave,
                                         }) {
@@ -39,31 +60,68 @@ export function HumanResourcesFormModal({
 
     const entityType =
         section?.key ||
-        (String(section?.apiUrl || '').includes('/jobs') ? 'jobs' : 'departments');
+        (String(section?.apiUrl || '').includes('/employees')
+            ? 'employees'
+            : String(section?.apiUrl || '').includes('/jobs')
+                ? 'jobs'
+                : 'departments');
+
+    const isEmployee = entityType === 'employees';
     const isJob = entityType === 'jobs' || section?.codeField === 'job_code';
 
     const codeField =
-        section?.codeField || (isJob ? 'job_code' : 'department_code');
+        section?.codeField || (isEmployee ? 'empno' : isJob ? 'job_code' : 'department_code');
     const nameField =
-        section?.nameField || (isJob ? 'job_description' : 'department_name');
+        section?.nameField || (isEmployee ? 'full_name' : isJob ? 'job_description' : 'department_name');
     const apiUrl =
         section?.apiUrl ||
-        (isJob ? 'http://localhost:5000/api/jobs' : DEFAULT_API_URL);
+        (isEmployee
+            ? 'http://localhost:5000/api/employees'
+            : isJob
+                ? 'http://localhost:5000/api/jobs'
+                : DEFAULT_API_URL);
 
-    const entityLabel =
-        section?.singular || (isJob ? 'Job' : 'Department');
-    const codeLabel = isJob ? 'Job Code' : 'Department Code';
-    const nameLabel = isJob ? 'Job Description' : 'Department Name';
-
+    // Code / Name state for Departments & Jobs
     const [code, setCode] = useState('');
     const [name, setName] = useState('');
-    const [errorMsg, setErrorMsg] = useState('');
+
+    // Employee state for S3-DEV-04
+    const [empno, setEmpno] = useState('');
+    const [firstname, setFirstname] = useState('');
+    const [lastname, setLastname] = useState('');
+    const [gender, setGender] = useState('');
+    const [birthdate, setBirthdate] = useState('');
+    const [hiredate, setHiredate] = useState('');
+    const [sepdate, setSepdate] = useState('');
+
+    const [errorMessage, setErrorMessage] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         if (!isOpen) return;
         setErrorMessage('');
         setIsSubmitting(false);
+
+        if (isEmployee) {
+            if (isEdit && initialData) {
+                setEmpno(String(initialData.empno || initialData.id || '').toUpperCase());
+                setFirstname(String(initialData.firstname || ''));
+                setLastname(String(initialData.lastname || ''));
+                setGender(normalizeGenderCode(initialData.gender));
+                setBirthdate(toDateInputValue(initialData.birthdate));
+                setHiredate(toDateInputValue(initialData.hiredate));
+                setSepdate(toDateInputValue(initialData.sepdate));
+            } else {
+                setEmpno('');
+                setFirstname('');
+                setLastname('');
+                setGender('');
+                setBirthdate('');
+                setHiredate('');
+                setSepdate('');
+            }
+            return;
+        }
 
         if (isEdit && initialData) {
             const existingCode =
@@ -86,22 +144,96 @@ export function HumanResourcesFormModal({
             setCode(String(existingCode).toUpperCase());
             setName(String(existingName));
         } else {
-            setDeptcode('');
-            setDeptname('');
+            setCode('');
+            setName('');
         }
-    }, [isOpen, isEdit, activeRecord]);
+    }, [isOpen, isEdit, initialData, isEmployee, codeField, nameField]);
 
     if (!isOpen) return null;
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setErrorMessage('');
+    const buildHeaders = () => ({
+        'Content-Type': 'application/json',
+        'x-user-id': FALLBACK_APP_USER_ID,
+        ...authHeaders,
+    });
 
-        const normalizedCode = String(deptcode || '')
+    const handleEmployeeSubmit = async () => {
+        const normalizedEmpno = String(empno || '')
             .trim()
             .replace(/[^A-Za-z0-9_-]/g, '')
             .toUpperCase();
-        const trimmedName = String(deptname || '').trim();
+        const trimmedFirst = String(firstname || '').trim();
+        const trimmedLast = String(lastname || '').trim();
+        const normalizedGender = normalizeGenderCode(gender);
+
+        if (!normalizedEmpno || normalizedEmpno.length > 20) {
+            setErrorMessage('Employee No. is required and must be at most 20 characters.');
+            return;
+        }
+        if (!trimmedFirst) {
+            setErrorMessage('First name is required.');
+            return;
+        }
+        if (!trimmedLast) {
+            setErrorMessage('Last name is required.');
+            return;
+        }
+        if (sepdate && hiredate && sepdate < hiredate) {
+            setErrorMessage('Separation date cannot be earlier than hire date.');
+            return;
+        }
+
+        setIsSubmitting(true);
+        try {
+            const targetId = isEdit
+                ? String(initialData?.empno || initialData?.id || normalizedEmpno).trim()
+                : normalizedEmpno;
+            const url = isEdit
+                ? `${apiUrl}/${encodeURIComponent(targetId)}`
+                : apiUrl;
+            const method = isEdit ? 'PUT' : 'POST';
+
+            const payload = {
+                ...(isEdit ? {} : { empno: normalizedEmpno }),
+                firstname: trimmedFirst,
+                lastname: trimmedLast,
+                gender: normalizedGender || null,
+                birthdate: birthdate || null,
+                hiredate: hiredate || null,
+                sepdate: sepdate || null,
+                ...(currentUserName ? { actor_name: currentUserName } : {}),
+            };
+
+            const res = await fetch(url, {
+                method,
+                headers: buildHeaders(),
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json().catch(() => null);
+
+            if (!res.ok) {
+                setErrorMessage(
+                    data?.error ||
+                    (isEdit ? 'Failed to update employee.' : 'Failed to create employee.')
+                );
+                return;
+            }
+
+            onSave?.(data, mode);
+            onClose?.();
+        } catch {
+            setErrorMessage('Unable to reach the server while saving employee.');
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleDeptOrJobSubmit = async () => {
+        const normalizedCode = String(code || '')
+            .trim()
+            .replace(/[^A-Za-z0-9_-]/g, '')
+            .toUpperCase();
+        const trimmedName = String(name || '').trim();
 
         if (!normalizedCode || normalizedCode.length > 10) {
             setErrorMessage('Code is required and must be at most 10 characters.');
@@ -114,30 +246,36 @@ export function HumanResourcesFormModal({
 
         setIsSubmitting(true);
         try {
+            const targetCode = isEdit
+                ? String(
+                    initialData?.[codeField] ||
+                    initialData?.job_code ||
+                    initialData?.department_code ||
+                    initialData?.id ||
+                    normalizedCode
+                ).trim()
+                : normalizedCode;
             const url = isEdit
-                ? `${API_BASE_URL}/${encodeURIComponent(normalizedCode)}`
-                : API_BASE_URL;
+                ? `${apiUrl}/${encodeURIComponent(targetCode)}`
+                : apiUrl;
             const method = isEdit ? 'PUT' : 'POST';
 
-            const headers = {
-                'Content-Type': 'application/json',
-                'x-user-id': userId || FALLBACK_APP_USER_ID,
-            };
-
-            const payload = isEdit
+            const payload = isJob
                 ? {
-                    deptname: trimmedName,
+                    ...(isEdit ? {} : { job_code: normalizedCode }),
+                    job_description: trimmedName,
                     ...(currentUserName ? { actor_name: currentUserName } : {}),
                 }
                 : {
-                    deptcode: normalizedCode,
+                    ...(isEdit ? {} : { deptcode: normalizedCode }),
                     deptname: trimmedName,
+                    department_name: trimmedName,
                     ...(currentUserName ? { actor_name: currentUserName } : {}),
                 };
 
             const res = await fetch(url, {
                 method,
-                headers,
+                headers: buildHeaders(),
                 body: JSON.stringify(payload),
             });
             const data = await res.json().catch(() => null);
@@ -159,6 +297,25 @@ export function HumanResourcesFormModal({
         }
     };
 
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setErrorMessage('');
+
+        if (isEmployee) {
+            await handleEmployeeSubmit();
+        } else {
+            await handleDeptOrJobSubmit();
+        }
+    };
+
+    const modalTitle = isEmployee
+        ? isEdit
+            ? `Edit Employee (${empno})`
+            : 'Add Employee'
+        : isEdit
+            ? `Edit ${section?.singular || 'Record'} (${code})`
+            : `Add ${section?.singular || 'Record'}`;
+
     return (
         <div
             style={{
@@ -176,7 +333,7 @@ export function HumanResourcesFormModal({
             <div
                 style={{
                     width: '100%',
-                    maxWidth: '440px',
+                    maxWidth: isEmployee ? '520px' : '440px',
                     background: '#FFFFFF',
                     borderRadius: '12px',
                     border: '1px solid #E2E8F0',
@@ -194,7 +351,7 @@ export function HumanResourcesFormModal({
                     }}
                 >
                     <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#0F172A' }}>
-                        {isEdit ? `Edit Human Resources (${deptcode})` : 'Add Human Resources'}
+                        {modalTitle}
                     </h3>
                     <button
                         type="button"
@@ -231,41 +388,168 @@ export function HumanResourcesFormModal({
                         </div>
                     )}
 
-                    <div style={{ marginBottom: '14px' }}>
-                        <label htmlFor="hr-deptcode" style={labelStyle}>
-                            Code
-                        </label>
-                        <input
-                            id="hr-deptcode"
-                            type="text"
-                            maxLength={10}
-                            disabled={isEdit || isSubmitting}
-                            placeholder="e.g. HRD, OPS, ITD"
-                            value={deptcode}
-                            onChange={(e) => setDeptcode(e.target.value.toUpperCase())}
-                            style={{
-                                ...inputStyle,
-                                background: isEdit ? '#F1F5F9' : '#FFFFFF',
-                                color: isEdit ? '#64748B' : '#0F172A',
-                            }}
-                        />
-                    </div>
+                    {isEmployee ? (
+                        <>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+                                <div>
+                                    <label htmlFor="hr-empno" style={labelStyle}>
+                                        Employee No. *
+                                    </label>
+                                    <input
+                                        id="hr-empno"
+                                        type="text"
+                                        maxLength={20}
+                                        disabled={isEdit || isSubmitting}
+                                        placeholder="e.g. EMP-001"
+                                        value={empno}
+                                        onChange={(e) => setEmpno(e.target.value.toUpperCase())}
+                                        style={{
+                                            ...inputStyle,
+                                            background: isEdit ? '#F1F5F9' : '#FFFFFF',
+                                            color: isEdit ? '#64748B' : '#0F172A',
+                                        }}
+                                    />
+                                </div>
 
-                    <div style={{ marginBottom: '20px' }}>
-                        <label htmlFor="hr-deptname" style={labelStyle}>
-                            Name
-                        </label>
-                        <input
-                            id="hr-deptname"
-                            type="text"
-                            maxLength={50}
-                            disabled={isSubmitting}
-                            placeholder="e.g. Human Resources"
-                            value={deptname}
-                            onChange={(e) => setDeptname(e.target.value)}
-                            style={inputStyle}
-                        />
-                    </div>
+                                <div>
+                                    <label htmlFor="hr-emp-gender" style={labelStyle}>
+                                        Gender
+                                    </label>
+                                    <select
+                                        id="hr-emp-gender"
+                                        disabled={isSubmitting}
+                                        value={gender}
+                                        onChange={(e) => setGender(normalizeGenderCode(e.target.value))}
+                                        style={inputStyle}
+                                    >
+                                        <option value="">Select gender</option>
+                                        <option value="M">M (Male)</option>
+                                        <option value="F">F (Female)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+                                <div>
+                                    <label htmlFor="hr-emp-firstname" style={labelStyle}>
+                                        First Name *
+                                    </label>
+                                    <input
+                                        id="hr-emp-firstname"
+                                        type="text"
+                                        maxLength={80}
+                                        disabled={isSubmitting}
+                                        placeholder="e.g. Juan"
+                                        value={firstname}
+                                        onChange={(e) => setFirstname(e.target.value)}
+                                        style={inputStyle}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label htmlFor="hr-emp-lastname" style={labelStyle}>
+                                        Last Name *
+                                    </label>
+                                    <input
+                                        id="hr-emp-lastname"
+                                        type="text"
+                                        maxLength={80}
+                                        disabled={isSubmitting}
+                                        placeholder="e.g. Dela Cruz"
+                                        value={lastname}
+                                        onChange={(e) => setLastname(e.target.value)}
+                                        style={inputStyle}
+                                    />
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '10px' }}>
+                                <div>
+                                    <label htmlFor="hr-emp-birthdate" style={labelStyle}>
+                                        Birth Date
+                                    </label>
+                                    <input
+                                        id="hr-emp-birthdate"
+                                        type="date"
+                                        disabled={isSubmitting}
+                                        value={birthdate}
+                                        onChange={(e) => setBirthdate(e.target.value)}
+                                        style={inputStyle}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label htmlFor="hr-emp-hiredate" style={labelStyle}>
+                                        Hire Date
+                                    </label>
+                                    <input
+                                        id="hr-emp-hiredate"
+                                        type="date"
+                                        disabled={isSubmitting}
+                                        value={hiredate}
+                                        onChange={(e) => setHiredate(e.target.value)}
+                                        style={inputStyle}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label htmlFor="hr-emp-sepdate" style={labelStyle}>
+                                        Sep Date
+                                    </label>
+                                    <input
+                                        id="hr-emp-sepdate"
+                                        type="date"
+                                        disabled={isSubmitting}
+                                        value={sepdate}
+                                        onChange={(e) => setSepdate(e.target.value)}
+                                        style={inputStyle}
+                                    />
+                                </div>
+                            </div>
+
+                            <p style={{ margin: '0 0 18px', fontSize: '0.75rem', color: '#64748B' }}>
+                                Status is automatically derived from Sep Date: populated means <strong>Inactive</strong>, blank means <strong>Active</strong>.
+                            </p>
+                        </>
+                    ) : (
+                        <>
+                            <div style={{ marginBottom: '14px' }}>
+                                <label htmlFor="hr-code" style={labelStyle}>
+                                    {section?.codeLabel || 'Code'}
+                                </label>
+                                <input
+                                    id="hr-code"
+                                    type="text"
+                                    maxLength={10}
+                                    disabled={isEdit || isSubmitting}
+                                    placeholder="e.g. HRD, OPS, ITD"
+                                    value={code}
+                                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                                    style={{
+                                        ...inputStyle,
+                                        background: isEdit ? '#F1F5F9' : '#FFFFFF',
+                                        color: isEdit ? '#64748B' : '#0F172A',
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ marginBottom: '20px' }}>
+                                <label htmlFor="hr-name" style={labelStyle}>
+                                    {section?.nameLabel || 'Name'}
+                                </label>
+                                <input
+                                    id="hr-name"
+                                    type="text"
+                                    maxLength={50}
+                                    disabled={isSubmitting}
+                                    placeholder="e.g. Human Resources"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    style={inputStyle}
+                                />
+                            </div>
+                        </>
+                    )}
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                         <button

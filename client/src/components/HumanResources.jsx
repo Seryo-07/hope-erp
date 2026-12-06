@@ -2,8 +2,15 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { HumanResourcesFormModal } from './HumanResourcesFormModal';
 import { ConfirmActionModal } from './ConfirmActionModal';
 
-const API_BASE_URL = 'http://localhost:5000/api/departments';
+const API_BASE_ROOT = 'http://localhost:5000/api';
+const API_BASE_URL = `${API_BASE_ROOT}/departments`;
 const FALLBACK_APP_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
+
+const HR_SECTIONS = [
+    { id: 'departments', label: 'Departments' },
+    { id: 'jobs', label: 'Jobs' },
+    { id: 'employees', label: 'Employees' },
+];
 
 const navItemStyle = {
     padding: '10px 12px',
@@ -48,6 +55,19 @@ const rowActionBtnStyle = {
     boxSizing: 'border-box',
 };
 
+const formatDateDisplay = (val) => {
+    if (!val) return '—';
+    const str = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+        return str.slice(0, 10);
+    }
+    const parsed = new Date(str);
+    if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toISOString().slice(0, 10);
+    }
+    return str;
+};
+
 const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
     <svg
         width={size}
@@ -90,6 +110,7 @@ const getStoredHopeUser = () => {
         rights: {
             hr: { view: true, create: true, edit: true, delete: true },
             departments: { view: true, create: true, edit: true, delete: true },
+            employees: { view: true, create: true, edit: true, delete: true },
         },
     };
 };
@@ -109,23 +130,14 @@ export default function HumanResources({ onNavigate, currentUser }) {
             ...stored,
             ...currentUser,
             id: resolvedId,
-            full_name:
-                currentUser?.full_name ||
-                stored?.full_name ||
-                'Jose Marie',
-            email:
-                currentUser?.email ||
-                stored?.email ||
-                'superadmin@hope.com',
-            role:
-                currentUser?.role ||
-                stored?.role ||
-                'Superadmin',
-            rights:
-                currentUser?.rights ||
+            full_name: currentUser?.full_name || stored?.full_name || 'Jose Marie',
+            email: currentUser?.email || stored?.email || 'superadmin@hope.com',
+            role: currentUser?.role || stored?.role || 'Superadmin',
+            rights: currentUser?.rights ||
                 stored?.rights || {
                     hr: { view: true, create: true, edit: true, delete: true },
                     departments: { view: true, create: true, edit: true, delete: true },
+                    employees: { view: true, create: true, edit: true, delete: true },
                 },
         };
     }, [currentUser]);
@@ -135,6 +147,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
     const isAdmin = role === 'admin';
 
     const [activeSection, setActiveSection] = useState('departments');
+    const isEmployeeSection = activeSection === 'employees';
 
     const sectionConfig = useMemo(() => {
         if (activeSection === 'jobs') {
@@ -214,57 +227,37 @@ export default function HumanResources({ onNavigate, currentUser }) {
         setApiError('');
 
         try {
-            const res = await fetch(`${API_BASE_URL}?status=All`, {
+            const url = `${sectionConfig.apiUrl}?status=All`;
+            const res = await fetch(url, {
                 headers: getAuthHeaders(),
             });
             const data = await res.json().catch(() => null);
 
             if (!res.ok) {
-                setApiError(data?.error || 'Failed to load Human Resources records from server.');
+                setApiError(data?.error || `Failed to load ${sectionConfig.plural} from server.`);
+                setRecords([]);
                 return;
             }
 
-            if (Array.isArray(data)) {
-                setRecords(data);
-            }
+            setRecords(Array.isArray(data) ? data : []);
         } catch {
-            setApiError('Unable to reach the server while loading Human Resources records.');
+            setApiError(`Unable to reach the server while loading ${sectionConfig.plural}.`);
+            setRecords([]);
         } finally {
             setIsLoading(false);
         }
-    }, [activeSection, canView, sectionConfig.apiUrl, sectionConfig.plural, getAuthHeaders]);
-
-    const fetchEmployees = useCallback(async () => {
-        if (activeSection !== 'employees' || !canView) return;
-        setIsEmployeesLoading(true);
-        setEmployeesError('');
-
-        try {
-            const res = await fetch(`${API_BASE_ROOT}/employees`, {
-                headers: getAuthHeaders(),
-            });
-            const data = await res.json().catch(() => null);
-
-            if (!res.ok) {
-                setEmployeesError(
-                    data?.error || 'Failed to load employees from server.'
-                );
-                setEmployees([]);
-                return;
-            }
-
-            setEmployees(Array.isArray(data) ? data : []);
-        } catch {
-            setEmployeesError('Unable to reach the server while loading employees.');
-            setEmployees([]);
-        } finally {
-            setIsEmployeesLoading(false);
-        }
-    }, [activeSection, canView, getAuthHeaders]);
+    }, [canView, sectionConfig.apiUrl, sectionConfig.plural, getAuthHeaders]);
 
     useEffect(() => {
         fetchRecords();
     }, [fetchRecords]);
+
+    const handleSectionSwitch = (sectionId) => {
+        setActiveSection(sectionId);
+        setSearchQuery('');
+        setActiveTab('Active');
+        setApiError('');
+    };
 
     const handleOpenCreate = () => {
         if (!canCreate) return;
@@ -282,18 +275,22 @@ export default function HumanResources({ onNavigate, currentUser }) {
         setIsFormOpen(true);
     };
 
-    const handleSaveRecord = (savedItem, mode) => {
+    const handleSaveRecord = async (savedItem, mode) => {
         if (mode === 'edit' && !canEdit) return;
         if (mode !== 'edit' && !canCreate) return;
 
         setApiError('');
+        const itemKey = savedItem?.empno ?? savedItem?.id;
+
         if (mode === 'edit') {
             setRecords((prev) =>
-                prev.map((r) => (r.id === savedItem.id ? savedItem : r))
+                prev.map((r) => ((r.empno ?? r.id) === itemKey ? savedItem : r))
             );
-        } else {
+        } else if (savedItem) {
             setRecords((prev) => [...prev, savedItem]);
         }
+
+        await fetchRecords();
     };
 
     const openSoftDeleteModal = (item) => {
@@ -323,10 +320,14 @@ export default function HumanResources({ onNavigate, currentUser }) {
         setIsActionLoading(true);
         const isDelete = actionType === 'delete';
         const endpoint = isDelete ? 'deactivate' : 'restore';
+        const recordId = record.empno ?? record.id;
 
         try {
+            const baseEndpoint = isEmployeeSection
+                ? `${API_BASE_ROOT}/employees`
+                : API_BASE_URL;
             const res = await fetch(
-                `${API_BASE_URL}/${encodeURIComponent(record.id)}/${endpoint}`,
+                `${baseEndpoint}/${encodeURIComponent(recordId)}/${endpoint}`,
                 {
                     method: 'PATCH',
                     headers: getAuthHeaders(),
@@ -348,7 +349,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
             }
 
             setRecords((prev) =>
-                prev.map((r) => (r.id === record.id ? (data?.id ? data : r) : r))
+                prev.map((r) => ((r.empno ?? r.id) === recordId ? (data?.id || data?.empno ? data : r) : r))
             );
             setConfirmModal({
                 isOpen: false,
@@ -356,6 +357,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 record: null,
                 errorMessage: '',
             });
+            await fetchRecords();
         } catch {
             setConfirmModal((prev) => ({
                 ...prev,
@@ -376,11 +378,22 @@ export default function HumanResources({ onNavigate, currentUser }) {
             r.status?.toLowerCase() === activeTab.toLowerCase();
 
         const q = searchQuery.toLowerCase();
-        const codeValue = String(r[sectionConfig.codeField] || r.code || r.id || '');
-        const nameValue = String(r[sectionConfig.nameField] || r.name || r.description || '');
+        const codeValue = String(r[sectionConfig.codeField] || r.empno || r.code || r.id || '');
+        const nameValue = String(
+            r[sectionConfig.nameField] ||
+            r.full_name ||
+            r.name ||
+            r.description ||
+            `${r.firstname || ''} ${r.lastname || ''}`.trim()
+        );
         const matchesSearch =
             codeValue.toLowerCase().includes(q) ||
             nameValue.toLowerCase().includes(q) ||
+            String(r.lastname || '').toLowerCase().includes(q) ||
+            String(r.firstname || '').toLowerCase().includes(q) ||
+            String(r.gender || '').toLowerCase().includes(q) ||
+            String(r.hiredate || '').toLowerCase().includes(q) ||
+            String(r.sepdate || '').toLowerCase().includes(q) ||
             String(r.status || '').toLowerCase().includes(q);
 
         return matchesTab && matchesSearch;
@@ -402,6 +415,18 @@ export default function HumanResources({ onNavigate, currentUser }) {
     };
 
     const avatarColors = getAvatarStyle();
+    const hasActionsCol = canEdit || canDelete;
+    const emptyColSpan = isEmployeeSection
+        ? hasActionsCol ? 9 : 8
+        : hasActionsCol ? 5 : 4;
+
+    const isDeleteAction = confirmModal.actionType === 'delete';
+    const targetRecord = confirmModal.record;
+    const recordLabel = targetRecord
+        ? isEmployeeSection
+            ? `${targetRecord.empno || targetRecord.id} — ${targetRecord.full_name || `${targetRecord.firstname || ''} ${targetRecord.lastname || ''}`.trim()}`
+            : `${targetRecord.id} — ${targetRecord.name || targetRecord.description || ''}`
+        : sectionConfig.singular;
 
     return (
         <div
@@ -766,7 +791,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                 }}
                             >
                                 <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0F172A', margin: 0, letterSpacing: '-0.3px' }}>
-                                    Human Resources Management
+                                    Human Resources Management — {sectionConfig.heading}
                                 </h1>
 
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -892,18 +917,33 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                             borderBottom: '1px solid #E2E8F0',
                                         }}
                                     >
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>CODE</th>
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>NAME</th>
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>STATUS</th>
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>STAMP</th>
-                                        {(canEdit || canDelete) && <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>ACTIONS</th>}
+                                        {isEmployeeSection ? (
+                                            <>
+                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>EMP NO</th>
+                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>LAST NAME</th>
+                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>FIRST NAME</th>
+                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>GENDER</th>
+                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>BIRTHDATE</th>
+                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>HIREDATE</th>
+                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>SEPDATE</th>
+                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>STATUS</th>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>CODE</th>
+                                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>NAME</th>
+                                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>STATUS</th>
+                                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>STAMP</th>
+                                            </>
+                                        )}
+                                        {hasActionsCol && <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>ACTIONS</th>}
                                     </tr>
                                     </thead>
                                     <tbody>
                                     {isLoading ? (
                                         <tr>
                                             <td
-                                                colSpan={(canEdit || canDelete) ? 5 : 4}
+                                                colSpan={emptyColSpan}
                                                 style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}
                                             >
                                                 Loading records...
@@ -912,7 +952,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                     ) : filteredRecords.length === 0 ? (
                                         <tr>
                                             <td
-                                                colSpan={(canEdit || canDelete) ? 5 : 4}
+                                                colSpan={emptyColSpan}
                                                 style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}
                                             >
                                                 No records found.
@@ -921,40 +961,97 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                     ) : (
                                         filteredRecords.map((item, index) => {
                                             const isInactive = item.status?.toLowerCase() === 'inactive';
+                                            const displayCode =
+                                                item[sectionConfig.codeField] ||
+                                                item.empno ||
+                                                item.code ||
+                                                item.id;
+                                            const displayName =
+                                                item[sectionConfig.nameField] ||
+                                                item.full_name ||
+                                                item.name ||
+                                                item.description ||
+                                                `${item.firstname || ''} ${item.lastname || ''}`.trim();
+                                            const rowKey = item.empno ?? item.id ?? index;
+
                                             return (
                                                 <tr
-                                                    key={`${item.id}-${index}`}
+                                                    key={`${rowKey}-${index}`}
                                                     style={{
                                                         borderBottom: '1px solid #F1F5F9',
                                                         background: isInactive ? '#FAFAFA' : '#FFFFFF',
                                                     }}
                                                 >
-                                                    <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                                        {item.id}
-                                                    </td>
-                                                    <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                                                        {item.name}
-                                                    </td>
-                                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                        <span
-                                                            style={{
-                                                                background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                                color: isInactive ? '#B91C1C' : '#15803D',
-                                                                padding: '3px 10px',
-                                                                borderRadius: '999px',
-                                                                fontSize: '0.72rem',
-                                                                fontWeight: 700,
-                                                                display: 'inline-block',
-                                                            }}
-                                                        >
-                                                            {item.status}
-                                                        </span>
-                                                    </td>
-                                                    <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '240px', lineHeight: 1.4 }}>
-                                                        {item.stamp}
-                                                    </td>
-                                                    {(canEdit || canDelete) && (
-                                                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
+                                                    {isEmployeeSection ? (
+                                                        <>
+                                                            <td style={{ padding: '14px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                                                {item.empno || displayCode}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                                                {item.lastname || '—'}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                                                {item.firstname || '—'}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                                {item.gender || '—'}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                                {formatDateDisplay(item.birthdate)}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                                {formatDateDisplay(item.hiredate)}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                                {formatDateDisplay(item.sepdate)}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
+                                                                    <span
+                                                                        style={{
+                                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                            color: isInactive ? '#B91C1C' : '#15803D',
+                                                                            padding: '3px 10px',
+                                                                            borderRadius: '999px',
+                                                                            fontSize: '0.72rem',
+                                                                            fontWeight: 700,
+                                                                            display: 'inline-block',
+                                                                        }}
+                                                                    >
+                                                                        {item.status}
+                                                                    </span>
+                                                            </td>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                                                {displayCode}
+                                                            </td>
+                                                            <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                                                {displayName}
+                                                            </td>
+                                                            <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
+                                                                    <span
+                                                                        style={{
+                                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                            color: isInactive ? '#B91C1C' : '#15803D',
+                                                                            padding: '3px 10px',
+                                                                            borderRadius: '999px',
+                                                                            fontSize: '0.72rem',
+                                                                            fontWeight: 700,
+                                                                            display: 'inline-block',
+                                                                        }}
+                                                                    >
+                                                                        {item.status}
+                                                                    </span>
+                                                            </td>
+                                                            <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '240px', lineHeight: 1.4 }}>
+                                                                {item.stamp}
+                                                            </td>
+                                                        </>
+                                                    )}
+
+                                                    {hasActionsCol && (
+                                                        <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
                                                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                                                 {canEdit && !isInactive && (
                                                                     <button type="button" onClick={() => handleOpenEdit(item)} style={rowActionBtnStyle}>
@@ -1007,24 +1104,38 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 mode={formMode}
                 section={sectionConfig}
                 initialData={editingRecord}
+                authHeaders={getAuthHeaders()}
+                currentUserName={loggedInUser.full_name}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveRecord}
             />
 
             <ConfirmActionModal
                 isOpen={confirmModal.isOpen}
-                actionType={confirmModal.actionType}
-                section={sectionConfig}
-                record={confirmModal.record}
+                title={
+                    isDeleteAction
+                        ? `Deactivate ${sectionConfig.singular}`
+                        : `Restore ${sectionConfig.singular}`
+                }
+                message={
+                    isDeleteAction
+                        ? `Are you sure you want to mark ${recordLabel} as Inactive? This will set its separation date and mark it as inactive.`
+                        : `Are you sure you want to restore ${recordLabel} back to Active status?`
+                }
+                confirmLabel={isDeleteAction ? 'Delete' : 'Restore'}
+                cancelLabel="Cancel"
+                variant={isDeleteAction ? 'danger' : 'success'}
+                isSubmitting={isActionLoading}
                 errorMessage={confirmModal.errorMessage}
-                onClose={() =>
+                onClose={() => {
+                    if (isActionLoading) return;
                     setConfirmModal({
                         isOpen: false,
                         actionType: 'delete',
                         record: null,
                         errorMessage: '',
-                    })
-                }
+                    });
+                }}
                 onConfirm={handleConfirmStatusAction}
             />
         </div>
