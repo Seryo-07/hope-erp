@@ -46,6 +46,7 @@ export function EmployeeProfileModal({
                                          isOpen,
                                          employee = null,
                                          authHeaders = {},
+                                         currentUserRole = '',
                                          canEditHistory = true,
                                          onClose,
                                          onOpenJobHistory,
@@ -56,6 +57,15 @@ export function EmployeeProfileModal({
         `${employee?.firstname || ''} ${employee?.lastname || ''}`.trim() ||
         empno;
     const isInactive = String(employee?.status || '').toLowerCase() === 'inactive';
+
+    const normalizedRole = String(
+        currentUserRole || authHeaders?.['x-user-role'] || authHeaders?.['X-User-Role'] || ''
+    )
+        .trim()
+        .toUpperCase();
+    const isAdmin = normalizedRole === 'ADMIN';
+    const canViewJobHistory = !isAdmin;
+    const effectiveCanEditHistory = Boolean(canEditHistory) && !isAdmin;
 
     const [historyRows, setHistoryRows] = useState([]);
     const [jobs, setJobs] = useState([]);
@@ -90,47 +100,60 @@ export function EmployeeProfileModal({
         setErrorMsg('');
 
         try {
-            const params = new URLSearchParams({
-                empno,
-                status: 'All',
-            });
-
-            const [histRes, jobsRes, deptsRes] = await Promise.all([
-                fetch(`${API_JOB_HISTORY_URL}?${params.toString()}`, { headers: authHeaders }),
+            const requests = [
                 fetch(`${API_JOBS_URL}?status=All`, { headers: authHeaders }),
                 fetch(`${API_DEPARTMENTS_URL}?status=All`, { headers: authHeaders }),
-            ]);
+            ];
 
-            const histData = await histRes.json().catch(() => null);
-            if (!histRes.ok) {
-                setErrorMsg(histData?.error || 'Failed to load employee job timeline.');
-                setHistoryRows([]);
-            } else {
-                const list = Array.isArray(histData) ? [...histData] : [];
-                list.sort((a, b) => {
-                    const dateA = formatDateValue(a.effdate);
-                    const dateB = formatDateValue(b.effdate);
-                    if (dateA !== dateB) return dateB.localeCompare(dateA);
-                    return String(a.jobcode || '').localeCompare(String(b.jobcode || ''));
+            if (canViewJobHistory) {
+                const params = new URLSearchParams({
+                    empno,
+                    status: 'All',
                 });
-                setHistoryRows(list);
+                requests.unshift(fetch(`${API_JOB_HISTORY_URL}?${params.toString()}`, { headers: authHeaders }));
+            } else {
+                setHistoryRows([]);
             }
 
-            if (jobsRes.ok) {
+            const responses = await Promise.all(requests);
+            const [histRes, jobsRes, deptsRes] = canViewJobHistory
+                ? responses
+                : [null, responses[0], responses[1]];
+
+            if (histRes) {
+                const histData = await histRes.json().catch(() => null);
+                if (!histRes.ok) {
+                    setErrorMsg(histData?.error || 'Failed to load employee job timeline.');
+                    setHistoryRows([]);
+                } else {
+                    const list = Array.isArray(histData) ? [...histData] : [];
+                    list.sort((a, b) => {
+                        const dateA = formatDateValue(a.effdate);
+                        const dateB = formatDateValue(b.effdate);
+                        if (dateA !== dateB) return dateB.localeCompare(dateA);
+                        return String(a.jobcode || '').localeCompare(String(b.jobcode || ''));
+                    });
+                    setHistoryRows(list);
+                }
+            }
+
+            if (jobsRes?.ok) {
                 const jobsData = await jobsRes.json().catch(() => []);
                 setJobs(Array.isArray(jobsData) ? jobsData : []);
             }
-            if (deptsRes.ok) {
+            if (deptsRes?.ok) {
                 const deptsData = await deptsRes.json().catch(() => []);
                 setDepartments(Array.isArray(deptsData) ? deptsData : []);
             }
         } catch {
-            setErrorMsg('Unable to reach server while loading employee profile.');
-            setHistoryRows([]);
+            if (canViewJobHistory) {
+                setErrorMsg('Unable to reach server while loading employee profile.');
+                setHistoryRows([]);
+            }
         } finally {
             setIsLoading(false);
         }
-    }, [isOpen, empno, authHeaders]);
+    }, [isOpen, empno, authHeaders, canViewJobHistory]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -261,13 +284,13 @@ export function EmployeeProfileModal({
                                 </span>
                             </div>
                             <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#64748B' }}>
-                                Employee Profile &amp; Career Job Timeline
+                                Employee Profile{canViewJobHistory ? ' & Career Job Timeline' : ''}
                             </p>
                         </div>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                        {canEditHistory && typeof onOpenJobHistory === 'function' && (
+                        {effectiveCanEditHistory && typeof onOpenJobHistory === 'function' && (
                             <button
                                 type="button"
                                 onClick={() => onOpenJobHistory(employee)}
@@ -316,7 +339,7 @@ export function EmployeeProfileModal({
                             border: '1px solid #E2E8F0',
                             borderRadius: '14px',
                             padding: '16px 20px',
-                            marginBottom: '22px',
+                            marginBottom: canViewJobHistory ? '22px' : '0',
                         }}
                     >
                         <div
@@ -374,196 +397,204 @@ export function EmployeeProfileModal({
                                 </div>
                             </div>
 
-                            <div>
-                                <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 600 }}>Latest Active Role</div>
-                                <div style={{ fontSize: '0.84rem', color: '#0F172A', fontWeight: 700, marginTop: '2px' }}>
-                                    {latestJobLabel}
+                            {canViewJobHistory && (
+                                <div>
+                                    <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 600 }}>Latest Active Role</div>
+                                    <div style={{ fontSize: '0.84rem', color: '#0F172A', fontWeight: 700, marginTop: '2px' }}>
+                                        {latestJobLabel}
+                                    </div>
+                                    <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: '1px' }}>
+                                        {latestActive
+                                            ? `${latestDeptLabel} • ${formatSalaryValue(latestActive.salary)}`
+                                            : 'No active history'}
+                                    </div>
                                 </div>
-                                <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: '1px' }}>
-                                    {latestActive ? `${latestDeptLabel} • ${formatSalaryValue(latestActive.salary)}` : 'No active history'}
-                                </div>
-                            </div>
+                            )}
                         </div>
                     </div>
 
-                    {/* Timeline Header & Filter */}
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '12px',
-                            flexWrap: 'wrap',
-                            marginBottom: '14px',
-                        }}
-                    >
-                        <div>
-                            <h4 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#0F172A' }}>
-                                Job Timeline
-                            </h4>
-                            <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: '#64748B' }}>
-                                Ordered from most recent effective date to earliest.
-                            </p>
-                        </div>
+                    {canViewJobHistory && (
+                        <>
+                            {/* Timeline Header & Filter */}
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '12px',
+                                    flexWrap: 'wrap',
+                                    marginBottom: '14px',
+                                }}
+                            >
+                                <div>
+                                    <h4 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#0F172A' }}>
+                                        Job Timeline
+                                    </h4>
+                                    <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: '#64748B' }}>
+                                        Ordered from most recent effective date to earliest.
+                                    </p>
+                                </div>
 
-                        <div
-                            style={{
-                                display: 'inline-flex',
-                                background: '#F1F5F9',
-                                padding: '3px',
-                                borderRadius: '9px',
-                                border: '1px solid #E2E8F0',
-                                gap: '2px',
-                            }}
-                        >
-                            {[
-                                { key: 'Active', label: `Active (${activeTimeline.length})` },
-                                { key: 'Inactive', label: `Inactive (${historyRows.length - activeTimeline.length})` },
-                                { key: 'All', label: `All (${historyRows.length})` },
-                            ].map((tab) => {
-                                const selected = statusFilter === tab.key;
-                                return (
-                                    <button
-                                        key={tab.key}
-                                        type="button"
-                                        onClick={() => setStatusFilter(tab.key)}
-                                        style={{
-                                            padding: '5px 12px',
-                                            borderRadius: '7px',
-                                            border: selected ? '1px solid #E2E8F0' : '1px solid transparent',
-                                            fontFamily: 'inherit',
-                                            fontSize: '0.75rem',
-                                            fontWeight: selected ? 700 : 600,
-                                            background: selected ? '#FFFFFF' : 'transparent',
-                                            color: selected ? '#0F172A' : '#64748B',
-                                            cursor: 'pointer',
-                                        }}
-                                    >
-                                        {tab.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    {errorMsg && (
-                        <div
-                            style={{
-                                background: '#FEF2F2',
-                                border: '1px solid #FECACA',
-                                color: '#991B1B',
-                                padding: '10px 14px',
-                                borderRadius: '10px',
-                                fontSize: '0.78rem',
-                                fontWeight: 600,
-                                marginBottom: '14px',
-                            }}
-                        >
-                            {errorMsg}
-                        </div>
-                    )}
-
-                    {/* Timeline List */}
-                    {isLoading ? (
-                        <div
-                            style={{
-                                padding: '28px',
-                                textAlign: 'center',
-                                color: '#64748B',
-                                border: '1px solid #E2E8F0',
-                                borderRadius: '12px',
-                                fontSize: '0.82rem',
-                            }}
-                        >
-                            Loading job timeline...
-                        </div>
-                    ) : visibleTimeline.length === 0 ? (
-                        <div
-                            style={{
-                                padding: '28px',
-                                textAlign: 'center',
-                                color: '#64748B',
-                                border: '1px solid #E2E8F0',
-                                borderRadius: '12px',
-                                fontSize: '0.82rem',
-                            }}
-                        >
-                            No job history records in this view.
-                        </div>
-                    ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                            {visibleTimeline.map((item, idx) => {
-                                const codeJob = String(item.jobcode || '').toUpperCase();
-                                const codeDept = String(item.deptcode || '').toUpperCase();
-                                const jobText = jobMap.get(codeJob) ? `${codeJob} — ${jobMap.get(codeJob)}` : codeJob;
-                                const deptText = deptMap.get(codeDept) ? `${codeDept} — ${deptMap.get(codeDept)}` : codeDept;
-                                const itemDeleted = Boolean(item.is_deleted);
-
-                                return (
-                                    <div
-                                        key={item.id || `${codeJob}-${item.effdate}-${idx}`}
-                                        style={{
-                                            display: 'grid',
-                                            gridTemplateColumns: '128px 1fr',
-                                            gap: '16px',
-                                            padding: '14px 16px',
-                                            borderRadius: '12px',
-                                            border: '1px solid #E2E8F0',
-                                            background: itemDeleted ? '#F8FAFC' : '#FFFFFF',
-                                            alignItems: 'start',
-                                        }}
-                                    >
-                                        <div>
-                                            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0F172A' }}>
-                                                {formatDateValue(item.effdate)}
-                                            </div>
-                                            <div style={{ marginTop: '6px' }}>
-                                                <span
-                                                    style={{
-                                                        background: itemDeleted ? '#FEF2F2' : '#ECFDF5',
-                                                        color: itemDeleted ? '#B91C1C' : '#059669',
-                                                        border: `1px solid ${itemDeleted ? '#FECACA' : '#A7F3D0'}`,
-                                                        padding: '2px 8px',
-                                                        borderRadius: '999px',
-                                                        fontSize: '0.68rem',
-                                                        fontWeight: 700,
-                                                    }}
-                                                >
-                                                    {itemDeleted ? 'Inactive' : 'Active'}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div style={{ minWidth: 0 }}>
-                                            <div
+                                <div
+                                    style={{
+                                        display: 'inline-flex',
+                                        background: '#F1F5F9',
+                                        padding: '3px',
+                                        borderRadius: '9px',
+                                        border: '1px solid #E2E8F0',
+                                        gap: '2px',
+                                    }}
+                                >
+                                    {[
+                                        { key: 'Active', label: `Active (${activeTimeline.length})` },
+                                        { key: 'Inactive', label: `Inactive (${historyRows.length - activeTimeline.length})` },
+                                        { key: 'All', label: `All (${historyRows.length})` },
+                                    ].map((tab) => {
+                                        const selected = statusFilter === tab.key;
+                                        return (
+                                            <button
+                                                key={tab.key}
+                                                type="button"
+                                                onClick={() => setStatusFilter(tab.key)}
                                                 style={{
-                                                    display: 'flex',
-                                                    justifyContent: 'space-between',
-                                                    alignItems: 'baseline',
-                                                    gap: '12px',
-                                                    flexWrap: 'wrap',
+                                                    padding: '5px 12px',
+                                                    borderRadius: '7px',
+                                                    border: selected ? '1px solid #E2E8F0' : '1px solid transparent',
+                                                    fontFamily: 'inherit',
+                                                    fontSize: '0.75rem',
+                                                    fontWeight: selected ? 700 : 600,
+                                                    background: selected ? '#FFFFFF' : 'transparent',
+                                                    color: selected ? '#0F172A' : '#64748B',
+                                                    cursor: 'pointer',
                                                 }}
                                             >
-                                                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0F172A' }}>
-                                                    {jobText}
-                                                </div>
-                                                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#1E3A8A' }}>
-                                                    {formatSalaryValue(item.salary)}
-                                                </div>
-                                            </div>
+                                                {tab.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
 
-                                            <div style={{ fontSize: '0.8rem', color: '#334155', marginTop: '4px' }}>
-                                                Department: <strong>{deptText}</strong>
-                                            </div>
+                            {errorMsg && (
+                                <div
+                                    style={{
+                                        background: '#FEF2F2',
+                                        border: '1px solid #FECACA',
+                                        color: '#991B1B',
+                                        padding: '10px 14px',
+                                        borderRadius: '10px',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        marginBottom: '14px',
+                                    }}
+                                >
+                                    {errorMsg}
+                                </div>
+                            )}
 
-                                            <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '6px' }}>
-                                                Stamp: {item.stamp || '—'}
+                            {/* Timeline List */}
+                            {isLoading ? (
+                                <div
+                                    style={{
+                                        padding: '28px',
+                                        textAlign: 'center',
+                                        color: '#64748B',
+                                        border: '1px solid #E2E8F0',
+                                        borderRadius: '12px',
+                                        fontSize: '0.82rem',
+                                    }}
+                                >
+                                    Loading job timeline...
+                                </div>
+                            ) : visibleTimeline.length === 0 ? (
+                                <div
+                                    style={{
+                                        padding: '28px',
+                                        textAlign: 'center',
+                                        color: '#64748B',
+                                        border: '1px solid #E2E8F0',
+                                        borderRadius: '12px',
+                                        fontSize: '0.82rem',
+                                    }}
+                                >
+                                    No job history records in this view.
+                                </div>
+                            ) : (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                    {visibleTimeline.map((item, idx) => {
+                                        const codeJob = String(item.jobcode || '').toUpperCase();
+                                        const codeDept = String(item.deptcode || '').toUpperCase();
+                                        const jobText = jobMap.get(codeJob) ? `${codeJob} — ${jobMap.get(codeJob)}` : codeJob;
+                                        const deptText = deptMap.get(codeDept) ? `${codeDept} — ${deptMap.get(codeDept)}` : codeDept;
+                                        const itemDeleted = Boolean(item.is_deleted);
+
+                                        return (
+                                            <div
+                                                key={item.id || `${codeJob}-${item.effdate}-${idx}`}
+                                                style={{
+                                                    display: 'grid',
+                                                    gridTemplateColumns: '128px 1fr',
+                                                    gap: '16px',
+                                                    padding: '14px 16px',
+                                                    borderRadius: '12px',
+                                                    border: '1px solid #E2E8F0',
+                                                    background: itemDeleted ? '#F8FAFC' : '#FFFFFF',
+                                                    alignItems: 'start',
+                                                }}
+                                            >
+                                                <div>
+                                                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0F172A' }}>
+                                                        {formatDateValue(item.effdate)}
+                                                    </div>
+                                                    <div style={{ marginTop: '6px' }}>
+                                                        <span
+                                                            style={{
+                                                                background: itemDeleted ? '#FEF2F2' : '#ECFDF5',
+                                                                color: itemDeleted ? '#B91C1C' : '#059669',
+                                                                border: `1px solid ${itemDeleted ? '#FECACA' : '#A7F3D0'}`,
+                                                                padding: '2px 8px',
+                                                                borderRadius: '999px',
+                                                                fontSize: '0.68rem',
+                                                                fontWeight: 700,
+                                                            }}
+                                                        >
+                                                            {itemDeleted ? 'Inactive' : 'Active'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div
+                                                        style={{
+                                                            display: 'flex',
+                                                            justifyContent: 'space-between',
+                                                            alignItems: 'baseline',
+                                                            gap: '12px',
+                                                            flexWrap: 'wrap',
+                                                        }}
+                                                    >
+                                                        <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0F172A' }}>
+                                                            {jobText}
+                                                        </div>
+                                                        <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#1E3A8A' }}>
+                                                            {formatSalaryValue(item.salary)}
+                                                        </div>
+                                                    </div>
+
+                                                    <div style={{ fontSize: '0.8rem', color: '#334155', marginTop: '4px' }}>
+                                                        Department: <strong>{deptText}</strong>
+                                                    </div>
+
+                                                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '6px' }}>
+                                                        Stamp: {item.stamp || '—'}
+                                                    </div>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </>
                     )}
                 </div>
             </div>

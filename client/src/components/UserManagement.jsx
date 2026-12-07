@@ -73,33 +73,34 @@ export default function UserManagement({ onNavigate, currentUser }) {
 
     const loggedInUser = {
         full_name: resolvedName,
-        email: currentUser?.email || 'superadmin@hope.com',
+        email: currentUser?.email || (rawRole === 'superadmin' ? 'superadmin@hope.com' : 'admin@hope.com'),
         role: currentUser?.role || 'Admin',
     };
 
     const isSuperadmin = loggedInUser.role?.toLowerCase() === 'superadmin';
 
-    const [users, setUsers] = useState([
-        { id: '1', full_name: 'Juan Dela Cruz', email: 'admin@hope.com', role: 'Superadmin', status: 'Active' },
-        { id: '2', full_name: 'Maria Clara', email: 'superadmin@hope.com', role: 'Admin', status: 'Active' },
-        { id: '3', full_name: 'Jose Marie', email: 'josemarie@hope.com', role: 'User', status: 'Active' },
-        { id: '4', full_name: 'Lisa Kim', email: 'lisakim@hope.com', role: 'User', status: 'Pending' },
-    ]);
-
+    const [users, setUsers] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [selectedUser, setSelectedUser] = useState(null);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [rightsUser, setRightsUser] = useState(null);
     const [isRightsModalOpen, setIsRightsModalOpen] = useState(false);
 
     const fetchUsers = async () => {
+        setIsLoading(true);
         try {
             const res = await fetch('http://localhost:5000/api/auth/users');
             if (res.ok) {
                 const data = await res.json();
-                if (data && data.length > 0) setUsers(data);
+                setUsers(Array.isArray(data) ? data : []);
+            } else {
+                setUsers([]);
             }
         } catch (err) {
-            console.log('Using default UI state for demo.');
+            console.error('Failed to fetch users:', err);
+            setUsers([]);
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -109,21 +110,26 @@ export default function UserManagement({ onNavigate, currentUser }) {
 
     const handleApprove = async (id) => {
         try {
-            await fetch(`http://localhost:5000/api/auth/users/${id}/approve`, { method: 'PATCH' });
-            setUsers(users.map(u => u.id === id ? { ...u, status: 'Active' } : u));
+            const res = await fetch(`http://localhost:5000/api/auth/users/${id}/approve`, { method: 'PATCH' });
+            if (res.ok) {
+                setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status: 'active' } : u)));
+            }
         } catch (err) {
-            setUsers(users.map(u => u.id === id ? { ...u, status: 'Active' } : u));
+            console.error('Failed to approve user:', err);
         }
     };
 
     const handleBlockToggle = async (user) => {
-        const newStatus = user.status === 'Active' ? 'Blocked' : 'Active';
-        const endpoint = newStatus === 'Blocked' ? 'block' : 'approve';
+        const isCurrentlyBlocked = user.status?.toLowerCase() === 'blocked';
+        const nextStatus = isCurrentlyBlocked ? 'active' : 'blocked';
+        const endpoint = isCurrentlyBlocked ? 'approve' : 'block';
         try {
-            await fetch(`http://localhost:5000/api/auth/users/${user.id}/${endpoint}`, { method: 'PATCH' });
-            setUsers(users.map(u => u.id === user.id ? { ...u, status: newStatus } : u));
+            const res = await fetch(`http://localhost:5000/api/auth/users/${user.id}/${endpoint}`, { method: 'PATCH' });
+            if (res.ok) {
+                setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, status: nextStatus } : u)));
+            }
         } catch (err) {
-            setUsers(users.map(u => u.id === user.id ? { ...u, status: newStatus } : u));
+            console.error('Failed to toggle block status:', err);
         }
     };
 
@@ -138,11 +144,11 @@ export default function UserManagement({ onNavigate, currentUser }) {
     };
 
     const handleUserUpdated = (updatedUser) => {
-        setUsers(users.map(u => u.id === updatedUser.id ? updatedUser : u));
+        setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
     };
 
     const handleRightsSaved = (userId, updatedRights) => {
-        setUsers(users.map(u => u.id === userId ? { ...u, rights: updatedRights } : u));
+        setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, rights: updatedRights } : u)));
     };
 
     const getInitials = (name) => {
@@ -153,7 +159,8 @@ export default function UserManagement({ onNavigate, currentUser }) {
     };
 
     const getRoleBadge = (role) => {
-        const isUser = role?.toLowerCase() === 'user';
+        const normalizedRole = role?.toLowerCase();
+        const isUser = normalizedRole === 'user';
         return (
             <span style={{
                 background: isUser ? '#BBF7D0' : '#FEF08A',
@@ -171,8 +178,9 @@ export default function UserManagement({ onNavigate, currentUser }) {
     };
 
     const getStatusBadge = (status) => {
-        const isPending = status?.toUpperCase() === 'PENDING';
-        const isBlocked = status?.toUpperCase() === 'BLOCKED';
+        const normalizedStatus = status?.toUpperCase();
+        const isPending = normalizedStatus === 'PENDING';
+        const isBlocked = normalizedStatus === 'BLOCKED';
         return (
             <span style={{
                 background: isBlocked ? '#FEE2E2' : isPending ? '#FEF08A' : '#BBF7D0',
@@ -189,12 +197,27 @@ export default function UserManagement({ onNavigate, currentUser }) {
         );
     };
 
+    const isSelfAccount = (targetUser) => {
+        if (currentUser?.id && targetUser?.id) {
+            return String(currentUser.id) === String(targetUser.id);
+        }
+        return Boolean(
+            loggedInUser.email &&
+            targetUser?.email &&
+            loggedInUser.email.toLowerCase() === targetUser.email.toLowerCase()
+        );
+    };
+
     const renderRowActions = (targetUser) => {
-        if (!isSuperadmin && (targetUser.role === 'Superadmin' || targetUser.role === 'Admin')) {
+        const targetRole = targetUser.role?.toLowerCase();
+        const targetStatus = targetUser.status?.toUpperCase();
+        const isSelf = isSelfAccount(targetUser);
+
+        if (!isSuperadmin && (targetRole === 'superadmin' || targetRole === 'admin')) {
             return <span style={{ color: '#CBD5E1', fontWeight: 600, letterSpacing: '2px' }}>──────</span>;
         }
 
-        if (targetUser.status?.toUpperCase() === 'PENDING') {
+        if (targetStatus === 'PENDING') {
             return (
                 <>
                     <button type="button" onClick={() => handleApprove(targetUser.id)} style={actionBtnStyle}>APPROVE</button>
@@ -205,15 +228,22 @@ export default function UserManagement({ onNavigate, currentUser }) {
             );
         }
 
+        const canBlockTarget =
+            !isSelf &&
+            (targetRole === 'user' || (isSuperadmin && targetRole === 'admin'));
+
+        const canEditRightsTarget =
+            targetRole === 'user' || (isSuperadmin && targetRole === 'admin');
+
         return (
             <>
-                {targetUser.role !== 'Admin' && (
+                {canBlockTarget && (
                     <button type="button" onClick={() => handleBlockToggle(targetUser)} style={actionBtnStyle}>
-                        {targetUser.status === 'Blocked' ? 'UNBLOCK' : 'BLOCK'}
+                        {targetStatus === 'BLOCKED' ? 'UNBLOCK' : 'BLOCK'}
                     </button>
                 )}
                 <button type="button" onClick={() => handleEditClick(targetUser)} style={actionBtnStyle}>EDIT</button>
-                {targetUser.role === 'User' && (
+                {canEditRightsTarget && (
                     <button type="button" onClick={() => handleRightsClick(targetUser)} style={actionBtnStyle}>RIGHTS</button>
                 )}
             </>
@@ -388,19 +418,33 @@ export default function UserManagement({ onNavigate, currentUser }) {
                             </tr>
                             </thead>
                             <tbody>
-                            {users.map((u) => (
-                                <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                    <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>{u.full_name}</td>
-                                    <td style={{ padding: '16px 20px', color: '#475569', whiteSpace: 'nowrap' }}>{u.email}</td>
-                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{getRoleBadge(u.role)}</td>
-                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{getStatusBadge(u.status)}</td>
-                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                            {renderRowActions(u)}
-                                        </div>
+                            {isLoading ? (
+                                <tr>
+                                    <td colSpan={5} style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}>
+                                        Loading users...
                                     </td>
                                 </tr>
-                            ))}
+                            ) : users.length === 0 ? (
+                                <tr>
+                                    <td colSpan={5} style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}>
+                                        No users found in database.
+                                    </td>
+                                </tr>
+                            ) : (
+                                users.map((u) => (
+                                    <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                        <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>{u.full_name}</td>
+                                        <td style={{ padding: '16px 20px', color: '#475569', whiteSpace: 'nowrap' }}>{u.email}</td>
+                                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{getRoleBadge(u.role)}</td>
+                                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{getStatusBadge(u.status)}</td>
+                                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
+                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                {renderRowActions(u)}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
                             </tbody>
                         </table>
                     </div>

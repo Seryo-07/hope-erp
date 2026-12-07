@@ -6,6 +6,23 @@ const checkPermission = require('../middleware/checkPermission');
 // Palitan kung iba ang exact module name sa `public.module` (hal. 'Job' o 'Jobs')
 const MODULE_NAME = 'Job';
 
+const getRequestRole = (req) =>
+    String(
+        req.user?.role ||
+        req.headers['x-user-role'] ||
+        req.headers['x-role'] ||
+        ''
+    )
+        .trim()
+        .toUpperCase();
+
+const blockAdminFromJobHistory = (req, res, next) => {
+    if (getRequestRole(req) === 'ADMIN') {
+        return res.status(403).json({ error: 'Admin role is not allowed to view or manage job history.' });
+    }
+    return next();
+};
+
 const normalizeJobCode = (rawCode) =>
     String(rawCode || '')
         .trim()
@@ -264,5 +281,8 @@ router.patch('/:id/restore', checkPermission(MODULE_NAME, 'can_edit'), async (re
         return res.status(500).json({ error: err.message || 'Server error while restoring job.' });
     }
 });
+
+// Kung may job-history route ka na naka-mount dito o sa hiwalay na router, gamitin ang `blockAdminFromJobHistory`
+router.use('/history', blockAdminFromJobHistory);
 
 module.exports = router;

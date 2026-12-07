@@ -3,45 +3,57 @@ const router = express.Router();
 const supabase = require('../config/supabaseClient');
 const checkPermission = require('../middleware/checkPermission');
 
-// Palitan kung iba ang exact module name sa `public.module` (hal. 'Employee' o 'Job History')
-const MODULE_NAME = 'Employee';
+const MODULE_NAME = 'Job History';
 
-const withOptionalPermission = (moduleName, action) => {
+const resolveUserRole = async (req) => {
+    const userId = String(req.headers['x-user-id'] || '').trim();
+    if (userId) {
+        const { data, error } = await supabase
+            .from('app_user')
+            .select('role')
+            .eq('id', userId)
+            .maybeSingle();
+
+        if (!error && data?.role) {
+            return String(data.role).trim().toLowerCase();
+        }
+    }
+
+    return String(req.headers['x-user-role'] || req.headers['x-role'] || '')
+        .trim()
+        .toLowerCase();
+};
+
+const guardJobHistoryRole = async (req, res, next) => {
+    try {
+        const role = await resolveUserRole(req);
+        req.resolvedRole = role;
+
+        if (role === 'superadmin') {
+            return next();
+        }
+
+        if (role === 'admin') {
+            return res.status(403).json({
+                error: 'Forbidden: Admin role is not allowed to view or manage job history.',
+            });
+        }
+
+        return next();
+    } catch (err) {
+        return res.status(500).json({
+            error: err.message || 'Server error validating job history access.',
+        });
+    }
+};
+
+const allowSuperadminOrPermission = (moduleName, action) => {
     const permMiddleware = checkPermission(moduleName, action);
     return (req, res, next) => {
-        const originalStatus = res.status.bind(res);
-        const originalJson = res.json.bind(res);
-
-        let interceptedUnknownModule = false;
-
-        res.status = (code) => {
-            if (code === 403) {
-                res.__maybeForbidden = true;
-            }
-            return originalStatus(code);
-        };
-
-        res.json = (body) => {
-            if (
-                res.__maybeForbidden &&
-                typeof body?.error === 'string' &&
-                body.error.toLowerCase().includes('unknown module')
-            ) {
-                interceptedUnknownModule = true;
-                res.statusCode = 200;
-                res.__maybeForbidden = false;
-                return next();
-            }
-            return originalJson(body);
-        };
-
-        permMiddleware(req, res, (err) => {
-            res.status = originalStatus;
-            res.json = originalJson;
-            if (!interceptedUnknownModule) {
-                return next(err);
-            }
-        });
+        if (req.resolvedRole === 'superadmin') {
+            return next();
+        }
+        return permMiddleware(req, res, next);
     };
 };
 
@@ -159,286 +171,311 @@ const mapJobHistoryDbError = (err, fallbackMessage) => {
 };
 
 // GET /api/job-history?empno=00001&status=All|Active|Inactive&search=...
-router.get('/', withOptionalPermission(MODULE_NAME, 'can_view'), async (req, res) => {
-    try {
-        const empnoFilter = normalizeCode(req.query?.empno);
-        const statusFilter = String(req.query?.status || 'All').trim().toLowerCase();
-        const search = String(req.query?.search || '').trim().toLowerCase();
+router.get(
+    '/',
+    guardJobHistoryRole,
+    allowSuperadminOrPermission(MODULE_NAME, 'can_view'),
+    async (req, res) => {
+        try {
+            const empnoFilter = normalizeCode(req.query?.empno);
+            const statusFilter = String(req.query?.status || 'All').trim().toLowerCase();
+            const search = String(req.query?.search || '').trim().toLowerCase();
 
-        let query = supabase
-            .from('jobhistory')
-            .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
-            .order('effdate', { ascending: true })
-            .order('jobcode', { ascending: true });
+            let query = supabase
+                .from('jobhistory')
+                .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
+                .order('effdate', { ascending: true })
+                .order('jobcode', { ascending: true });
 
-        if (empnoFilter) {
-            query = query.eq('empno', empnoFilter);
-        }
-        if (statusFilter === 'active') {
-            query = query.eq('is_deleted', false);
-        } else if (statusFilter === 'inactive') {
-            query = query.eq('is_deleted', true);
-        }
-
-        const { data, error } = await query;
-        if (error) {
-            const mapped = mapJobHistoryDbError(error, 'Failed to fetch job history.');
-            return res.status(mapped.status).json({ error: mapped.error });
-        }
-
-        const rawRows = Array.isArray(data) ? data : [];
-        const lastByEmp = new Map();
-
-        const enriched = rawRows.map((row) => {
-            const empKey = normalizeCode(row.empno);
-            const prev = lastByEmp.get(empKey) || null;
-            const dto = toJobHistoryDto(row, prev);
-            if (!row.is_deleted) {
-                lastByEmp.set(empKey, dto);
+            if (empnoFilter) {
+                query = query.eq('empno', empnoFilter);
             }
-            return dto;
-        });
+            if (statusFilter === 'active') {
+                query = query.eq('is_deleted', false);
+            } else if (statusFilter === 'inactive') {
+                query = query.eq('is_deleted', true);
+            }
 
-        const filtered = enriched
-            .filter((item) => {
-                if (statusFilter === 'active' && item.is_deleted) return false;
-                if (statusFilter === 'inactive' && !item.is_deleted) return false;
-                if (!search) return true;
+            const { data, error } = await query;
+            if (error) {
+                const mapped = mapJobHistoryDbError(error, 'Failed to fetch job history.');
+                return res.status(mapped.status).json({ error: mapped.error });
+            }
 
-                return (
-                    item.empno.toLowerCase().includes(search) ||
-                    item.jobcode.toLowerCase().includes(search) ||
-                    item.deptcode.toLowerCase().includes(search) ||
-                    item.effdate.toLowerCase().includes(search) ||
-                    String(item.salary).toLowerCase().includes(search) ||
-                    item.movement_type.toLowerCase().includes(search) ||
-                    item.status.toLowerCase().includes(search)
-                );
-            })
-            .sort((a, b) => {
-                if (a.effdate !== b.effdate) return b.effdate.localeCompare(a.effdate);
-                return a.jobcode.localeCompare(b.jobcode);
+            const rawRows = Array.isArray(data) ? data : [];
+            const lastByEmp = new Map();
+
+            const enriched = rawRows.map((row) => {
+                const empKey = normalizeCode(row.empno);
+                const prev = lastByEmp.get(empKey) || null;
+                const dto = toJobHistoryDto(row, prev);
+                if (!row.is_deleted) {
+                    lastByEmp.set(empKey, dto);
+                }
+                return dto;
             });
 
-        return res.json(filtered);
-    } catch (err) {
-        return res.status(500).json({ error: err.message || 'Server error while fetching job history.' });
+            const filtered = enriched
+                .filter((item) => {
+                    if (statusFilter === 'active' && item.is_deleted) return false;
+                    if (statusFilter === 'inactive' && !item.is_deleted) return false;
+                    if (!search) return true;
+
+                    return (
+                        item.empno.toLowerCase().includes(search) ||
+                        item.jobcode.toLowerCase().includes(search) ||
+                        item.deptcode.toLowerCase().includes(search) ||
+                        item.effdate.toLowerCase().includes(search) ||
+                        String(item.salary).toLowerCase().includes(search) ||
+                        item.movement_type.toLowerCase().includes(search) ||
+                        item.status.toLowerCase().includes(search)
+                    );
+                })
+                .sort((a, b) => {
+                    if (a.effdate !== b.effdate) return b.effdate.localeCompare(a.effdate);
+                    return a.jobcode.localeCompare(b.jobcode);
+                });
+
+            return res.json(filtered);
+        } catch (err) {
+            return res.status(500).json({ error: err.message || 'Server error while fetching job history.' });
+        }
     }
-});
+);
 
 // POST /api/job-history — Add promotion or transfer history entry
-router.post('/', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
-    try {
-        const empno = normalizeCode(req.body?.empno);
-        const jobcode = normalizeCode(req.body?.jobcode);
-        const deptcode = normalizeCode(req.body?.deptcode);
-        const effdate = normalizeDateOnly(req.body?.effdate);
-        const salary = normalizeSalary(req.body?.salary);
-        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user || 'system';
+router.post(
+    '/',
+    guardJobHistoryRole,
+    allowSuperadminOrPermission(MODULE_NAME, 'can_edit'),
+    async (req, res) => {
+        try {
+            const empno = normalizeCode(req.body?.empno);
+            const jobcode = normalizeCode(req.body?.jobcode);
+            const deptcode = normalizeCode(req.body?.deptcode);
+            const effdate = normalizeDateOnly(req.body?.effdate);
+            const salary = normalizeSalary(req.body?.salary);
+            const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user?.full_name || 'system';
 
-        if (!empno) {
-            return res.status(400).json({ error: 'Employee No. (empno) is required.' });
-        }
-        if (!jobcode) {
-            return res.status(400).json({ error: 'Job Code (jobcode) is required.' });
-        }
-        if (!deptcode) {
-            return res.status(400).json({ error: 'Department Code (deptcode) is required.' });
-        }
-        if (!effdate) {
-            return res.status(400).json({ error: 'Valid Effective Date (effdate) is required.' });
-        }
-        if (salary === null || Number.isNaN(salary)) {
-            return res.status(400).json({ error: 'Salary must be a valid non-negative number.' });
-        }
+            if (!empno) {
+                return res.status(400).json({ error: 'Employee No. (empno) is required.' });
+            }
+            if (!jobcode) {
+                return res.status(400).json({ error: 'Job Code (jobcode) is required.' });
+            }
+            if (!deptcode) {
+                return res.status(400).json({ error: 'Department Code (deptcode) is required.' });
+            }
+            if (!effdate) {
+                return res.status(400).json({ error: 'Valid Effective Date (effdate) is required.' });
+            }
+            if (salary === null || Number.isNaN(salary)) {
+                return res.status(400).json({ error: 'Salary must be a valid non-negative number.' });
+            }
 
-        const { data: existing, error: dupError } = await supabase
-            .from('jobhistory')
-            .select('empno, jobcode, effdate, is_deleted')
-            .eq('empno', empno)
-            .eq('effdate', effdate)
-            .eq('jobcode', jobcode)
-            .maybeSingle();
+            const { data: existing, error: dupError } = await supabase
+                .from('jobhistory')
+                .select('empno, jobcode, effdate, is_deleted')
+                .eq('empno', empno)
+                .eq('effdate', effdate)
+                .eq('jobcode', jobcode)
+                .maybeSingle();
 
-        if (dupError) {
-            const mapped = mapJobHistoryDbError(dupError, 'Failed to validate existing job history.');
-            return res.status(mapped.status).json({ error: mapped.error });
+            if (dupError) {
+                const mapped = mapJobHistoryDbError(dupError, 'Failed to validate existing job history.');
+                return res.status(mapped.status).json({ error: mapped.error });
+            }
+            if (existing) {
+                return res.status(409).json({
+                    error: `Job history entry already exists for ${empno} on ${effdate} (${jobcode}).`,
+                });
+            }
+
+            const stamp = formatStamp('CREATED', actorName, req.body?.stamp);
+
+            const { data, error } = await supabase
+                .from('jobhistory')
+                .insert([
+                    {
+                        empno,
+                        jobcode,
+                        effdate,
+                        salary,
+                        deptcode,
+                        is_deleted: false,
+                        stamp,
+                    },
+                ])
+                .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
+                .single();
+
+            if (error) {
+                const mapped = mapJobHistoryDbError(error, 'Failed to create job history entry.');
+                return res.status(mapped.status).json({ error: mapped.error });
+            }
+
+            return res.status(201).json(toJobHistoryDto(data));
+        } catch (err) {
+            return res.status(500).json({ error: err.message || 'Server error while creating job history.' });
         }
-        if (existing) {
-            return res.status(409).json({
-                error: `Job history entry already exists for ${empno} on ${effdate} (${jobcode}).`,
-            });
-        }
-
-        const stamp = formatStamp('CREATED', actorName, req.body?.stamp);
-
-        const { data, error } = await supabase
-            .from('jobhistory')
-            .insert([
-                {
-                    empno,
-                    jobcode,
-                    effdate,
-                    salary,
-                    deptcode,
-                    is_deleted: false,
-                    stamp,
-                },
-            ])
-            .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
-            .single();
-
-        if (error) {
-            const mapped = mapJobHistoryDbError(error, 'Failed to create job history entry.');
-            return res.status(mapped.status).json({ error: mapped.error });
-        }
-
-        return res.status(201).json(toJobHistoryDto(data));
-    } catch (err) {
-        return res.status(500).json({ error: err.message || 'Server error while creating job history.' });
     }
-});
+);
 
 // PUT /api/job-history — Edit promotion or transfer using composite key (empno, effdate, jobcode)
-router.put('/', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
-    try {
-        const targetEmpno = normalizeCode(req.body?.original_empno ?? req.body?.empno);
-        const targetEffdate = normalizeDateOnly(req.body?.original_effdate ?? req.body?.effdate);
-        const targetJobcode = normalizeCode(req.body?.original_jobcode ?? req.body?.jobcode);
+router.put(
+    '/',
+    guardJobHistoryRole,
+    allowSuperadminOrPermission(MODULE_NAME, 'can_edit'),
+    async (req, res) => {
+        try {
+            const targetEmpno = normalizeCode(req.body?.original_empno ?? req.body?.empno);
+            const targetEffdate = normalizeDateOnly(req.body?.original_effdate ?? req.body?.effdate);
+            const targetJobcode = normalizeCode(req.body?.original_jobcode ?? req.body?.jobcode);
 
-        const nextJobcode = normalizeCode(req.body?.jobcode ?? targetJobcode);
-        const nextDeptcode = normalizeCode(req.body?.deptcode);
-        const nextEffdate = normalizeDateOnly(req.body?.effdate ?? targetEffdate);
-        const nextSalary = normalizeSalary(req.body?.salary);
-        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user || 'system';
+            const nextJobcode = normalizeCode(req.body?.jobcode ?? targetJobcode);
+            const nextDeptcode = normalizeCode(req.body?.deptcode);
+            const nextEffdate = normalizeDateOnly(req.body?.effdate ?? targetEffdate);
+            const nextSalary = normalizeSalary(req.body?.salary);
+            const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user?.full_name || 'system';
 
-        if (!targetEmpno || !targetEffdate || !targetJobcode) {
-            return res.status(400).json({
-                error: 'Original empno, effdate, and jobcode are required to update a job history record.',
-            });
-        }
-        if (!nextJobcode || !nextDeptcode || !nextEffdate) {
-            return res.status(400).json({
-                error: 'Job Code, Department Code, and Effective Date are required.',
-            });
-        }
-        if (nextSalary === null || Number.isNaN(nextSalary)) {
-            return res.status(400).json({ error: 'Salary must be a valid non-negative number.' });
-        }
-
-        const stamp = formatStamp('EDITED', actorName, req.body?.stamp);
-
-        const { data, error } = await supabase
-            .from('jobhistory')
-            .update({
-                jobcode: nextJobcode,
-                deptcode: nextDeptcode,
-                effdate: nextEffdate,
-                salary: nextSalary,
-                stamp,
-            })
-            .eq('empno', targetEmpno)
-            .eq('effdate', targetEffdate)
-            .eq('jobcode', targetJobcode)
-            .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
-            .single();
-
-        if (error) {
-            if (error.code === 'PGRST116') {
-                return res.status(404).json({ error: 'Job history record not found.' });
+            if (!targetEmpno || !targetEffdate || !targetJobcode) {
+                return res.status(400).json({
+                    error: 'Original empno, effdate, and jobcode are required to update a job history record.',
+                });
             }
-            const mapped = mapJobHistoryDbError(error, 'Failed to update job history entry.');
-            return res.status(mapped.status).json({ error: mapped.error });
-        }
+            if (!nextJobcode || !nextDeptcode || !nextEffdate) {
+                return res.status(400).json({
+                    error: 'Job Code, Department Code, and Effective Date are required.',
+                });
+            }
+            if (nextSalary === null || Number.isNaN(nextSalary)) {
+                return res.status(400).json({ error: 'Salary must be a valid non-negative number.' });
+            }
 
-        return res.json(toJobHistoryDto(data));
-    } catch (err) {
-        return res.status(500).json({ error: err.message || 'Server error while updating job history.' });
+            const stamp = formatStamp('EDITED', actorName, req.body?.stamp);
+
+            const { data, error } = await supabase
+                .from('jobhistory')
+                .update({
+                    jobcode: nextJobcode,
+                    deptcode: nextDeptcode,
+                    effdate: nextEffdate,
+                    salary: nextSalary,
+                    stamp,
+                })
+                .eq('empno', targetEmpno)
+                .eq('effdate', targetEffdate)
+                .eq('jobcode', targetJobcode)
+                .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
+                .single();
+
+            if (error) {
+                if (error.code === 'PGRST116') {
+                    return res.status(404).json({ error: 'Job history record not found.' });
+                }
+                const mapped = mapJobHistoryDbError(error, 'Failed to update job history entry.');
+                return res.status(mapped.status).json({ error: mapped.error });
+            }
+
+            return res.json(toJobHistoryDto(data));
+        } catch (err) {
+            return res.status(500).json({ error: err.message || 'Server error while updating job history.' });
+        }
     }
-});
+);
 
 // PATCH /api/job-history/deactivate — Soft-delete entry (is_deleted = true)
-router.patch('/deactivate', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
-    try {
-        const empno = normalizeCode(req.body?.empno);
-        const effdate = normalizeDateOnly(req.body?.effdate);
-        const jobcode = normalizeCode(req.body?.jobcode);
-        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user || 'system';
+router.patch(
+    '/deactivate',
+    guardJobHistoryRole,
+    allowSuperadminOrPermission(MODULE_NAME, 'can_edit'),
+    async (req, res) => {
+        try {
+            const empno = normalizeCode(req.body?.empno);
+            const effdate = normalizeDateOnly(req.body?.effdate);
+            const jobcode = normalizeCode(req.body?.jobcode);
+            const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user?.full_name || 'system';
 
-        if (!empno || !effdate || !jobcode) {
-            return res.status(400).json({
-                error: 'empno, effdate, and jobcode are required to deactivate a job history record.',
-            });
-        }
-
-        const stamp = formatStamp('DELETED', actorName, req.body?.stamp);
-
-        const { data, error } = await supabase
-            .from('jobhistory')
-            .update({
-                is_deleted: true,
-                stamp,
-            })
-            .eq('empno', empno)
-            .eq('effdate', effdate)
-            .eq('jobcode', jobcode)
-            .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
-            .single();
-
-        if (error) {
-            if (error.code === 'PGRST116') {
-                return res.status(404).json({ error: 'Job history record not found.' });
+            if (!empno || !effdate || !jobcode) {
+                return res.status(400).json({
+                    error: 'empno, effdate, and jobcode are required to deactivate a job history record.',
+                });
             }
-            const mapped = mapJobHistoryDbError(error, 'Failed to deactivate job history entry.');
-            return res.status(mapped.status).json({ error: mapped.error });
-        }
 
-        return res.json(toJobHistoryDto(data));
-    } catch (err) {
-        return res.status(500).json({ error: err.message || 'Server error while deactivating job history.' });
+            const stamp = formatStamp('DELETED', actorName, req.body?.stamp);
+
+            const { data, error } = await supabase
+                .from('jobhistory')
+                .update({
+                    is_deleted: true,
+                    stamp,
+                })
+                .eq('empno', empno)
+                .eq('effdate', effdate)
+                .eq('jobcode', jobcode)
+                .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
+                .single();
+
+            if (error) {
+                if (error.code === 'PGRST116') {
+                    return res.status(404).json({ error: 'Job history record not found.' });
+                }
+                const mapped = mapJobHistoryDbError(error, 'Failed to deactivate job history entry.');
+                return res.status(mapped.status).json({ error: mapped.error });
+            }
+
+            return res.json(toJobHistoryDto(data));
+        } catch (err) {
+            return res.status(500).json({ error: err.message || 'Server error while deactivating job history.' });
+        }
     }
-});
+);
 
 // PATCH /api/job-history/restore — Restore soft-deleted entry (is_deleted = false)
-router.patch('/restore', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
-    try {
-        const empno = normalizeCode(req.body?.empno);
-        const effdate = normalizeDateOnly(req.body?.effdate);
-        const jobcode = normalizeCode(req.body?.jobcode);
-        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user || 'system';
+router.patch(
+    '/restore',
+    guardJobHistoryRole,
+    allowSuperadminOrPermission(MODULE_NAME, 'can_edit'),
+    async (req, res) => {
+        try {
+            const empno = normalizeCode(req.body?.empno);
+            const effdate = normalizeDateOnly(req.body?.effdate);
+            const jobcode = normalizeCode(req.body?.jobcode);
+            const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user?.full_name || 'system';
 
-        if (!empno || !effdate || !jobcode) {
-            return res.status(400).json({
-                error: 'empno, effdate, and jobcode are required to restore a job history record.',
-            });
-        }
-
-        const stamp = formatStamp('RESTORED', actorName, req.body?.stamp);
-
-        const { data, error } = await supabase
-            .from('jobhistory')
-            .update({
-                is_deleted: false,
-                stamp,
-            })
-            .eq('empno', empno)
-            .eq('effdate', effdate)
-            .eq('jobcode', jobcode)
-            .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
-            .single();
-
-        if (error) {
-            if (error.code === 'PGRST116') {
-                return res.status(404).json({ error: 'Job history record not found.' });
+            if (!empno || !effdate || !jobcode) {
+                return res.status(400).json({
+                    error: 'empno, effdate, and jobcode are required to restore a job history record.',
+                });
             }
-            const mapped = mapJobHistoryDbError(error, 'Failed to restore job history entry.');
-            return res.status(mapped.status).json({ error: mapped.error });
-        }
 
-        return res.json(toJobHistoryDto(data));
-    } catch (err) {
-        return res.status(500).json({ error: err.message || 'Server error while restoring job history.' });
+            const stamp = formatStamp('RESTORED', actorName, req.body?.stamp);
+
+            const { data, error } = await supabase
+                .from('jobhistory')
+                .update({
+                    is_deleted: false,
+                    stamp,
+                })
+                .eq('empno', empno)
+                .eq('effdate', effdate)
+                .eq('jobcode', jobcode)
+                .select('empno, jobcode, effdate, salary, deptcode, is_deleted, stamp')
+                .single();
+
+            if (error) {
+                if (error.code === 'PGRST116') {
+                    return res.status(404).json({ error: 'Job history record not found.' });
+                }
+                const mapped = mapJobHistoryDbError(error, 'Failed to restore job history entry.');
+                return res.status(mapped.status).json({ error: mapped.error });
+            }
+
+            return res.json(toJobHistoryDto(data));
+        } catch (err) {
+            return res.status(500).json({ error: err.message || 'Server error while restoring job history.' });
+        }
     }
-});
+);
 
 module.exports = router;

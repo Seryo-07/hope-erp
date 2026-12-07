@@ -159,9 +159,9 @@ router.post('/reset-password', async (req, res) => {
 router.get('/users', async (req, res) => {
     try {
         const { data, error } = await supabase
-            .from('app_users')
+            .from('app_user')
             .select('*')
-            .order('created_at', { ascending: false });
+            .order('full_name', { ascending: true });
 
         if (error) return res.status(400).json({ error: error.message });
         return res.status(200).json(data);
@@ -175,7 +175,7 @@ router.patch('/users/:id/approve', async (req, res) => {
     const { id } = req.params;
     try {
         const { data, error } = await supabase
-            .from('app_users')
+            .from('app_user')
             .update({ status: 'Active' })
             .eq('id', id)
             .select();
@@ -192,7 +192,7 @@ router.patch('/users/:id/block', async (req, res) => {
     const { id } = req.params;
     try {
         const { data, error } = await supabase
-            .from('app_users')
+            .from('app_user')
             .update({ status: 'Blocked' })
             .eq('id', id)
             .select();
@@ -213,7 +213,7 @@ router.put('/users/:id', async (req, res) => {
         const full_name = `${first_name || ''} ${last_name || ''}`.trim();
 
         const { data, error } = await supabase
-            .from('app_users')
+            .from('app_user')
             .update({
                 full_name: full_name,
                 role: role,
