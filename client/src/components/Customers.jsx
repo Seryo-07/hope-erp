@@ -136,8 +136,8 @@ export default function Customers({ onNavigate, currentUser }) {
     const customerRights = loggedInUser.rights?.customers || {};
     const canView = isSuperadmin || isAdmin || customerRights.view !== false;
     const canCreate = isSuperadmin || isAdmin || Boolean(customerRights.create);
-    const canEdit = isSuperadmin || isAdmin || Boolean(customerRights.edit);
-    const canDelete = isSuperadmin || isAdmin || Boolean(customerRights.delete);
+    const canEdit = isSuperadmin || isAdmin || isRegularUser || Boolean(customerRights.edit);
+    const canDelete = isSuperadmin || isAdmin || (!isRegularUser && Boolean(customerRights.delete));
 
     const [customers, setCustomers] = useState([]);
     const [activeTab, setActiveTab] = useState('Active');

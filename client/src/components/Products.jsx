@@ -103,6 +103,8 @@ export default function Products({ onNavigate, currentUser }) {
     const canCreate = isSuperadmin || isAdmin || Boolean(productRights.create);
     const canEdit = isSuperadmin || isAdmin || Boolean(productRights.edit);
     const canDelete = isSuperadmin || isAdmin || Boolean(productRights.delete);
+    const canPriceEdit = canEdit || isRegularUser;
+    const canPriceDelete = canDelete || isRegularUser;
 
     const [products, setProducts] = useState(INITIAL_MOCK_PRODUCTS);
     const [isLoadingProducts, setIsLoadingProducts] = useState(false);
@@ -999,8 +1001,8 @@ export default function Products({ onNavigate, currentUser }) {
                 userId={activeUserId}
                 currentUserName={(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))}
                 canCreate={canCreate}
-                canEdit={canEdit}
-                canDelete={canDelete}
+                canEdit={canPriceEdit}
+                canDelete={canPriceDelete}
                 onUpdateProductPrice={handleUpdateProductPriceFromHistory}
             />
 
