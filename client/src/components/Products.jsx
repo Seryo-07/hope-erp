@@ -858,26 +858,23 @@ export default function Products({ onNavigate, currentUser }) {
                                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
                                     <thead>
                                     <tr style={{ background: '#F8FAFC', color: '#64748B', textTransform: 'uppercase', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.4px', borderBottom: '1px solid #E2E8F0' }}>
-                                        <th style={{ padding: '14px 20px' }}>PROD NO</th>
-                                        <th style={{ padding: '14px 20px' }}>PRODUCT NAME</th>
-                                        <th style={{ padding: '14px 20px' }}>CATEGORY</th>
-                                        <th style={{ padding: '14px 20px' }}>UNIT PRICE</th>
-                                        <th style={{ padding: '14px 20px' }}>STOCK</th>
-                                        <th style={{ padding: '14px 20px' }}>STATUS</th>
-                                        <th style={{ padding: '14px 20px' }}>STAMP</th>
+                                        <th style={{ padding: '14px 20px' }}>PROD CODE</th>
+                                        <th style={{ padding: '14px 20px' }}>DESCRIPTION</th>
+                                        <th style={{ padding: '14px 20px' }}>UNIT</th>
+                                        <th style={{ padding: '14px 20px' }}>CURRENT PRICE</th>
                                         {hasActionsColumn && <th style={{ padding: '14px 20px' }}>ACTIONS</th>}
                                     </tr>
                                     </thead>
                                     <tbody>
                                     {isLoadingProducts ? (
                                         <tr>
-                                            <td colSpan={hasActionsColumn ? 8 : 7} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
+                                            <td colSpan={hasActionsColumn ? 5 : 4} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
                                                 Loading products...
                                             </td>
                                         </tr>
                                     ) : filteredProducts.length === 0 ? (
                                         <tr>
-                                            <td colSpan={hasActionsColumn ? 8 : 7} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
+                                            <td colSpan={hasActionsColumn ? 5 : 4} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
                                                 No products found.
                                             </td>
                                         </tr>
@@ -893,34 +890,16 @@ export default function Products({ onNavigate, currentUser }) {
                                                     }}
                                                 >
                                                     <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                                        {prod.id}
+                                                        {prod.prodcode || prod.prod_code || prod.id}
                                                     </td>
                                                     <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                                                        {prod.name}
+                                                        {prod.description || prod.name}
                                                     </td>
                                                     <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                        {prod.category}
+                                                        {prod.unit || 'pcs'}
                                                     </td>
                                                     <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>
                                                         {formatCurrency(prod.unit_price)}
-                                                    </td>
-                                                    <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                        {prod.stock}
-                                                    </td>
-                                                    <td style={{ padding: '16px 20px' }}>
-                                                        <span style={{
-                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                            padding: '3px 10px',
-                                                            borderRadius: '999px',
-                                                            fontSize: '0.72rem',
-                                                            fontWeight: 700
-                                                        }}>
-                                                            {prod.status}
-                                                        </span>
-                                                    </td>
-                                                    <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
-                                                        {prod.stamp}
                                                     </td>
                                                     {hasActionsColumn && (
                                                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
