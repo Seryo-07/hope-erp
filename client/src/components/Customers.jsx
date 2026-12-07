@@ -384,7 +384,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                 style={{
                                     width: '32px',
                                     height: '32px',
-                                    background: '#FFFFFF',
+                                    background: '#4F46E5',
                                     borderRadius: '8px',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -392,7 +392,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                     flexShrink: 0,
                                 }}
                             >
-                                <BrandLayersIcon size={16} stroke="#0B1120" />
+                                <BrandLayersIcon size={16} stroke="#FFFFFF" />
                             </div>
                             <span
                                 style={{

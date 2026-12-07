@@ -155,7 +155,7 @@ export default function App() {
             fullName = 'Jose Marie';
         } else if (normalized.includes('admin') || normalized.includes('manager')) {
             role = 'Admin';
-            fullName = 'Admin User';
+            fullName = 'Maria Clara';
         } else if (trimmed) {
             fullName = trimmed.split('@')[0];
         }
