@@ -147,6 +147,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
     const role = loggedInUser.role?.toLowerCase();
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
+    const isUserRole = role === 'user';
 
     const [activeSection, setActiveSection] = useState('departments');
     const isEmployeeSection = activeSection === 'employees';
@@ -192,10 +193,15 @@ export default function HumanResources({ onNavigate, currentUser }) {
         loggedInUser.rights?.hr ||
         {};
 
-    const canView = Boolean(isSuperadmin || isAdmin || sectionRights.view);
-    const canCreate = Boolean(isSuperadmin || isAdmin || sectionRights.create);
-    const canEdit = Boolean(isSuperadmin || isAdmin || sectionRights.edit);
-    const canDelete = Boolean(isSuperadmin || isAdmin || sectionRights.delete);
+    // User cannot view HR at all; Superadmin & Admin can view HR
+    const canView = Boolean(!isUserRole && (isSuperadmin || isAdmin || sectionRights.view));
+    const canCreate = Boolean(!isUserRole && (isSuperadmin || isAdmin || sectionRights.create));
+    const canEdit = Boolean(!isUserRole && (isSuperadmin || isAdmin || sectionRights.edit));
+    const canDelete = Boolean(!isUserRole && (isSuperadmin || isAdmin || sectionRights.delete));
+
+    // Only Superadmin can view/manage job history and salary; Admin cannot
+    const canViewJobHistory = Boolean(isSuperadmin);
+    const canEditJobHistory = Boolean(isSuperadmin);
 
     const [records, setRecords] = useState([]);
     const [activeTab, setActiveTab] = useState('Active');
@@ -230,7 +236,10 @@ export default function HumanResources({ onNavigate, currentUser }) {
     }, [loggedInUser?.id, loggedInUser?.full_name]);
 
     const fetchRecords = useCallback(async () => {
-        if (!canView) return;
+        if (!canView) {
+            setRecords([]);
+            return;
+        }
         setIsLoading(true);
         setApiError('');
 
@@ -425,7 +434,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
     };
 
     const avatarColors = getAvatarStyle();
-    const hasActionsCol = canEdit || canDelete;
+    const hasActionsCol = canEdit || canDelete || isEmployeeSection;
     const emptyColSpan = isEmployeeSection
         ? hasActionsCol ? 9 : 8
         : hasActionsCol ? 5 : 4;
@@ -558,13 +567,15 @@ export default function HumanResources({ onNavigate, currentUser }) {
                             <span>Products</span>
                         </button>
 
-                        <button type="button" onClick={() => onNavigate?.('hr')} style={activeNavItemStyle}>
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-                                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-                            </svg>
-                            <span>Human Resources</span>
-                        </button>
+                        {!isUserRole && (
+                            <button type="button" onClick={() => onNavigate?.('hr')} style={activeNavItemStyle}>
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+                                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                                </svg>
+                                <span>Human Resources</span>
+                            </button>
+                        )}
 
                         <button type="button" onClick={() => onNavigate?.('sales')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
@@ -731,46 +742,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 </header>
 
                 <div style={{ padding: '28px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
-                    {/* HR Sub-navigation: Departments | Jobs | Employees */}
-                    <div
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            background: '#F1F5F9',
-                            padding: '4px',
-                            borderRadius: '10px',
-                            border: '1px solid #E2E8F0',
-                            marginBottom: '22px',
-                        }}
-                    >
-                        {HR_SECTIONS.map((sec) => {
-                            const isCurrent = activeSection === sec.id;
-                            return (
-                                <button
-                                    key={sec.id}
-                                    type="button"
-                                    onClick={() => handleSectionSwitch(sec.id)}
-                                    style={{
-                                        padding: '7px 16px',
-                                        borderRadius: '7px',
-                                        border: 'none',
-                                        fontFamily: 'inherit',
-                                        fontSize: '0.82rem',
-                                        fontWeight: isCurrent ? 700 : 600,
-                                        background: isCurrent ? '#FFFFFF' : 'transparent',
-                                        color: isCurrent ? '#0F172A' : '#64748B',
-                                        boxShadow: isCurrent ? '0 1px 3px rgba(15, 23, 42, 0.08)' : 'none',
-                                        cursor: 'pointer',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
-                                    {sec.label}
-                                </button>
-                            );
-                        })}
-                    </div>
-
                     {!canView ? (
                         <div
                             style={{
@@ -785,11 +756,51 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                 Access Restricted
                             </h3>
                             <p style={{ color: '#64748B', fontSize: '0.9rem', margin: 0 }}>
-                                You do not have permission to view Human Resources. Please contact an Admin to request access.
+                                You do not have permission to view Human Resources.
                             </p>
                         </div>
                     ) : (
                         <>
+                            {/* HR Sub-navigation: Departments | Jobs | Employees */}
+                            <div
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    background: '#F1F5F9',
+                                    padding: '4px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #E2E8F0',
+                                    marginBottom: '22px',
+                                }}
+                            >
+                                {HR_SECTIONS.map((sec) => {
+                                    const isCurrent = activeSection === sec.id;
+                                    return (
+                                        <button
+                                            key={sec.id}
+                                            type="button"
+                                            onClick={() => handleSectionSwitch(sec.id)}
+                                            style={{
+                                                padding: '7px 16px',
+                                                borderRadius: '7px',
+                                                border: 'none',
+                                                fontFamily: 'inherit',
+                                                fontSize: '0.82rem',
+                                                fontWeight: isCurrent ? 700 : 600,
+                                                background: isCurrent ? '#FFFFFF' : 'transparent',
+                                                color: isCurrent ? '#0F172A' : '#64748B',
+                                                boxShadow: isCurrent ? '0 1px 3px rgba(15, 23, 42, 0.08)' : 'none',
+                                                cursor: 'pointer',
+                                                whiteSpace: 'nowrap',
+                                            }}
+                                        >
+                                            {sec.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
                             <div
                                 style={{
                                     display: 'flex',
@@ -1077,18 +1088,20 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                                         >
                                                                             Profile
                                                                         </button>
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => setHistoryEmployee(item)}
-                                                                            style={{
-                                                                                ...rowActionBtnStyle,
-                                                                                borderColor: '#C7D2FE',
-                                                                                background: '#EEF2FF',
-                                                                                color: '#3730A3',
-                                                                            }}
-                                                                        >
-                                                                            History
-                                                                        </button>
+                                                                        {canViewJobHistory && (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => setHistoryEmployee(item)}
+                                                                                style={{
+                                                                                    ...rowActionBtnStyle,
+                                                                                    borderColor: '#C7D2FE',
+                                                                                    background: '#EEF2FF',
+                                                                                    color: '#3730A3',
+                                                                                }}
+                                                                            >
+                                                                                History
+                                                                            </button>
+                                                                        )}
                                                                     </>
                                                                 )}
                                                                 {canEdit && !isInactive && (
@@ -1138,7 +1151,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
             </main>
 
             <HumanResourcesFormModal
-                isOpen={isFormOpen}
+                isOpen={isFormOpen && canView}
                 mode={formMode}
                 section={sectionConfig}
                 initialData={editingRecord}
@@ -1149,28 +1162,31 @@ export default function HumanResources({ onNavigate, currentUser }) {
             />
 
             <EmployeeProfileModal
-                isOpen={Boolean(profileEmployee)}
+                isOpen={Boolean(profileEmployee) && canView}
                 employee={profileEmployee}
                 authHeaders={getAuthHeaders()}
-                canEditHistory={canEdit}
+                canViewHistory={canViewJobHistory}
+                canEditHistory={canEditJobHistory}
                 onClose={() => setProfileEmployee(null)}
                 onOpenJobHistory={(emp) => {
+                    if (!canViewJobHistory) return;
                     setProfileEmployee(null);
                     setHistoryEmployee(emp);
                 }}
             />
 
             <JobHistoryModal
-                isOpen={Boolean(historyEmployee)}
+                isOpen={Boolean(historyEmployee) && canViewJobHistory}
                 employee={historyEmployee}
                 authHeaders={getAuthHeaders()}
                 currentUserName={loggedInUser.full_name}
-                canEdit={canEdit}
+                canView={canViewJobHistory}
+                canEdit={canEditJobHistory}
                 onClose={() => setHistoryEmployee(null)}
             />
 
             <ConfirmActionModal
-                isOpen={confirmModal.isOpen}
+                isOpen={confirmModal.isOpen && canView}
                 title={
                     isDeleteAction
                         ? `Deactivate ${sectionConfig.singular}`

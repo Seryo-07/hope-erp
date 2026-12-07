@@ -3,45 +3,28 @@ const router = express.Router();
 const supabase = require('../config/supabaseClient');
 const checkPermission = require('../middleware/checkPermission');
 
-// Palitan kung iba ang exact module name sa `public.module` (hal. 'Employee' o 'Job History')
-const MODULE_NAME = 'Employee';
+const MODULE_NAME = 'Job';
 
-const withOptionalPermission = (moduleName, action) => {
-    const permMiddleware = checkPermission(moduleName, action);
-    return (req, res, next) => {
-        const originalStatus = res.status.bind(res);
-        const originalJson = res.json.bind(res);
+const requireSuperadminOrPermission = (requiredAction) => {
+    const permMiddleware = checkPermission(MODULE_NAME, requiredAction);
+    return async (req, res, next) => {
+        const userId = req.headers['x-user-id'];
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized: User ID header missing' });
+        }
 
-        let interceptedUnknownModule = false;
+        const { data: appUser } = await supabase
+            .from('app_user')
+            .select('id, role, status, is_blocked, empno, full_name')
+            .eq('id', userId)
+            .single();
 
-        res.status = (code) => {
-            if (code === 403) {
-                res.__maybeForbidden = true;
-            }
-            return originalStatus(code);
-        };
+        if (appUser && String(appUser.role || '').toLowerCase() === 'superadmin') {
+            req.user = appUser;
+            return next();
+        }
 
-        res.json = (body) => {
-            if (
-                res.__maybeForbidden &&
-                typeof body?.error === 'string' &&
-                body.error.toLowerCase().includes('unknown module')
-            ) {
-                interceptedUnknownModule = true;
-                res.statusCode = 200;
-                res.__maybeForbidden = false;
-                return next();
-            }
-            return originalJson(body);
-        };
-
-        permMiddleware(req, res, (err) => {
-            res.status = originalStatus;
-            res.json = originalJson;
-            if (!interceptedUnknownModule) {
-                return next(err);
-            }
-        });
+        return permMiddleware(req, res, next);
     };
 };
 
@@ -159,7 +142,7 @@ const mapJobHistoryDbError = (err, fallbackMessage) => {
 };
 
 // GET /api/job-history?empno=00001&status=All|Active|Inactive&search=...
-router.get('/', withOptionalPermission(MODULE_NAME, 'can_view'), async (req, res) => {
+router.get('/', requireSuperadminOrPermission('can_view'), async (req, res) => {
     try {
         const empnoFilter = normalizeCode(req.query?.empno);
         const statusFilter = String(req.query?.status || 'All').trim().toLowerCase();
@@ -227,14 +210,14 @@ router.get('/', withOptionalPermission(MODULE_NAME, 'can_view'), async (req, res
 });
 
 // POST /api/job-history — Add promotion or transfer history entry
-router.post('/', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
+router.post('/', requireSuperadminOrPermission('can_edit'), async (req, res) => {
     try {
         const empno = normalizeCode(req.body?.empno);
         const jobcode = normalizeCode(req.body?.jobcode);
         const deptcode = normalizeCode(req.body?.deptcode);
         const effdate = normalizeDateOnly(req.body?.effdate);
         const salary = normalizeSalary(req.body?.salary);
-        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user || 'system';
+        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user?.full_name || 'system';
 
         if (!empno) {
             return res.status(400).json({ error: 'Employee No. (empno) is required.' });
@@ -300,7 +283,7 @@ router.post('/', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, re
 });
 
 // PUT /api/job-history — Edit promotion or transfer using composite key (empno, effdate, jobcode)
-router.put('/', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
+router.put('/', requireSuperadminOrPermission('can_edit'), async (req, res) => {
     try {
         const targetEmpno = normalizeCode(req.body?.original_empno ?? req.body?.empno);
         const targetEffdate = normalizeDateOnly(req.body?.original_effdate ?? req.body?.effdate);
@@ -310,7 +293,7 @@ router.put('/', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res
         const nextDeptcode = normalizeCode(req.body?.deptcode);
         const nextEffdate = normalizeDateOnly(req.body?.effdate ?? targetEffdate);
         const nextSalary = normalizeSalary(req.body?.salary);
-        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user || 'system';
+        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user?.full_name || 'system';
 
         if (!targetEmpno || !targetEffdate || !targetJobcode) {
             return res.status(400).json({
@@ -358,12 +341,12 @@ router.put('/', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res
 });
 
 // PATCH /api/job-history/deactivate — Soft-delete entry (is_deleted = true)
-router.patch('/deactivate', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
+router.patch('/deactivate', requireSuperadminOrPermission('can_edit'), async (req, res) => {
     try {
         const empno = normalizeCode(req.body?.empno);
         const effdate = normalizeDateOnly(req.body?.effdate);
         const jobcode = normalizeCode(req.body?.jobcode);
-        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user || 'system';
+        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user?.full_name || 'system';
 
         if (!empno || !effdate || !jobcode) {
             return res.status(400).json({
@@ -400,12 +383,12 @@ router.patch('/deactivate', withOptionalPermission(MODULE_NAME, 'can_edit'), asy
 });
 
 // PATCH /api/job-history/restore — Restore soft-deleted entry (is_deleted = false)
-router.patch('/restore', withOptionalPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
+router.patch('/restore', requireSuperadminOrPermission('can_edit'), async (req, res) => {
     try {
         const empno = normalizeCode(req.body?.empno);
         const effdate = normalizeDateOnly(req.body?.effdate);
         const jobcode = normalizeCode(req.body?.jobcode);
-        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user || 'system';
+        const actorName = req.body?.actor_name || req.headers['x-user-name'] || req.user?.full_name || 'system';
 
         if (!empno || !effdate || !jobcode) {
             return res.status(400).json({
