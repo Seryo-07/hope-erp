@@ -5,8 +5,7 @@ import { JobHistoryModal } from './JobHistoryModal';
 import { EmployeeProfileModal } from './EmployeeProfileModal';
 
 const API_BASE_ROOT = 'http://localhost:5000/api';
-const API_BASE_URL = `${API_BASE_ROOT}/departments`;
-const FALLBACK_APP_USER_ID = '1792e987-43d8-4caf-9f60-17726bcc8f7b';
+const FALLBACK_APP_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
 
 const HR_SECTIONS = [
     { id: 'departments', label: 'Departments' },
@@ -144,14 +143,10 @@ export default function HumanResources({ onNavigate, currentUser }) {
         };
     }, [currentUser]);
 
-    const role = String(loggedInUser.role || '').trim().toLowerCase();
+    const role = loggedInUser.role?.toLowerCase();
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
-<<<<<<< HEAD
-    const canAccessJobHistory = isSuperadmin || !isAdmin;
-=======
     const canAccessJobHistory = isSuperadmin;
->>>>>>> ab26322fef90376645254b6b92d64abe7c693187
 
     const [activeSection, setActiveSection] = useState('departments');
     const isEmployeeSection = activeSection === 'employees';
@@ -236,18 +231,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
         }
         return headers;
     }, [loggedInUser?.id, loggedInUser?.full_name, loggedInUser?.role]);
-<<<<<<< HEAD
-
-    const handleOpenJobHistory = useCallback(
-        (emp) => {
-            if (!canAccessJobHistory || !emp) return;
-            setProfileEmployee(null);
-            setHistoryEmployee(emp);
-        },
-        [canAccessJobHistory]
-    );
-=======
->>>>>>> ab26322fef90376645254b6b92d64abe7c693187
 
     const fetchRecords = useCallback(async () => {
         if (!canView) return;
@@ -310,6 +293,12 @@ export default function HumanResources({ onNavigate, currentUser }) {
         setProfileEmployee(null);
         setHistoryEmployee(emp);
     }, [canAccessJobHistory]);
+
+    const handleOpenProfile = useCallback((emp) => {
+        if (!emp) return;
+        setHistoryEmployee(null);
+        setProfileEmployee(emp);
+    }, []);
 
     const handleSaveRecord = async (savedItem, mode) => {
         if (mode === 'edit' && !canEdit) return;
@@ -378,7 +367,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                     errorMessage:
                         data?.error ||
                         (res.status === 409
-                            ? 'Cannot deactivate record because active related records exist.'
+                            ? 'Cannot delete record because active related records exist.'
                             : 'Failed to update status.'),
                 }));
                 return;
@@ -757,46 +746,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 </header>
 
                 <div style={{ padding: '28px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
-                    {/* HR Sub-navigation: Departments | Jobs | Employees */}
-                    <div
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            background: '#F1F5F9',
-                            padding: '4px',
-                            borderRadius: '10px',
-                            border: '1px solid #E2E8F0',
-                            marginBottom: '22px',
-                        }}
-                    >
-                        {HR_SECTIONS.map((sec) => {
-                            const isCurrent = activeSection === sec.id;
-                            return (
-                                <button
-                                    key={sec.id}
-                                    type="button"
-                                    onClick={() => handleSectionSwitch(sec.id)}
-                                    style={{
-                                        padding: '7px 16px',
-                                        borderRadius: '7px',
-                                        border: 'none',
-                                        fontFamily: 'inherit',
-                                        fontSize: '0.82rem',
-                                        fontWeight: isCurrent ? 700 : 600,
-                                        background: isCurrent ? '#FFFFFF' : 'transparent',
-                                        color: isCurrent ? '#0F172A' : '#64748B',
-                                        boxShadow: isCurrent ? '0 1px 3px rgba(15, 23, 42, 0.08)' : 'none',
-                                        cursor: 'pointer',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
-                                    {sec.label}
-                                </button>
-                            );
-                        })}
-                    </div>
-
                     {!canView ? (
                         <div
                             style={{
@@ -808,87 +757,150 @@ export default function HumanResources({ onNavigate, currentUser }) {
                             }}
                         >
                             <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>
-                                Access Restricted
+                                Access Denied
                             </h3>
-                            <p style={{ color: '#64748B', fontSize: '0.9rem', margin: 0 }}>
-                                You do not have permission to view Human Resources. Please contact an Admin to request access.
+                            <p style={{ color: '#64748B', margin: '0 0 18px 0', fontSize: '0.9rem' }}>
+                                You do not have permission to view {sectionConfig.plural}.
                             </p>
+                            <button
+                                type="button"
+                                onClick={() => onNavigate?.('dashboard')}
+                                style={{
+                                    background: '#312E81',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    padding: '10px 18px',
+                                    borderRadius: '8px',
+                                    fontFamily: 'inherit',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Back to Dashboard
+                            </button>
                         </div>
                     ) : (
                         <>
+                            {/* Single-Row Top Header Toolbar */}
                             <div
                                 style={{
                                     display: 'flex',
                                     justifyContent: 'space-between',
                                     alignItems: 'center',
-                                    marginBottom: '20px',
                                     gap: '16px',
                                     flexWrap: 'wrap',
+                                    marginBottom: '22px',
                                 }}
                             >
-                                <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0F172A', margin: 0, letterSpacing: '-0.3px' }}>
-                                    Human Resources Management — {sectionConfig.heading}
+                                <h1
+                                    style={{
+                                        fontSize: '1.65rem',
+                                        fontWeight: 800,
+                                        color: '#09090B',
+                                        letterSpacing: '-0.5px',
+                                        margin: 0,
+                                    }}
+                                >
+                                    {sectionConfig.heading}
                                 </h1>
 
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    {/* Segmented Status Pills: Active (n) | Inactive (n) | All (n) */}
                                     <div
                                         style={{
                                             display: 'inline-flex',
+                                            alignItems: 'center',
                                             background: '#F1F5F9',
-                                            padding: '4px',
-                                            borderRadius: '8px',
+                                            padding: '3px',
+                                            borderRadius: '9px',
                                             border: '1px solid #E2E8F0',
+                                            gap: '2px',
                                         }}
                                     >
                                         {[
-                                            { key: 'Active', label: `Active (${activeCount})` },
-                                            { key: 'Inactive', label: `Inactive (${inactiveCount})` },
-                                            { key: 'All', label: `All (${allCount})` },
+                                            { label: 'Active', count: activeCount },
+                                            { label: 'Inactive', count: inactiveCount },
+                                            { label: 'All', count: allCount },
                                         ].map((tab) => {
-                                            const isSelected = activeTab === tab.key;
+                                            const isActive = activeTab === tab.label;
                                             return (
                                                 <button
+                                                    key={tab.label}
                                                     type="button"
-                                                    key={tab.key}
-                                                    onClick={() => setActiveTab(tab.key)}
+                                                    onClick={() => setActiveTab(tab.label)}
                                                     style={{
-                                                        padding: '6px 14px',
-                                                        borderRadius: '6px',
-                                                        border: 'none',
-                                                        fontSize: '0.8rem',
-                                                        fontWeight: isSelected ? 700 : 500,
-                                                        background: isSelected ? '#FFFFFF' : 'transparent',
-                                                        color: isSelected ? '#0F172A' : '#64748B',
-                                                        boxShadow: isSelected ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                                                        padding: '6px 12px',
+                                                        borderRadius: '7px',
+                                                        border: isActive ? '1px solid #E2E8F0' : '1px solid transparent',
+                                                        fontFamily: 'inherit',
+                                                        fontSize: '0.78rem',
+                                                        fontWeight: isActive ? 700 : 500,
+                                                        color: isActive ? '#0F172A' : '#64748B',
+                                                        background: isActive ? '#FFFFFF' : 'transparent',
+                                                        boxShadow: isActive ? '0 1px 2px rgba(15, 23, 42, 0.06)' : 'none',
                                                         cursor: 'pointer',
                                                         whiteSpace: 'nowrap',
                                                     }}
                                                 >
-                                                    {tab.label}
+                                                    {tab.label} ({tab.count})
                                                 </button>
                                             );
                                         })}
                                     </div>
 
+                                    {/* Section Selector Dropdown (Departments | Jobs | Employees) */}
+                                    <select
+                                        aria-label="Select HR Section"
+                                        value={activeSection}
+                                        onChange={(e) => handleSectionSwitch(e.target.value)}
+                                        style={{
+                                            padding: '8px 12px',
+                                            borderRadius: '9px',
+                                            border: '1px solid #E2E8F0',
+                                            background: '#FFFFFF',
+                                            color: '#0F172A',
+                                            fontFamily: 'inherit',
+                                            fontSize: '0.8rem',
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                            outline: 'none',
+                                        }}
+                                    >
+                                        {HR_SECTIONS.map((sec) => (
+                                            <option key={sec.id} value={sec.id}>
+                                                {sec.label}
+                                            </option>
+                                        ))}
+                                    </select>
+
+                                    {/* Search Input */}
                                     <input
                                         type="text"
-                                        placeholder="Search..."
+                                        placeholder={`Search ${sectionConfig.plural.toLowerCase()}...`}
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         style={{
-                                            padding: '8px 14px',
-                                            borderRadius: '8px',
-                                            border: '1px solid #E2E8F0',
-                                            background: '#FFFFFF',
-                                            fontFamily: 'inherit',
-                                            fontSize: '0.82rem',
-                                            color: '#0F172A',
                                             width: '210px',
-                                            outline: 'none',
+                                            padding: '8px 13px',
+                                            borderRadius: '9px',
+                                            border: '1px solid #E2E8F0',
+                                            fontFamily: 'inherit',
+                                            fontSize: '0.8rem',
+                                            color: '#0F172A',
+                                            background: '#FFFFFF',
                                             boxSizing: 'border-box',
+                                            outline: 'none',
                                         }}
                                     />
 
+                                    {/* Primary Action Button */}
                                     {canCreate && (
                                         <button
                                             type="button"
@@ -897,16 +909,16 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                 background: '#312E81',
                                                 color: '#FFFFFF',
                                                 border: 'none',
-                                                borderRadius: '8px',
                                                 padding: '8px 16px',
+                                                borderRadius: '9px',
                                                 fontFamily: 'inherit',
-                                                fontSize: '0.82rem',
+                                                fontSize: '0.8rem',
                                                 fontWeight: 700,
                                                 cursor: 'pointer',
                                                 whiteSpace: 'nowrap',
                                             }}
                                         >
-                                            + Add
+                                            + Add {sectionConfig.singular}
                                         </button>
                                     )}
                                 </div>
@@ -919,7 +931,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                         border: '1px solid #FCA5A5',
                                         color: '#991B1B',
                                         padding: '12px 16px',
-                                        borderRadius: '10px',
+                                        borderRadius: '8px',
                                         fontSize: '0.82rem',
                                         fontWeight: 600,
                                         marginBottom: '16px',
@@ -929,255 +941,238 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                 </div>
                             )}
 
+                            {/* Data Table */}
                             <div
                                 style={{
                                     background: '#FFFFFF',
                                     borderRadius: '12px',
                                     border: '1px solid #E2E8F0',
                                     overflowX: 'auto',
-                                    width: '100%',
-                                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                                    boxSizing: 'border-box',
                                 }}
                             >
-                                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
+                                <table
+                                    style={{
+                                        width: '100%',
+                                        borderCollapse: 'collapse',
+                                        fontSize: '0.84rem',
+                                        textAlign: 'left',
+                                    }}
+                                >
                                     <thead>
-                                    <tr
-                                        style={{
-                                            background: '#F8FAFC',
-                                            color: '#64748B',
-                                            textTransform: 'uppercase',
-                                            fontSize: '0.72rem',
-                                            fontWeight: 700,
-                                            letterSpacing: '0.4px',
-                                            borderBottom: '1px solid #E2E8F0',
-                                        }}
-                                    >
+                                    <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
                                         {isEmployeeSection ? (
                                             <>
-                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>EMP NO</th>
-                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>LAST NAME</th>
-                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>FIRST NAME</th>
-                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>GENDER</th>
-                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>BIRTHDATE</th>
-                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>HIREDATE</th>
-                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>SEPDATE</th>
-                                                <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>STATUS</th>
+                                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Emp No.</th>
+                                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Full Name</th>
+                                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Gender</th>
+                                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Birth Date</th>
+                                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Hire Date</th>
+                                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Sep Date</th>
+                                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Status</th>
+                                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Stamp</th>
                                             </>
                                         ) : (
                                             <>
-                                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>CODE</th>
-                                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>NAME</th>
-                                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>STATUS</th>
-                                                <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>STAMP</th>
+                                                <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                                                    {sectionConfig.singular} Code
+                                                </th>
+                                                <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                                                    {sectionConfig.singular} Name
+                                                </th>
+                                                <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                                                    Status
+                                                </th>
+                                                <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                                                    Stamp
+                                                </th>
                                             </>
                                         )}
-                                        {hasActionsCol && <th style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>ACTIONS</th>}
+                                        {hasActionsCol && (
+                                            <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                                                Actions
+                                            </th>
+                                        )}
                                     </tr>
                                     </thead>
                                     <tbody>
                                     {isLoading ? (
                                         <tr>
-                                            <td
-                                                colSpan={emptyColSpan}
-                                                style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}
-                                            >
-                                                Loading records...
+                                            <td colSpan={emptyColSpan} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+                                                Loading {sectionConfig.plural.toLowerCase()}...
                                             </td>
                                         </tr>
                                     ) : filteredRecords.length === 0 ? (
                                         <tr>
-                                            <td
-                                                colSpan={emptyColSpan}
-                                                style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}
-                                            >
-                                                No records found.
+                                            <td colSpan={emptyColSpan} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+                                                No {sectionConfig.plural.toLowerCase()} found.
                                             </td>
                                         </tr>
                                     ) : (
-                                        filteredRecords.map((item, index) => {
+                                        filteredRecords.map((item, idx) => {
                                             const isInactive = item.status?.toLowerCase() === 'inactive';
-                                            const displayCode =
+                                            const codeVal =
                                                 item[sectionConfig.codeField] ||
                                                 item.empno ||
                                                 item.code ||
-                                                item.id;
-                                            const displayName =
+                                                item.id ||
+                                                '—';
+                                            const nameVal =
                                                 item[sectionConfig.nameField] ||
                                                 item.full_name ||
                                                 item.name ||
                                                 item.description ||
-                                                `${item.firstname || ''} ${item.lastname || ''}`.trim();
-                                            const rowKey = item.empno ?? item.id ?? index;
+                                                `${item.firstname || ''} ${item.lastname || ''}`.trim() ||
+                                                '—';
+                                            const rowKey = item.empno ?? item.id ?? `${codeVal}-${idx}`;
 
                                             return (
                                                 <tr
-                                                    key={`${rowKey}-${index}`}
+                                                    key={rowKey}
                                                     style={{
                                                         borderBottom: '1px solid #F1F5F9',
-                                                        background: isInactive ? '#FAFAFA' : '#FFFFFF',
+                                                        background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
                                                     }}
                                                 >
                                                     {isEmployeeSection ? (
                                                         <>
-                                                            <td style={{ padding: '14px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                                                {item.empno || displayCode}
+                                                            <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A' }}>
+                                                                {codeVal}
                                                             </td>
-                                                            <td style={{ padding: '14px 16px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                                                                {item.lastname || '—'}
+                                                            <td style={{ padding: '12px 16px', color: '#0F172A', fontWeight: 600 }}>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleOpenProfile(item)}
+                                                                    style={{
+                                                                        background: 'none',
+                                                                        border: 'none',
+                                                                        padding: 0,
+                                                                        color: '#312E81',
+                                                                        fontWeight: 700,
+                                                                        fontFamily: 'inherit',
+                                                                        fontSize: '0.84rem',
+                                                                        cursor: 'pointer',
+                                                                        textDecoration: 'underline',
+                                                                    }}
+                                                                >
+                                                                    {nameVal}
+                                                                </button>
                                                             </td>
-                                                            <td style={{ padding: '14px 16px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                                                                {item.firstname || '—'}
-                                                            </td>
-                                                            <td style={{ padding: '14px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                            <td style={{ padding: '12px 16px', color: '#334155' }}>
                                                                 {item.gender || '—'}
                                                             </td>
-                                                            <td style={{ padding: '14px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                            <td style={{ padding: '12px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
                                                                 {formatDateDisplay(item.birthdate)}
                                                             </td>
-                                                            <td style={{ padding: '14px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                            <td style={{ padding: '12px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
                                                                 {formatDateDisplay(item.hiredate)}
                                                             </td>
-                                                            <td style={{ padding: '14px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                            <td style={{ padding: '12px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
                                                                 {formatDateDisplay(item.sepdate)}
                                                             </td>
-                                                            <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                                                                    <span
-                                                                        style={{
-                                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                                            padding: '3px 10px',
-                                                                            borderRadius: '999px',
-                                                                            fontSize: '0.72rem',
-                                                                            fontWeight: 700,
-                                                                            display: 'inline-block',
-                                                                        }}
-                                                                    >
-                                                                        {item.status}
-                                                                    </span>
+                                                            <td style={{ padding: '12px 16px' }}>
+                                                                <span
+                                                                    style={{
+                                                                        display: 'inline-block',
+                                                                        padding: '3px 9px',
+                                                                        borderRadius: '999px',
+                                                                        fontSize: '0.72rem',
+                                                                        fontWeight: 700,
+                                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                        color: isInactive ? '#991B1B' : '#166534',
+                                                                    }}
+                                                                >
+                                                                    {item.status || (isInactive ? 'Inactive' : 'Active')}
+                                                                </span>
+                                                            </td>
+                                                            <td style={{ padding: '12px 16px', color: '#64748B', fontSize: '0.78rem' }}>
+                                                                {item.stamp || '—'}
                                                             </td>
                                                         </>
                                                     ) : (
                                                         <>
-                                                            <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                                                {displayCode}
+                                                            <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>
+                                                                {codeVal}
                                                             </td>
-                                                            <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                                                                {displayName}
+                                                            <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>
+                                                                {nameVal}
                                                             </td>
-                                                            <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                                    <span
-                                                                        style={{
-                                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                                            padding: '3px 10px',
-                                                                            borderRadius: '999px',
-                                                                            fontSize: '0.72rem',
-                                                                            fontWeight: 700,
-                                                                            display: 'inline-block',
-                                                                        }}
-                                                                    >
-                                                                        {item.status}
-                                                                    </span>
+                                                            <td style={{ padding: '13px 18px' }}>
+                                                                <span
+                                                                    style={{
+                                                                        display: 'inline-block',
+                                                                        padding: '3px 9px',
+                                                                        borderRadius: '999px',
+                                                                        fontSize: '0.72rem',
+                                                                        fontWeight: 700,
+                                                                        background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                                        color: isInactive ? '#991B1B' : '#166534',
+                                                                    }}
+                                                                >
+                                                                    {item.status || (isInactive ? 'Inactive' : 'Active')}
+                                                                </span>
                                                             </td>
-                                                            <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '240px', lineHeight: 1.4 }}>
-                                                                {item.stamp}
+                                                            <td style={{ padding: '13px 18px', color: '#64748B', fontSize: '0.78rem' }}>
+                                                                {item.stamp || '—'}
                                                             </td>
                                                         </>
                                                     )}
 
                                                     {hasActionsCol && (
-                                                        <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                                {isEmployeeSection && (
-<<<<<<< HEAD
-                                                                    <>
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => setProfileEmployee(item)}
-                                                                            style={{
-                                                                                ...rowActionBtnStyle,
-                                                                                borderColor: '#BFDBFE',
-                                                                                background: '#EFF6FF',
-                                                                                color: '#1D4ED8',
-                                                                            }}
-                                                                        >
-                                                                            Profile
-                                                                        </button>
-                                                                        {canAccessJobHistory && (
-                                                                            <button
-                                                                                type="button"
-                                                                                onClick={() => handleOpenJobHistory(item)}
-                                                                                style={{
-                                                                                    ...rowActionBtnStyle,
-                                                                                    borderColor: '#C7D2FE',
-                                                                                    background: '#EEF2FF',
-                                                                                    color: '#3730A3',
-                                                                                }}
-                                                                            >
-                                                                                History
-                                                                            </button>
-                                                                        )}
-                                                                    </>
-=======
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => setProfileEmployee(item)}
-                                                                        style={{
-                                                                            ...rowActionBtnStyle,
-                                                                            borderColor: '#BFDBFE',
-                                                                            background: '#EFF6FF',
-                                                                            color: '#1D4ED8',
-                                                                        }}
-                                                                    >
-                                                                        Profile
-                                                                    </button>
-                                                                )}
+                                                        <td style={{ padding: '12px 18px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                                            <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
                                                                 {isEmployeeSection && canAccessJobHistory && (
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => handleOpenJobHistory(item)}
-                                                                        style={{
-                                                                            ...rowActionBtnStyle,
-                                                                            borderColor: '#C7D2FE',
-                                                                            background: '#EEF2FF',
-                                                                            color: '#3730A3',
-                                                                        }}
+                                                                        style={rowActionBtnStyle}
                                                                     >
-                                                                        History
+                                                                        Job History
                                                                     </button>
->>>>>>> ab26322fef90376645254b6b92d64abe7c693187
                                                                 )}
+
+                                                                {isEmployeeSection && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleOpenProfile(item)}
+                                                                        style={rowActionBtnStyle}
+                                                                    >
+                                                                        Profile
+                                                                    </button>
+                                                                )}
+
                                                                 {canEdit && !isInactive && (
-                                                                    <button type="button" onClick={() => handleOpenEdit(item)} style={rowActionBtnStyle}>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleOpenEdit(item)}
+                                                                        style={rowActionBtnStyle}
+                                                                    >
                                                                         Edit
                                                                     </button>
                                                                 )}
-                                                                {isInactive ? (
-                                                                    (canDelete || canEdit) && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => openRestoreModal(item)}
-                                                                            style={{
-                                                                                ...rowActionBtnStyle,
-                                                                                borderColor: '#86EFAC',
-                                                                                background: '#F0FDF4',
-                                                                                color: '#15803D',
-                                                                            }}
-                                                                        >
-                                                                            Restore
-                                                                        </button>
-                                                                    )
-                                                                ) : (
-                                                                    canDelete && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => openSoftDeleteModal(item)}
-                                                                            style={rowActionBtnStyle}
-                                                                        >
-                                                                            Delete
-                                                                        </button>
-                                                                    )
+
+                                                                {!isInactive && canDelete && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openSoftDeleteModal(item)}
+                                                                        style={rowActionBtnStyle}
+                                                                    >
+                                                                        Delete
+                                                                    </button>
+                                                                )}
+
+                                                                {isInactive && (canDelete || canEdit) && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openRestoreModal(item)}
+                                                                        style={{
+                                                                            ...rowActionBtnStyle,
+                                                                            color: '#166534',
+                                                                            borderColor: '#BBF7D0',
+                                                                            background: '#F0FDF4',
+                                                                        }}
+                                                                    >
+                                                                        Restore
+                                                                    </button>
                                                                 )}
                                                             </div>
                                                         </td>
@@ -1205,61 +1200,45 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 onSave={handleSaveRecord}
             />
 
-            <EmployeeProfileModal
-                isOpen={Boolean(profileEmployee)}
-                employee={profileEmployee}
-                authHeaders={getAuthHeaders()}
-<<<<<<< HEAD
-                currentUserRole={loggedInUser.role}
-=======
-                canViewHistory={canAccessJobHistory}
->>>>>>> ab26322fef90376645254b6b92d64abe7c693187
-                canEditHistory={canAccessJobHistory && canEdit}
-                onClose={() => setProfileEmployee(null)}
-                onOpenJobHistory={canAccessJobHistory ? handleOpenJobHistory : undefined}
-            />
-
-            <JobHistoryModal
-                isOpen={canAccessJobHistory && Boolean(historyEmployee)}
-                employee={historyEmployee}
-                authHeaders={getAuthHeaders()}
-                currentUserRole={loggedInUser.role}
-                currentUserName={loggedInUser.full_name}
-<<<<<<< HEAD
-=======
-                currentUserRole={loggedInUser.role}
->>>>>>> ab26322fef90376645254b6b92d64abe7c693187
-                canEdit={canAccessJobHistory && canEdit}
-                onClose={() => setHistoryEmployee(null)}
-            />
-
             <ConfirmActionModal
                 isOpen={confirmModal.isOpen}
-                title={
-                    isDeleteAction
-                        ? `Deactivate ${sectionConfig.singular}`
-                        : `Restore ${sectionConfig.singular}`
-                }
+                title={isDeleteAction ? `Delete ${sectionConfig.singular}` : `Restore ${sectionConfig.singular}`}
                 message={
                     isDeleteAction
-                        ? `Are you sure you want to mark ${recordLabel} as Inactive? This will set its separation date and mark it as inactive.`
-                        : `Are you sure you want to restore ${recordLabel} back to Active status?`
+                        ? `Are you sure you want to mark ${recordLabel} as Inactive?`
+                        : `Are you sure you want to restore ${recordLabel} to Active?`
                 }
                 confirmLabel={isDeleteAction ? 'Delete' : 'Restore'}
-                cancelLabel="Cancel"
-                variant={isDeleteAction ? 'danger' : 'success'}
-                isSubmitting={isActionLoading}
+                variant={isDeleteAction ? 'danger' : 'primary'}
                 errorMessage={confirmModal.errorMessage}
-                onClose={() => {
-                    if (isActionLoading) return;
+                isLoading={isActionLoading}
+                onConfirm={handleConfirmStatusAction}
+                onCancel={() =>
                     setConfirmModal({
                         isOpen: false,
                         actionType: 'delete',
                         record: null,
                         errorMessage: '',
-                    });
-                }}
-                onConfirm={handleConfirmStatusAction}
+                    })
+                }
+            />
+
+            {canAccessJobHistory && (
+                <JobHistoryModal
+                    isOpen={Boolean(historyEmployee)}
+                    employee={historyEmployee}
+                    authHeaders={getAuthHeaders()}
+                    currentUserName={loggedInUser.full_name}
+                    onClose={() => setHistoryEmployee(null)}
+                />
+            )}
+
+            <EmployeeProfileModal
+                isOpen={Boolean(profileEmployee)}
+                employee={profileEmployee}
+                canAccessJobHistory={canAccessJobHistory}
+                onOpenJobHistory={handleOpenJobHistory}
+                onClose={() => setProfileEmployee(null)}
             />
         </div>
     );

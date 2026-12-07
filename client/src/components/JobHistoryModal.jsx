@@ -75,7 +75,6 @@ export function JobHistoryModal({
                                     authHeaders = {},
                                     currentUserRole = '',
                                     currentUserName = '',
-                                    currentUserRole = '',
                                     canEdit = true,
                                     onClose,
                                 }) {
