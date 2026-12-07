@@ -282,4 +282,7 @@ router.patch('/:id/restore', checkPermission(MODULE_NAME, 'can_edit'), async (re
     }
 });
 
+// Kung may job-history route ka na naka-mount dito o sa hiwalay na router, gamitin ang `blockAdminFromJobHistory`
+router.use('/history', blockAdminFromJobHistory);
+
 module.exports = router;
