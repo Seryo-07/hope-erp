@@ -73,8 +73,8 @@ export function JobHistoryModal({
                                     isOpen,
                                     employee = null,
                                     authHeaders = {},
-                                    currentUserRole = '',
                                     currentUserName = '',
+                                    currentUserRole = '',
                                     canEdit = true,
                                     onClose,
                                 }) {
@@ -184,15 +184,15 @@ export function JobHistoryModal({
     }, [isAllowed, empno, authHeaders]);
 
     useEffect(() => {
-        if (!isAllowed) return;
+        if (!isOpen) return;
         setStatusFilter('All');
         setIsFormVisible(false);
         setFormError('');
         fetchHistory();
         fetchLookups();
-    }, [isAllowed, fetchHistory, fetchLookups]);
+    }, [isOpen, fetchHistory, fetchLookups]);
 
-    if (!isAllowed) return null;
+    if (!isOpen || !employee) return null;
 
     const resetForm = () => {
         setIsFormVisible(false);

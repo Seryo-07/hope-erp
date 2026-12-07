@@ -6,7 +6,7 @@ import { EmployeeProfileModal } from './EmployeeProfileModal';
 
 const API_BASE_ROOT = 'http://localhost:5000/api';
 const API_BASE_URL = `${API_BASE_ROOT}/departments`;
-const FALLBACK_APP_USER_ID = '1792e987-43d8-4caf-9f60-17726bcc8f7b';
+const FALLBACK_APP_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
 
 const HR_SECTIONS = [
     { id: 'departments', label: 'Departments' },
@@ -144,10 +144,10 @@ export default function HumanResources({ onNavigate, currentUser }) {
         };
     }, [currentUser]);
 
-    const role = String(loggedInUser.role || '').trim().toLowerCase();
+    const role = loggedInUser.role?.toLowerCase();
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
-    const canAccessJobHistory = isSuperadmin || !isAdmin;
+    const canAccessJobHistory = isSuperadmin;
 
     const [activeSection, setActiveSection] = useState('departments');
     const isEmployeeSection = activeSection === 'employees';
@@ -233,15 +233,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
         return headers;
     }, [loggedInUser?.id, loggedInUser?.full_name, loggedInUser?.role]);
 
-    const handleOpenJobHistory = useCallback(
-        (emp) => {
-            if (!canAccessJobHistory || !emp) return;
-            setProfileEmployee(null);
-            setHistoryEmployee(emp);
-        },
-        [canAccessJobHistory]
-    );
-
     const fetchRecords = useCallback(async () => {
         if (!canView) return;
         setIsLoading(true);
@@ -297,6 +288,12 @@ export default function HumanResources({ onNavigate, currentUser }) {
         setEditingRecord(item);
         setIsFormOpen(true);
     };
+
+    const handleOpenJobHistory = useCallback((emp) => {
+        if (!emp || !canAccessJobHistory) return;
+        setProfileEmployee(null);
+        setHistoryEmployee(emp);
+    }, [canAccessJobHistory]);
 
     const handleSaveRecord = async (savedItem, mode) => {
         if (mode === 'edit' && !canEdit) return;
@@ -1077,34 +1074,32 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                         <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
                                                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                                                 {isEmployeeSection && (
-                                                                    <>
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => setProfileEmployee(item)}
-                                                                            style={{
-                                                                                ...rowActionBtnStyle,
-                                                                                borderColor: '#BFDBFE',
-                                                                                background: '#EFF6FF',
-                                                                                color: '#1D4ED8',
-                                                                            }}
-                                                                        >
-                                                                            Profile
-                                                                        </button>
-                                                                        {canAccessJobHistory && (
-                                                                            <button
-                                                                                type="button"
-                                                                                onClick={() => handleOpenJobHistory(item)}
-                                                                                style={{
-                                                                                    ...rowActionBtnStyle,
-                                                                                    borderColor: '#C7D2FE',
-                                                                                    background: '#EEF2FF',
-                                                                                    color: '#3730A3',
-                                                                                }}
-                                                                            >
-                                                                                History
-                                                                            </button>
-                                                                        )}
-                                                                    </>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setProfileEmployee(item)}
+                                                                        style={{
+                                                                            ...rowActionBtnStyle,
+                                                                            borderColor: '#BFDBFE',
+                                                                            background: '#EFF6FF',
+                                                                            color: '#1D4ED8',
+                                                                        }}
+                                                                    >
+                                                                        Profile
+                                                                    </button>
+                                                                )}
+                                                                {isEmployeeSection && canAccessJobHistory && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleOpenJobHistory(item)}
+                                                                        style={{
+                                                                            ...rowActionBtnStyle,
+                                                                            borderColor: '#C7D2FE',
+                                                                            background: '#EEF2FF',
+                                                                            color: '#3730A3',
+                                                                        }}
+                                                                    >
+                                                                        History
+                                                                    </button>
                                                                 )}
                                                                 {canEdit && !isInactive && (
                                                                     <button type="button" onClick={() => handleOpenEdit(item)} style={rowActionBtnStyle}>
@@ -1167,7 +1162,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 isOpen={Boolean(profileEmployee)}
                 employee={profileEmployee}
                 authHeaders={getAuthHeaders()}
-                currentUserRole={loggedInUser.role}
+                canViewHistory={canAccessJobHistory}
                 canEditHistory={canAccessJobHistory && canEdit}
                 onClose={() => setProfileEmployee(null)}
                 onOpenJobHistory={canAccessJobHistory ? handleOpenJobHistory : undefined}
@@ -1177,8 +1172,8 @@ export default function HumanResources({ onNavigate, currentUser }) {
                 isOpen={canAccessJobHistory && Boolean(historyEmployee)}
                 employee={historyEmployee}
                 authHeaders={getAuthHeaders()}
-                currentUserRole={loggedInUser.role}
                 currentUserName={loggedInUser.full_name}
+                currentUserRole={loggedInUser.role}
                 canEdit={canAccessJobHistory && canEdit}
                 onClose={() => setHistoryEmployee(null)}
             />

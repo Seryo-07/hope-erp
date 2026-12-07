@@ -46,8 +46,8 @@ export function EmployeeProfileModal({
                                          isOpen,
                                          employee = null,
                                          authHeaders = {},
-                                         currentUserRole = '',
-                                         canEditHistory = true,
+                                         canViewHistory = false,
+                                         canEditHistory = false,
                                          onClose,
                                          onOpenJobHistory,
                                      }) {
@@ -57,15 +57,6 @@ export function EmployeeProfileModal({
         `${employee?.firstname || ''} ${employee?.lastname || ''}`.trim() ||
         empno;
     const isInactive = String(employee?.status || '').toLowerCase() === 'inactive';
-
-    const normalizedRole = String(
-        currentUserRole || authHeaders?.['x-user-role'] || authHeaders?.['X-User-Role'] || ''
-    )
-        .trim()
-        .toUpperCase();
-    const isAdmin = normalizedRole === 'ADMIN';
-    const canViewJobHistory = !isAdmin;
-    const effectiveCanEditHistory = Boolean(canEditHistory) && !isAdmin;
 
     const [historyRows, setHistoryRows] = useState([]);
     const [jobs, setJobs] = useState([]);
@@ -100,28 +91,21 @@ export function EmployeeProfileModal({
         setErrorMsg('');
 
         try {
-            const requests = [
+            const [jobsRes, deptsRes] = await Promise.all([
                 fetch(`${API_JOBS_URL}?status=All`, { headers: authHeaders }),
                 fetch(`${API_DEPARTMENTS_URL}?status=All`, { headers: authHeaders }),
-            ];
+            ]);
 
-            if (canViewJobHistory) {
+            if (canViewHistory) {
                 const params = new URLSearchParams({
                     empno,
                     status: 'All',
                 });
-                requests.unshift(fetch(`${API_JOB_HISTORY_URL}?${params.toString()}`, { headers: authHeaders }));
-            } else {
-                setHistoryRows([]);
-            }
-
-            const responses = await Promise.all(requests);
-            const [histRes, jobsRes, deptsRes] = canViewJobHistory
-                ? responses
-                : [null, responses[0], responses[1]];
-
-            if (histRes) {
+                const histRes = await fetch(`${API_JOB_HISTORY_URL}?${params.toString()}`, {
+                    headers: authHeaders,
+                });
                 const histData = await histRes.json().catch(() => null);
+
                 if (!histRes.ok) {
                     setErrorMsg(histData?.error || 'Failed to load employee job timeline.');
                     setHistoryRows([]);
@@ -135,25 +119,25 @@ export function EmployeeProfileModal({
                     });
                     setHistoryRows(list);
                 }
+            } else {
+                setHistoryRows([]);
             }
 
-            if (jobsRes?.ok) {
+            if (jobsRes.ok) {
                 const jobsData = await jobsRes.json().catch(() => []);
                 setJobs(Array.isArray(jobsData) ? jobsData : []);
             }
-            if (deptsRes?.ok) {
+            if (deptsRes.ok) {
                 const deptsData = await deptsRes.json().catch(() => []);
                 setDepartments(Array.isArray(deptsData) ? deptsData : []);
             }
         } catch {
-            if (canViewJobHistory) {
-                setErrorMsg('Unable to reach server while loading employee profile.');
-                setHistoryRows([]);
-            }
+            setErrorMsg('Unable to reach server while loading employee profile.');
+            setHistoryRows([]);
         } finally {
             setIsLoading(false);
         }
-    }, [isOpen, empno, authHeaders, canViewJobHistory]);
+    }, [isOpen, empno, authHeaders, canViewHistory]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -284,13 +268,15 @@ export function EmployeeProfileModal({
                                 </span>
                             </div>
                             <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#64748B' }}>
-                                Employee Profile{canViewJobHistory ? ' & Career Job Timeline' : ''}
+                                {canViewHistory
+                                    ? 'Employee Profile & Career Job Timeline'
+                                    : 'Employee Profile'}
                             </p>
                         </div>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                        {effectiveCanEditHistory && typeof onOpenJobHistory === 'function' && (
+                        {canViewHistory && canEditHistory && typeof onOpenJobHistory === 'function' && (
                             <button
                                 type="button"
                                 onClick={() => onOpenJobHistory(employee)}
@@ -339,7 +325,7 @@ export function EmployeeProfileModal({
                             border: '1px solid #E2E8F0',
                             borderRadius: '14px',
                             padding: '16px 20px',
-                            marginBottom: canViewJobHistory ? '22px' : '0',
+                            marginBottom: canViewHistory ? '22px' : '0',
                         }}
                     >
                         <div
@@ -397,7 +383,7 @@ export function EmployeeProfileModal({
                                 </div>
                             </div>
 
-                            {canViewJobHistory && (
+                            {canViewHistory && (
                                 <div>
                                     <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 600 }}>Latest Active Role</div>
                                     <div style={{ fontSize: '0.84rem', color: '#0F172A', fontWeight: 700, marginTop: '2px' }}>
@@ -413,9 +399,9 @@ export function EmployeeProfileModal({
                         </div>
                     </div>
 
-                    {canViewJobHistory && (
+                    {/* Timeline Header & Filter (Superadmin / allowed viewer only) */}
+                    {canViewHistory && (
                         <>
-                            {/* Timeline Header & Filter */}
                             <div
                                 style={{
                                     display: 'flex',
@@ -492,7 +478,6 @@ export function EmployeeProfileModal({
                                 </div>
                             )}
 
-                            {/* Timeline List */}
                             {isLoading ? (
                                 <div
                                     style={{
