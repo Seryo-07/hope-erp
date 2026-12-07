@@ -74,8 +74,8 @@ export function JobHistoryModal({
                                     employee = null,
                                     authHeaders = {},
                                     currentUserName = '',
-                                    canView = false,
-                                    canEdit = false,
+                                    currentUserRole = '',
+                                    canEdit = true,
                                     onClose,
                                 }) {
     const empno = String(employee?.empno || employee?.id || '').trim().toUpperCase();
@@ -84,7 +84,14 @@ export function JobHistoryModal({
         `${employee?.firstname || ''} ${employee?.lastname || ''}`.trim() ||
         empno;
 
-    const canManage = Boolean(canView && canEdit);
+    const normalizedRole = String(
+        currentUserRole || authHeaders?.['x-user-role'] || authHeaders?.['X-User-Role'] || ''
+    )
+        .trim()
+        .toUpperCase();
+    const isAdmin = normalizedRole === 'ADMIN';
+    const isAllowed = isOpen && Boolean(employee) && !isAdmin;
+    const effectiveCanEdit = Boolean(canEdit) && !isAdmin;
 
     const [entries, setEntries] = useState([]);
     const [statusFilter, setStatusFilter] = useState('All');
@@ -126,7 +133,7 @@ export function JobHistoryModal({
     }, [departments]);
 
     const fetchLookups = useCallback(async () => {
-        if (!canView) return;
+        if (!isAllowed) return;
         try {
             const [jobsRes, deptsRes] = await Promise.all([
                 fetch(`${API_JOBS_URL}?status=All`, { headers: authHeaders }),
@@ -144,13 +151,10 @@ export function JobHistoryModal({
         } catch {
             // Manual code entry remains available
         }
-    }, [authHeaders, canView]);
+    }, [isAllowed, authHeaders]);
 
     const fetchHistory = useCallback(async () => {
-        if (!isOpen || !empno || !canView) {
-            setEntries([]);
-            return;
-        }
+        if (!isAllowed || !empno) return;
         setIsLoading(true);
         setErrorMsg('');
 
@@ -177,7 +181,7 @@ export function JobHistoryModal({
         } finally {
             setIsLoading(false);
         }
-    }, [isOpen, empno, authHeaders, canView]);
+    }, [isAllowed, empno, authHeaders]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -202,7 +206,7 @@ export function JobHistoryModal({
     };
 
     const handleOpenAdd = () => {
-        if (!canManage) return;
+        if (!effectiveCanEdit) return;
         const latestActive = entries.find((e) => !e.is_deleted) || null;
         setEditMode('create');
         setOriginalEntry(null);
@@ -215,7 +219,7 @@ export function JobHistoryModal({
     };
 
     const handleOpenEdit = (row) => {
-        if (!canManage || row.is_deleted) return;
+        if (!effectiveCanEdit || row.is_deleted) return;
         setEditMode('edit');
         setOriginalEntry(row);
         setEffdate(String(row.effdate || '').slice(0, 10));
@@ -228,7 +232,7 @@ export function JobHistoryModal({
 
     const handleSaveForm = async (e) => {
         e.preventDefault();
-        if (!canManage) return;
+        if (!effectiveCanEdit) return;
         setFormError('');
 
         const cleanJob = String(jobcode || '').trim().toUpperCase();
@@ -302,7 +306,7 @@ export function JobHistoryModal({
     };
 
     const handleSoftDeleteOrRestore = async (row, action) => {
-        if (!canManage || !row) return;
+        if (!effectiveCanEdit || !row) return;
         const rowKey = row.id || `${row.empno}__${row.effdate}__${row.jobcode}`;
         setBusyRowKey(rowKey);
         setErrorMsg('');
@@ -431,482 +435,463 @@ export function JobHistoryModal({
 
                 {/* Body */}
                 <div style={{ padding: '6px 28px 26px', overflowY: 'auto', flex: 1 }}>
-                    {!canView ? (
+                    {/* Filter Tabs + Add History CTA */}
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '12px',
+                            flexWrap: 'wrap',
+                            marginBottom: '18px',
+                        }}
+                    >
+                        <div
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                background: '#F1F5F9',
+                                padding: '3px',
+                                borderRadius: '10px',
+                                border: '1px solid #E2E8F0',
+                                gap: '2px',
+                            }}
+                        >
+                            {['Active', 'Inactive', 'All'].map((tab) => {
+                                const selected = statusFilter === tab;
+                                return (
+                                    <button
+                                        key={tab}
+                                        type="button"
+                                        onClick={() => setStatusFilter(tab)}
+                                        style={{
+                                            padding: '6px 14px',
+                                            borderRadius: '8px',
+                                            border: selected ? '1px solid #E2E8F0' : '1px solid transparent',
+                                            fontFamily: 'inherit',
+                                            fontSize: '0.78rem',
+                                            fontWeight: selected ? 700 : 600,
+                                            background: selected ? '#FFFFFF' : 'transparent',
+                                            color: selected ? '#0F172A' : '#64748B',
+                                            boxShadow: selected ? '0 1px 2px rgba(15, 23, 42, 0.06)' : 'none',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {tab}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {effectiveCanEdit && !isFormVisible && (
+                            <button
+                                type="button"
+                                onClick={handleOpenAdd}
+                                style={{
+                                    background: '#1E3A8A',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    borderRadius: '9px',
+                                    padding: '8px 15px',
+                                    fontFamily: 'inherit',
+                                    fontSize: '0.8rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    boxShadow: '0 2px 6px rgba(30, 58, 138, 0.22)',
+                                }}
+                            >
+                                + Add History
+                            </button>
+                        )}
+                    </div>
+
+                    {errorMsg && (
                         <div
                             style={{
                                 background: '#FEF2F2',
                                 border: '1px solid #FECACA',
                                 color: '#991B1B',
-                                padding: '24px',
-                                borderRadius: '12px',
-                                fontSize: '0.84rem',
+                                padding: '10px 14px',
+                                borderRadius: '10px',
+                                fontSize: '0.78rem',
                                 fontWeight: 600,
-                                textAlign: 'center',
+                                marginBottom: '14px',
                             }}
                         >
-                            You do not have permission to view job history or salary details.
+                            {errorMsg}
                         </div>
-                    ) : (
-                        <>
-                            {/* Filter Tabs + Add History CTA */}
+                    )}
+
+                    {/* Inline Add / Edit Form */}
+                    {isFormVisible && (
+                        <form
+                            onSubmit={handleSaveForm}
+                            style={{
+                                background: '#F8FAFC',
+                                border: '1px solid #DCE3F2',
+                                borderRadius: '12px',
+                                padding: '16px 18px',
+                                marginBottom: '18px',
+                            }}
+                        >
                             <div
                                 style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    gap: '12px',
-                                    flexWrap: 'wrap',
-                                    marginBottom: '18px',
+                                    fontSize: '0.82rem',
+                                    fontWeight: 800,
+                                    color: '#0F172A',
+                                    marginBottom: '12px',
                                 }}
                             >
-                                <div
-                                    style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        background: '#F1F5F9',
-                                        padding: '3px',
-                                        borderRadius: '10px',
-                                        border: '1px solid #E2E8F0',
-                                        gap: '2px',
-                                    }}
-                                >
-                                    {['Active', 'Inactive', 'All'].map((tab) => {
-                                        const selected = statusFilter === tab;
-                                        return (
-                                            <button
-                                                key={tab}
-                                                type="button"
-                                                onClick={() => setStatusFilter(tab)}
-                                                style={{
-                                                    padding: '6px 14px',
-                                                    borderRadius: '8px',
-                                                    border: selected ? '1px solid #E2E8F0' : '1px solid transparent',
-                                                    fontFamily: 'inherit',
-                                                    fontSize: '0.78rem',
-                                                    fontWeight: selected ? 700 : 600,
-                                                    background: selected ? '#FFFFFF' : 'transparent',
-                                                    color: selected ? '#0F172A' : '#64748B',
-                                                    boxShadow: selected ? '0 1px 2px rgba(15, 23, 42, 0.06)' : 'none',
-                                                    cursor: 'pointer',
-                                                }}
-                                            >
-                                                {tab}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-
-                                {canManage && !isFormVisible && (
-                                    <button
-                                        type="button"
-                                        onClick={handleOpenAdd}
-                                        style={{
-                                            background: '#1E3A8A',
-                                            color: '#FFFFFF',
-                                            border: 'none',
-                                            borderRadius: '9px',
-                                            padding: '8px 15px',
-                                            fontFamily: 'inherit',
-                                            fontSize: '0.8rem',
-                                            fontWeight: 700,
-                                            cursor: 'pointer',
-                                            boxShadow: '0 2px 6px rgba(30, 58, 138, 0.22)',
-                                        }}
-                                    >
-                                        + Add History
-                                    </button>
-                                )}
+                                {editMode === 'edit' ? 'Edit Promotion / Transfer' : 'New Promotion / Transfer'}
                             </div>
 
-                            {errorMsg && (
+                            {formError && (
                                 <div
                                     style={{
                                         background: '#FEF2F2',
                                         border: '1px solid #FECACA',
                                         color: '#991B1B',
-                                        padding: '10px 14px',
-                                        borderRadius: '10px',
-                                        fontSize: '0.78rem',
+                                        padding: '8px 12px',
+                                        borderRadius: '8px',
+                                        fontSize: '0.76rem',
                                         fontWeight: 600,
-                                        marginBottom: '14px',
+                                        marginBottom: '12px',
                                     }}
                                 >
-                                    {errorMsg}
+                                    {formError}
                                 </div>
                             )}
 
-                            {/* Inline Add / Edit Form */}
-                            {canManage && isFormVisible && (
-                                <form
-                                    onSubmit={handleSaveForm}
-                                    style={{
-                                        background: '#F8FAFC',
-                                        border: '1px solid #DCE3F2',
-                                        borderRadius: '12px',
-                                        padding: '16px 18px',
-                                        marginBottom: '18px',
-                                    }}
-                                >
-                                    <div
-                                        style={{
-                                            fontSize: '0.82rem',
-                                            fontWeight: 800,
-                                            color: '#0F172A',
-                                            marginBottom: '12px',
-                                        }}
-                                    >
-                                        {editMode === 'edit' ? 'Edit Promotion / Transfer' : 'New Promotion / Transfer'}
-                                    </div>
-
-                                    {formError && (
-                                        <div
-                                            style={{
-                                                background: '#FEF2F2',
-                                                border: '1px solid #FECACA',
-                                                color: '#991B1B',
-                                                padding: '8px 12px',
-                                                borderRadius: '8px',
-                                                fontSize: '0.76rem',
-                                                fontWeight: 600,
-                                                marginBottom: '12px',
-                                            }}
-                                        >
-                                            {formError}
-                                        </div>
-                                    )}
-
-                                    <div
-                                        style={{
-                                            display: 'grid',
-                                            gridTemplateColumns: 'repeat(4, minmax(130px, 1fr))',
-                                            gap: '12px',
-                                            marginBottom: '14px',
-                                        }}
-                                    >
-                                        <div>
-                                            <label htmlFor="jh-effdate" style={labelStyle}>
-                                                Effective Date *
-                                            </label>
-                                            <input
-                                                id="jh-effdate"
-                                                type="date"
-                                                value={effdate}
-                                                onChange={(e) => setEffdate(e.target.value)}
-                                                disabled={isSaving}
-                                                style={inputStyle}
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label htmlFor="jh-jobcode" style={labelStyle}>
-                                                Job Code *
-                                            </label>
-                                            <input
-                                                id="jh-jobcode"
-                                                type="text"
-                                                list="jh-job-list"
-                                                placeholder="e.g. MGR, SPVR"
-                                                value={jobcode}
-                                                onChange={(e) => setJobcode(e.target.value.toUpperCase())}
-                                                disabled={isSaving}
-                                                style={inputStyle}
-                                            />
-                                            <datalist id="jh-job-list">
-                                                {jobs.map((j) => {
-                                                    const code = j.jobcode || j.job_code || j.id;
-                                                    const desc = j.jobdesc || j.job_description || j.name || '';
-                                                    return (
-                                                        <option key={code} value={code}>
-                                                            {desc}
-                                                        </option>
-                                                    );
-                                                })}
-                                            </datalist>
-                                        </div>
-
-                                        <div>
-                                            <label htmlFor="jh-deptcode" style={labelStyle}>
-                                                Department *
-                                            </label>
-                                            <input
-                                                id="jh-deptcode"
-                                                type="text"
-                                                list="jh-dept-list"
-                                                placeholder="e.g. IT, HRD"
-                                                value={deptcode}
-                                                onChange={(e) => setDeptcode(e.target.value.toUpperCase())}
-                                                disabled={isSaving}
-                                                style={inputStyle}
-                                            />
-                                            <datalist id="jh-dept-list">
-                                                {departments.map((d) => {
-                                                    const code = d.deptcode || d.department_code || d.id;
-                                                    const desc = d.deptname || d.department_name || d.name || '';
-                                                    return (
-                                                        <option key={code} value={code}>
-                                                            {desc}
-                                                        </option>
-                                                    );
-                                                })}
-                                            </datalist>
-                                        </div>
-
-                                        <div>
-                                            <label htmlFor="jh-salary" style={labelStyle}>
-                                                Salary *
-                                            </label>
-                                            <input
-                                                id="jh-salary"
-                                                type="number"
-                                                step="0.01"
-                                                min="0"
-                                                placeholder="e.g. 52000.00"
-                                                value={salary}
-                                                onChange={(e) => setSalary(e.target.value)}
-                                                disabled={isSaving}
-                                                style={inputStyle}
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                                        <button
-                                            type="button"
-                                            onClick={resetForm}
-                                            disabled={isSaving}
-                                            style={actionBtnStyle}
-                                        >
-                                            Cancel
-                                        </button>
-                                        <button
-                                            type="submit"
-                                            disabled={isSaving}
-                                            style={{
-                                                padding: '6px 14px',
-                                                borderRadius: '7px',
-                                                border: 'none',
-                                                background: '#1E3A8A',
-                                                color: '#FFFFFF',
-                                                fontFamily: 'inherit',
-                                                fontSize: '0.76rem',
-                                                fontWeight: 700,
-                                                cursor: 'pointer',
-                                            }}
-                                        >
-                                            {isSaving ? 'Saving...' : editMode === 'edit' ? 'Update' : 'Save'}
-                                        </button>
-                                    </div>
-                                </form>
-                            )}
-
-                            {/* Rounded Card Table */}
                             <div
                                 style={{
-                                    border: '1px solid #DCE3F2',
-                                    borderRadius: '14px',
-                                    overflowX: 'auto',
-                                    background: '#FFFFFF',
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(4, minmax(130px, 1fr))',
+                                    gap: '12px',
+                                    marginBottom: '14px',
                                 }}
                             >
-                                <table
+                                <div>
+                                    <label htmlFor="jh-effdate" style={labelStyle}>
+                                        Effective Date *
+                                    </label>
+                                    <input
+                                        id="jh-effdate"
+                                        type="date"
+                                        value={effdate}
+                                        onChange={(e) => setEffdate(e.target.value)}
+                                        disabled={isSaving}
+                                        style={inputStyle}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label htmlFor="jh-jobcode" style={labelStyle}>
+                                        Job Code *
+                                    </label>
+                                    <input
+                                        id="jh-jobcode"
+                                        type="text"
+                                        list="jh-job-list"
+                                        placeholder="e.g. MGR, SPVR"
+                                        value={jobcode}
+                                        onChange={(e) => setJobcode(e.target.value.toUpperCase())}
+                                        disabled={isSaving}
+                                        style={inputStyle}
+                                    />
+                                    <datalist id="jh-job-list">
+                                        {jobs.map((j) => {
+                                            const code = j.jobcode || j.job_code || j.id;
+                                            const desc = j.jobdesc || j.job_description || j.name || '';
+                                            return (
+                                                <option key={code} value={code}>
+                                                    {desc}
+                                                </option>
+                                            );
+                                        })}
+                                    </datalist>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="jh-deptcode" style={labelStyle}>
+                                        Department *
+                                    </label>
+                                    <input
+                                        id="jh-deptcode"
+                                        type="text"
+                                        list="jh-dept-list"
+                                        placeholder="e.g. IT, HRD"
+                                        value={deptcode}
+                                        onChange={(e) => setDeptcode(e.target.value.toUpperCase())}
+                                        disabled={isSaving}
+                                        style={inputStyle}
+                                    />
+                                    <datalist id="jh-dept-list">
+                                        {departments.map((d) => {
+                                            const code = d.deptcode || d.department_code || d.id;
+                                            const desc = d.deptname || d.department_name || d.name || '';
+                                            return (
+                                                <option key={code} value={code}>
+                                                    {desc}
+                                                </option>
+                                            );
+                                        })}
+                                    </datalist>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="jh-salary" style={labelStyle}>
+                                        Salary *
+                                    </label>
+                                    <input
+                                        id="jh-salary"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        placeholder="e.g. 52000.00"
+                                        value={salary}
+                                        onChange={(e) => setSalary(e.target.value)}
+                                        disabled={isSaving}
+                                        style={inputStyle}
+                                    />
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                                <button
+                                    type="button"
+                                    onClick={resetForm}
+                                    disabled={isSaving}
+                                    style={actionBtnStyle}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isSaving}
                                     style={{
-                                        width: '100%',
-                                        borderCollapse: 'collapse',
-                                        textAlign: 'left',
-                                        fontSize: '0.82rem',
+                                        padding: '6px 14px',
+                                        borderRadius: '7px',
+                                        border: 'none',
+                                        background: '#1E3A8A',
+                                        color: '#FFFFFF',
+                                        fontFamily: 'inherit',
+                                        fontSize: '0.76rem',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
                                     }}
                                 >
-                                    <thead>
-                                    <tr
-                                        style={{
-                                            color: '#64748B',
-                                            textTransform: 'uppercase',
-                                            fontSize: '0.68rem',
-                                            fontWeight: 700,
-                                            letterSpacing: '0.45px',
-                                            borderBottom: '1px solid #E2E8F0',
-                                        }}
-                                    >
-                                        <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>EFF DATE</th>
-                                        <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>JOB</th>
-                                        <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>DEPARTMENT</th>
-                                        <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>SALARY</th>
-                                        <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>STATUS</th>
-                                        <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>STAMP</th>
-                                        {canManage && (
-                                            <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>ACTIONS</th>
-                                        )}
-                                    </tr>
-                                    </thead>
-                                    <tbody>
-                                    {isLoading ? (
-                                        <tr>
-                                            <td
-                                                colSpan={canManage ? 7 : 6}
-                                                style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}
-                                            >
-                                                Loading job history...
-                                            </td>
-                                        </tr>
-                                    ) : visibleEntries.length === 0 ? (
-                                        <tr>
-                                            <td
-                                                colSpan={canManage ? 7 : 6}
-                                                style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}
-                                            >
-                                                No job history records found.
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        visibleEntries.map((row) => {
-                                            const rowKey = row.id || `${row.empno}__${row.effdate}__${row.jobcode}`;
-                                            const isBusy = busyRowKey === rowKey;
-                                            const jobDesc = jobLabelMap.get(row.jobcode);
-                                            const deptDesc = deptLabelMap.get(row.deptcode);
-                                            const badgeStyle = getMovementBadgeStyle(row.movement_type);
+                                    {isSaving ? 'Saving...' : editMode === 'edit' ? 'Update' : 'Save'}
+                                </button>
+                            </div>
+                        </form>
+                    )}
 
-                                            return (
-                                                <tr
-                                                    key={rowKey}
-                                                    style={{
-                                                        borderBottom: '1px solid #EEF2F6',
-                                                        background: row.is_deleted ? '#F8FAFC' : '#FFFFFF',
-                                                        verticalAlign: 'middle',
-                                                    }}
-                                                >
-                                                    <td
+                    {/* Rounded Card Table */}
+                    <div
+                        style={{
+                            border: '1px solid #DCE3F2',
+                            borderRadius: '14px',
+                            overflowX: 'auto',
+                            background: '#FFFFFF',
+                        }}
+                    >
+                        <table
+                            style={{
+                                width: '100%',
+                                borderCollapse: 'collapse',
+                                textAlign: 'left',
+                                fontSize: '0.82rem',
+                            }}
+                        >
+                            <thead>
+                            <tr
+                                style={{
+                                    color: '#64748B',
+                                    textTransform: 'uppercase',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 700,
+                                    letterSpacing: '0.45px',
+                                    borderBottom: '1px solid #E2E8F0',
+                                }}
+                            >
+                                <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>EFF DATE</th>
+                                <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>JOB</th>
+                                <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>DEPARTMENT</th>
+                                <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>SALARY</th>
+                                <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>STATUS</th>
+                                <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>STAMP</th>
+                                {effectiveCanEdit && (
+                                    <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>ACTIONS</th>
+                                )}
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {isLoading ? (
+                                <tr>
+                                    <td
+                                        colSpan={effectiveCanEdit ? 7 : 6}
+                                        style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}
+                                    >
+                                        Loading job history...
+                                    </td>
+                                </tr>
+                            ) : visibleEntries.length === 0 ? (
+                                <tr>
+                                    <td
+                                        colSpan={effectiveCanEdit ? 7 : 6}
+                                        style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}
+                                    >
+                                        No job history records found.
+                                    </td>
+                                </tr>
+                            ) : (
+                                visibleEntries.map((row) => {
+                                    const rowKey = row.id || `${row.empno}__${row.effdate}__${row.jobcode}`;
+                                    const isBusy = busyRowKey === rowKey;
+                                    const jobDesc = jobLabelMap.get(row.jobcode);
+                                    const deptDesc = deptLabelMap.get(row.deptcode);
+                                    const badgeStyle = getMovementBadgeStyle(row.movement_type);
+
+                                    return (
+                                        <tr
+                                            key={rowKey}
+                                            style={{
+                                                borderBottom: '1px solid #EEF2F6',
+                                                background: row.is_deleted ? '#F8FAFC' : '#FFFFFF',
+                                                verticalAlign: 'middle',
+                                            }}
+                                        >
+                                            <td
+                                                style={{
+                                                    padding: '14px 16px',
+                                                    color: '#1E293B',
+                                                    fontWeight: 500,
+                                                    whiteSpace: 'nowrap',
+                                                }}
+                                            >
+                                                {formatEffDateDisplay(row.effdate)}
+                                            </td>
+
+                                            <td style={{ padding: '14px 16px', color: '#0F172A', minWidth: '150px' }}>
+                                                <div style={{ fontWeight: 600, lineHeight: 1.35 }}>
+                                                    {jobDesc ? `${row.jobcode} — ${jobDesc}` : row.jobcode}
+                                                </div>
+                                                {row.movement_type && (
+                                                    <span
                                                         style={{
-                                                            padding: '14px 16px',
-                                                            color: '#1E293B',
-                                                            fontWeight: 500,
-                                                            whiteSpace: 'nowrap',
+                                                            marginTop: '4px',
+                                                            display: 'inline-block',
+                                                            padding: '1px 7px',
+                                                            borderRadius: '999px',
+                                                            fontSize: '0.66rem',
+                                                            fontWeight: 600,
+                                                            background: badgeStyle.bg,
+                                                            color: badgeStyle.color,
+                                                            border: `1px solid ${badgeStyle.border}`,
                                                         }}
                                                     >
-                                                        {formatEffDateDisplay(row.effdate)}
-                                                    </td>
+                                                            {row.movement_type}
+                                                        </span>
+                                                )}
+                                            </td>
 
-                                                    <td style={{ padding: '14px 16px', color: '#0F172A', minWidth: '150px' }}>
-                                                        <div style={{ fontWeight: 600, lineHeight: 1.35 }}>
-                                                            {jobDesc ? `${row.jobcode} — ${jobDesc}` : row.jobcode}
-                                                        </div>
-                                                        {row.movement_type && (
-                                                            <span
+                                            <td
+                                                style={{
+                                                    padding: '14px 16px',
+                                                    color: '#1E293B',
+                                                    fontWeight: 500,
+                                                    minWidth: '140px',
+                                                }}
+                                            >
+                                                {deptDesc ? `${row.deptcode} — ${deptDesc}` : row.deptcode}
+                                            </td>
+
+                                            <td
+                                                style={{
+                                                    padding: '14px 16px',
+                                                    color: '#0F172A',
+                                                    fontWeight: 700,
+                                                    whiteSpace: 'nowrap',
+                                                }}
+                                            >
+                                                {formatSalaryDisplay(row.salary)}
+                                            </td>
+
+                                            <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
+                                                    <span
+                                                        style={{
+                                                            background: row.is_deleted ? '#FEF2F2' : '#ECFDF5',
+                                                            color: row.is_deleted ? '#B91C1C' : '#059669',
+                                                            border: `1px solid ${row.is_deleted ? '#FECACA' : '#A7F3D0'}`,
+                                                            padding: '3px 9px',
+                                                            borderRadius: '999px',
+                                                            fontSize: '0.72rem',
+                                                            fontWeight: 700,
+                                                        }}
+                                                    >
+                                                        {row.status}
+                                                    </span>
+                                            </td>
+
+                                            <td
+                                                style={{
+                                                    padding: '14px 16px',
+                                                    color: '#64748B',
+                                                    fontSize: '0.72rem',
+                                                    lineHeight: 1.4,
+                                                    maxWidth: '170px',
+                                                }}
+                                            >
+                                                {row.stamp || '—'}
+                                            </td>
+
+                                            {effectiveCanEdit && (
+                                                <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
+                                                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                                        {!row.is_deleted && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={isBusy}
+                                                                onClick={() => handleOpenEdit(row)}
+                                                                style={actionBtnStyle}
+                                                            >
+                                                                Edit
+                                                            </button>
+                                                        )}
+                                                        {row.is_deleted ? (
+                                                            <button
+                                                                type="button"
+                                                                disabled={isBusy}
+                                                                onClick={() => handleSoftDeleteOrRestore(row, 'restore')}
                                                                 style={{
-                                                                    marginTop: '4px',
-                                                                    display: 'inline-block',
-                                                                    padding: '1px 7px',
-                                                                    borderRadius: '999px',
-                                                                    fontSize: '0.66rem',
-                                                                    fontWeight: 600,
-                                                                    background: badgeStyle.bg,
-                                                                    color: badgeStyle.color,
-                                                                    border: `1px solid ${badgeStyle.border}`,
+                                                                    ...actionBtnStyle,
+                                                                    borderColor: '#86EFAC',
+                                                                    background: '#F0FDF4',
+                                                                    color: '#15803D',
                                                                 }}
                                                             >
-                                                                {row.movement_type}
-                                                            </span>
+                                                                Restore
+                                                            </button>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                disabled={isBusy}
+                                                                onClick={() => handleSoftDeleteOrRestore(row, 'deactivate')}
+                                                                style={actionBtnStyle}
+                                                            >
+                                                                Delete
+                                                            </button>
                                                         )}
-                                                    </td>
-
-                                                    <td
-                                                        style={{
-                                                            padding: '14px 16px',
-                                                            color: '#1E293B',
-                                                            fontWeight: 500,
-                                                            minWidth: '140px',
-                                                        }}
-                                                    >
-                                                        {deptDesc ? `${row.deptcode} — ${deptDesc}` : row.deptcode}
-                                                    </td>
-
-                                                    <td
-                                                        style={{
-                                                            padding: '14px 16px',
-                                                            color: '#0F172A',
-                                                            fontWeight: 700,
-                                                            whiteSpace: 'nowrap',
-                                                        }}
-                                                    >
-                                                        {formatSalaryDisplay(row.salary)}
-                                                    </td>
-
-                                                    <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                                                        <span
-                                                            style={{
-                                                                background: row.is_deleted ? '#FEF2F2' : '#ECFDF5',
-                                                                color: row.is_deleted ? '#B91C1C' : '#059669',
-                                                                border: `1px solid ${row.is_deleted ? '#FECACA' : '#A7F3D0'}`,
-                                                                padding: '3px 9px',
-                                                                borderRadius: '999px',
-                                                                fontSize: '0.72rem',
-                                                                fontWeight: 700,
-                                                            }}
-                                                        >
-                                                            {row.status}
-                                                        </span>
-                                                    </td>
-
-                                                    <td
-                                                        style={{
-                                                            padding: '14px 16px',
-                                                            color: '#64748B',
-                                                            fontSize: '0.72rem',
-                                                            lineHeight: 1.4,
-                                                            maxWidth: '170px',
-                                                        }}
-                                                    >
-                                                        {row.stamp || '—'}
-                                                    </td>
-
-                                                    {canManage && (
-                                                        <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                                                            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                                                                {!row.is_deleted && (
-                                                                    <button
-                                                                        type="button"
-                                                                        disabled={isBusy}
-                                                                        onClick={() => handleOpenEdit(row)}
-                                                                        style={actionBtnStyle}
-                                                                    >
-                                                                        Edit
-                                                                    </button>
-                                                                )}
-                                                                {row.is_deleted ? (
-                                                                    <button
-                                                                        type="button"
-                                                                        disabled={isBusy}
-                                                                        onClick={() => handleSoftDeleteOrRestore(row, 'restore')}
-                                                                        style={{
-                                                                            ...actionBtnStyle,
-                                                                            borderColor: '#86EFAC',
-                                                                            background: '#F0FDF4',
-                                                                            color: '#15803D',
-                                                                        }}
-                                                                    >
-                                                                        Restore
-                                                                    </button>
-                                                                ) : (
-                                                                    <button
-                                                                        type="button"
-                                                                        disabled={isBusy}
-                                                                        onClick={() => handleSoftDeleteOrRestore(row, 'deactivate')}
-                                                                        style={actionBtnStyle}
-                                                                    >
-                                                                        Delete
-                                                                    </button>
-                                                                )}
-                                                            </div>
-                                                        </td>
-                                                    )}
-                                                </tr>
-                                            );
-                                        })
-                                    )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </>
-                    )}
+                                                    </div>
+                                                </td>
+                                            )}
+                                        </tr>
+                                    );
+                                })
+                            )}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>

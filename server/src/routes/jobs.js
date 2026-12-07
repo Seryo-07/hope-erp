@@ -6,28 +6,21 @@ const checkPermission = require('../middleware/checkPermission');
 // Palitan kung iba ang exact module name sa `public.module` (hal. 'Job' o 'Jobs')
 const MODULE_NAME = 'Job';
 
-const requireHrAdminOrPermission = (requiredAction) => {
-    const permMiddleware = checkPermission(MODULE_NAME, requiredAction);
-    return async (req, res, next) => {
-        const userId = req.headers['x-user-id'];
-        if (!userId) {
-            return res.status(401).json({ error: 'Unauthorized: User ID header missing' });
-        }
+const getRequestRole = (req) =>
+    String(
+        req.user?.role ||
+        req.headers['x-user-role'] ||
+        req.headers['x-role'] ||
+        ''
+    )
+        .trim()
+        .toUpperCase();
 
-        const { data: appUser } = await supabase
-            .from('app_user')
-            .select('id, role, status, is_blocked, empno, full_name')
-            .eq('id', userId)
-            .single();
-
-        const roleLower = String(appUser?.role || '').toLowerCase();
-        if (appUser && (roleLower === 'superadmin' || roleLower === 'admin')) {
-            req.user = appUser;
-            return next();
-        }
-
-        return permMiddleware(req, res, next);
-    };
+const blockAdminFromJobHistory = (req, res, next) => {
+    if (getRequestRole(req) === 'ADMIN') {
+        return res.status(403).json({ error: 'Admin role is not allowed to view or manage job history.' });
+    }
+    return next();
 };
 
 const normalizeJobCode = (rawCode) =>
@@ -96,7 +89,7 @@ const mapJobDbError = (err, fallbackMessage) => {
 };
 
 // GET /api/jobs
-router.get('/', requireHrAdminOrPermission('can_view'), async (req, res) => {
+router.get('/', checkPermission(MODULE_NAME, 'can_view'), async (req, res) => {
     try {
         const { status = 'All', search = '' } = req.query;
         const normalizedStatus = String(status).trim().toLowerCase();
@@ -136,7 +129,7 @@ router.get('/', requireHrAdminOrPermission('can_view'), async (req, res) => {
 });
 
 // POST /api/jobs
-router.post('/', requireHrAdminOrPermission('can_edit'), async (req, res) => {
+router.post('/', checkPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
     try {
         const rawCode = req.body.jobcode ?? req.body.id;
         const rawDesc = req.body.jobdesc ?? req.body.name;
@@ -180,7 +173,7 @@ router.post('/', requireHrAdminOrPermission('can_edit'), async (req, res) => {
 });
 
 // PUT /api/jobs/:id
-router.put('/:id', requireHrAdminOrPermission('can_edit'), async (req, res) => {
+router.put('/:id', checkPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
     try {
         const jobcode = normalizeJobCode(req.params.id);
         const rawDesc = req.body.jobdesc ?? req.body.name;
@@ -226,7 +219,7 @@ router.put('/:id', requireHrAdminOrPermission('can_edit'), async (req, res) => {
 });
 
 // PATCH /api/jobs/:id/deactivate
-router.patch('/:id/deactivate', requireHrAdminOrPermission('can_edit'), async (req, res) => {
+router.patch('/:id/deactivate', checkPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
     try {
         const jobcode = normalizeJobCode(req.params.id);
         if (!jobcode || jobcode.length > 10) {
@@ -258,7 +251,7 @@ router.patch('/:id/deactivate', requireHrAdminOrPermission('can_edit'), async (r
 });
 
 // PATCH /api/jobs/:id/restore
-router.patch('/:id/restore', requireHrAdminOrPermission('can_edit'), async (req, res) => {
+router.patch('/:id/restore', checkPermission(MODULE_NAME, 'can_edit'), async (req, res) => {
     try {
         const jobcode = normalizeJobCode(req.params.id);
         if (!jobcode || jobcode.length > 10) {

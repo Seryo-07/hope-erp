@@ -91,29 +91,21 @@ export function EmployeeProfileModal({
         setErrorMsg('');
 
         try {
-            const requests = [
+            const [jobsRes, deptsRes] = await Promise.all([
                 fetch(`${API_JOBS_URL}?status=All`, { headers: authHeaders }),
                 fetch(`${API_DEPARTMENTS_URL}?status=All`, { headers: authHeaders }),
-            ];
+            ]);
 
             if (canViewHistory) {
                 const params = new URLSearchParams({
                     empno,
                     status: 'All',
                 });
-                requests.unshift(
-                    fetch(`${API_JOB_HISTORY_URL}?${params.toString()}`, { headers: authHeaders })
-                );
-            } else {
-                setHistoryRows([]);
-            }
-
-            const results = await Promise.all(requests);
-            const [jobsRes, deptsRes] = canViewHistory ? results.slice(1) : results;
-            const histRes = canViewHistory ? results[0] : null;
-
-            if (histRes) {
+                const histRes = await fetch(`${API_JOB_HISTORY_URL}?${params.toString()}`, {
+                    headers: authHeaders,
+                });
                 const histData = await histRes.json().catch(() => null);
+
                 if (!histRes.ok) {
                     setErrorMsg(histData?.error || 'Failed to load employee job timeline.');
                     setHistoryRows([]);
@@ -127,13 +119,15 @@ export function EmployeeProfileModal({
                     });
                     setHistoryRows(list);
                 }
+            } else {
+                setHistoryRows([]);
             }
 
-            if (jobsRes?.ok) {
+            if (jobsRes.ok) {
                 const jobsData = await jobsRes.json().catch(() => []);
                 setJobs(Array.isArray(jobsData) ? jobsData : []);
             }
-            if (deptsRes?.ok) {
+            if (deptsRes.ok) {
                 const deptsData = await deptsRes.json().catch(() => []);
                 setDepartments(Array.isArray(deptsData) ? deptsData : []);
             }
@@ -153,24 +147,22 @@ export function EmployeeProfileModal({
 
     if (!isOpen || !employee) return null;
 
-    const activeTimeline = canViewHistory ? historyRows.filter((item) => !item.is_deleted) : [];
+    const activeTimeline = historyRows.filter((item) => !item.is_deleted);
     const latestActive = activeTimeline[0] || null;
 
-    const visibleTimeline = canViewHistory
-        ? historyRows.filter((item) => {
-            if (statusFilter === 'Active') return !item.is_deleted;
-            if (statusFilter === 'Inactive') return Boolean(item.is_deleted);
-            return true;
-        })
-        : [];
+    const visibleTimeline = historyRows.filter((item) => {
+        if (statusFilter === 'Active') return !item.is_deleted;
+        if (statusFilter === 'Inactive') return Boolean(item.is_deleted);
+        return true;
+    });
 
-    const latestJobLabel = canViewHistory && latestActive
+    const latestJobLabel = latestActive
         ? jobMap.get(String(latestActive.jobcode || '').toUpperCase())
             ? `${latestActive.jobcode} — ${jobMap.get(String(latestActive.jobcode || '').toUpperCase())}`
             : latestActive.jobcode
         : '—';
 
-    const latestDeptLabel = canViewHistory && latestActive
+    const latestDeptLabel = latestActive
         ? deptMap.get(String(latestActive.deptcode || '').toUpperCase())
             ? `${latestActive.deptcode} — ${deptMap.get(String(latestActive.deptcode || '').toUpperCase())}`
             : latestActive.deptcode

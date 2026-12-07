@@ -147,3 +147,9 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Database backups and credentials
+backups/
+*.dump
+*.backup
+*.sql.gz
