@@ -6,6 +6,19 @@ const checkPermission = require('../middleware/checkPermission');
 const MODULE_NAME = 'Job History';
 
 const resolveUserRole = async (req) => {
+<<<<<<< HEAD
+=======
+    const headerRole = String(
+        req.headers['x-user-role'] || req.headers['x-role'] || req.user?.role || ''
+    )
+        .trim()
+        .toLowerCase();
+
+    if (headerRole === 'superadmin') {
+        return 'superadmin';
+    }
+
+>>>>>>> ab26322fef90376645254b6b92d64abe7c693187
     const userId = String(req.headers['x-user-id'] || '').trim();
     if (userId) {
         const { data, error } = await supabase
@@ -19,9 +32,13 @@ const resolveUserRole = async (req) => {
         }
     }
 
+<<<<<<< HEAD
     return String(req.headers['x-user-role'] || req.headers['x-role'] || '')
         .trim()
         .toLowerCase();
+=======
+    return headerRole;
+>>>>>>> ab26322fef90376645254b6b92d64abe7c693187
 };
 
 const guardJobHistoryRole = async (req, res, next) => {
@@ -33,6 +50,7 @@ const guardJobHistoryRole = async (req, res, next) => {
             return next();
         }
 
+<<<<<<< HEAD
         if (role === 'admin') {
             return res.status(403).json({
                 error: 'Forbidden: Admin role is not allowed to view or manage job history.',
@@ -40,6 +58,11 @@ const guardJobHistoryRole = async (req, res, next) => {
         }
 
         return next();
+=======
+        return res.status(403).json({
+            error: 'Forbidden: Only Superadmin can view or manage job history.',
+        });
+>>>>>>> ab26322fef90376645254b6b92d64abe7c693187
     } catch (err) {
         return res.status(500).json({
             error: err.message || 'Server error validating job history access.',

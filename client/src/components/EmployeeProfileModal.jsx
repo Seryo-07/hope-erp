@@ -47,7 +47,8 @@ export function EmployeeProfileModal({
                                          employee = null,
                                          authHeaders = {},
                                          currentUserRole = '',
-                                         canEditHistory = true,
+                                         canViewHistory = false,
+                                         canEditHistory = false,
                                          onClose,
                                          onOpenJobHistory,
                                      }) {
@@ -64,7 +65,7 @@ export function EmployeeProfileModal({
         .trim()
         .toUpperCase();
     const isAdmin = normalizedRole === 'ADMIN';
-    const canViewJobHistory = !isAdmin;
+    const canViewJobHistory = Boolean(canViewHistory) && !isAdmin;
     const effectiveCanEditHistory = Boolean(canEditHistory) && !isAdmin;
 
     const [historyRows, setHistoryRows] = useState([]);
@@ -110,7 +111,9 @@ export function EmployeeProfileModal({
                     empno,
                     status: 'All',
                 });
-                requests.unshift(fetch(`${API_JOB_HISTORY_URL}?${params.toString()}`, { headers: authHeaders }));
+                requests.unshift(
+                    fetch(`${API_JOB_HISTORY_URL}?${params.toString()}`, { headers: authHeaders })
+                );
             } else {
                 setHistoryRows([]);
             }
@@ -284,13 +287,15 @@ export function EmployeeProfileModal({
                                 </span>
                             </div>
                             <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#64748B' }}>
-                                Employee Profile{canViewJobHistory ? ' & Career Job Timeline' : ''}
+                                {canViewJobHistory
+                                    ? 'Employee Profile & Career Job Timeline'
+                                    : 'Employee Profile'}
                             </p>
                         </div>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                        {effectiveCanEditHistory && typeof onOpenJobHistory === 'function' && (
+                        {canViewJobHistory && effectiveCanEditHistory && typeof onOpenJobHistory === 'function' && (
                             <button
                                 type="button"
                                 onClick={() => onOpenJobHistory(employee)}
@@ -601,3 +606,5 @@ export function EmployeeProfileModal({
         </div>
     );
 }
+
+export default EmployeeProfileModal;
