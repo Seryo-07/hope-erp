@@ -73,6 +73,7 @@ export function JobHistoryModal({
                                     isOpen,
                                     employee = null,
                                     authHeaders = {},
+                                    currentUserRole = '',
                                     currentUserName = '',
                                     canEdit = true,
                                     onClose,
@@ -82,6 +83,15 @@ export function JobHistoryModal({
         employee?.full_name ||
         `${employee?.firstname || ''} ${employee?.lastname || ''}`.trim() ||
         empno;
+
+    const normalizedRole = String(
+        currentUserRole || authHeaders?.['x-user-role'] || authHeaders?.['X-User-Role'] || ''
+    )
+        .trim()
+        .toUpperCase();
+    const isAdmin = normalizedRole === 'ADMIN';
+    const isAllowed = isOpen && Boolean(employee) && !isAdmin;
+    const effectiveCanEdit = Boolean(canEdit) && !isAdmin;
 
     const [entries, setEntries] = useState([]);
     const [statusFilter, setStatusFilter] = useState('All');
@@ -123,6 +133,7 @@ export function JobHistoryModal({
     }, [departments]);
 
     const fetchLookups = useCallback(async () => {
+        if (!isAllowed) return;
         try {
             const [jobsRes, deptsRes] = await Promise.all([
                 fetch(`${API_JOBS_URL}?status=All`, { headers: authHeaders }),
@@ -140,10 +151,10 @@ export function JobHistoryModal({
         } catch {
             // Manual code entry remains available
         }
-    }, [authHeaders]);
+    }, [isAllowed, authHeaders]);
 
     const fetchHistory = useCallback(async () => {
-        if (!isOpen || !empno) return;
+        if (!isAllowed || !empno) return;
         setIsLoading(true);
         setErrorMsg('');
 
@@ -170,18 +181,18 @@ export function JobHistoryModal({
         } finally {
             setIsLoading(false);
         }
-    }, [isOpen, empno, authHeaders]);
+    }, [isAllowed, empno, authHeaders]);
 
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isAllowed) return;
         setStatusFilter('All');
         setIsFormVisible(false);
         setFormError('');
         fetchHistory();
         fetchLookups();
-    }, [isOpen, fetchHistory, fetchLookups]);
+    }, [isAllowed, fetchHistory, fetchLookups]);
 
-    if (!isOpen || !employee) return null;
+    if (!isAllowed) return null;
 
     const resetForm = () => {
         setIsFormVisible(false);
@@ -195,7 +206,7 @@ export function JobHistoryModal({
     };
 
     const handleOpenAdd = () => {
-        if (!canEdit) return;
+        if (!effectiveCanEdit) return;
         const latestActive = entries.find((e) => !e.is_deleted) || null;
         setEditMode('create');
         setOriginalEntry(null);
@@ -208,7 +219,7 @@ export function JobHistoryModal({
     };
 
     const handleOpenEdit = (row) => {
-        if (!canEdit || row.is_deleted) return;
+        if (!effectiveCanEdit || row.is_deleted) return;
         setEditMode('edit');
         setOriginalEntry(row);
         setEffdate(String(row.effdate || '').slice(0, 10));
@@ -221,7 +232,7 @@ export function JobHistoryModal({
 
     const handleSaveForm = async (e) => {
         e.preventDefault();
-        if (!canEdit) return;
+        if (!effectiveCanEdit) return;
         setFormError('');
 
         const cleanJob = String(jobcode || '').trim().toUpperCase();
@@ -295,7 +306,7 @@ export function JobHistoryModal({
     };
 
     const handleSoftDeleteOrRestore = async (row, action) => {
-        if (!canEdit || !row) return;
+        if (!effectiveCanEdit || !row) return;
         const rowKey = row.id || `${row.empno}__${row.effdate}__${row.jobcode}`;
         setBusyRowKey(rowKey);
         setErrorMsg('');
@@ -472,7 +483,7 @@ export function JobHistoryModal({
                             })}
                         </div>
 
-                        {canEdit && !isFormVisible && (
+                        {effectiveCanEdit && !isFormVisible && (
                             <button
                                 type="button"
                                 onClick={handleOpenAdd}
@@ -709,7 +720,7 @@ export function JobHistoryModal({
                                 <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>SALARY</th>
                                 <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>STATUS</th>
                                 <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>STAMP</th>
-                                {canEdit && (
+                                {effectiveCanEdit && (
                                     <th style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>ACTIONS</th>
                                 )}
                             </tr>
@@ -718,7 +729,7 @@ export function JobHistoryModal({
                             {isLoading ? (
                                 <tr>
                                     <td
-                                        colSpan={canEdit ? 7 : 6}
+                                        colSpan={effectiveCanEdit ? 7 : 6}
                                         style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}
                                     >
                                         Loading job history...
@@ -727,7 +738,7 @@ export function JobHistoryModal({
                             ) : visibleEntries.length === 0 ? (
                                 <tr>
                                     <td
-                                        colSpan={canEdit ? 7 : 6}
+                                        colSpan={effectiveCanEdit ? 7 : 6}
                                         style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}
                                     >
                                         No job history records found.
@@ -834,7 +845,7 @@ export function JobHistoryModal({
                                                 {row.stamp || '—'}
                                             </td>
 
-                                            {canEdit && (
+                                            {effectiveCanEdit && (
                                                 <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
                                                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                                                         {!row.is_deleted && (
