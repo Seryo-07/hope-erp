@@ -22,6 +22,29 @@ const formatStamp = (action, user) => {
     return `${action} ${actor} ${yyyy}-${mm}-${dd} ${hours}:${minutes} ${ampm}`;
 };
 
+// Sends the full Supabase/Postgres error (message, code, details, hint)
+// so the frontend banner and the server terminal show the real cause.
+const sendDbError = (res, status, err, fallback) => {
+    console.error('[sales]', fallback, err);
+    return res.status(status).json({
+        error: err?.message || fallback,
+        code: err?.code,
+        details: err?.details,
+        hint: err?.hint,
+    });
+};
+
+const getActorUser = (req) => ({
+    ...(req.user || {}),
+    full_name:
+        req.user?.full_name ||
+        req.headers['x-user-name'] ||
+        req.body?.actor ||
+        req.user?.role ||
+        req.headers['x-user-role'] ||
+        'user',
+});
+
 const getNextTransNo = async () => {
     const { data, error } = await supabase
         .from('sales')
@@ -97,7 +120,7 @@ const buildSaleDetailsPayload = async (transno) => {
         ]);
 
     const prodMap = new Map(
-        (prodRows || []).map((p) => [String(p.prodcode), p.description || p.prodname || '—'])
+        (prodRows || []).map((p) => [String(p.prodcode), p.description || p.prodname || '\u2014'])
     );
     let missingPriceCount = 0;
     let runningTotal = 0;
@@ -120,7 +143,7 @@ const buildSaleDetailsPayload = async (transno) => {
 
         return {
             prodcode: d.prodcode,
-            description: prodMap.get(String(d.prodcode)) || '—',
+            description: prodMap.get(String(d.prodcode)) || '\u2014',
             quantity: qty,
             price_effective_date: priceRec?.effdate || null,
             unitprice,
@@ -155,7 +178,7 @@ const buildSaleDetailsPayload = async (transno) => {
 // GET /api/sales/meta/products
 router.get('/meta/products', checkPermission('Sales', 'can_view'), async (req, res) => {
     try {
-        const asOfDate = String(req.query?.as_of || '').trim();
+        const asOfDate = String(req.query?.as_of || req.query?.asOfDate || '').trim();
         const [{ data: prodRows, error: prodErr }, { data: priceRows, error: priceErr }] =
             await Promise.all([
                 supabase.from('product').select('*').order('prodcode', { ascending: true }),
@@ -191,7 +214,7 @@ router.get('/meta/products', checkPermission('Sales', 'can_view'), async (req, r
     }
 });
 
-// GET /api/sales
+// GET /api/sales  (returns active AND inactive rows; the frontend tabs filter them)
 router.get('/', checkPermission('Sales', 'can_view'), async (req, res) => {
     try {
         const { search = '' } = req.query;
@@ -200,7 +223,6 @@ router.get('/', checkPermission('Sales', 'can_view'), async (req, res) => {
         const { data: salesRows, error } = await supabase
             .from('sales')
             .select('transno, salesdate, custno, empno, is_deleted, stamp')
-            .eq('is_deleted', false)
             .order('transno', { ascending: false });
 
         if (error) {
@@ -223,7 +245,9 @@ router.get('/', checkPermission('Sales', 'can_view'), async (req, res) => {
         const activeDetails = (detailRows || []).filter((d) => !d.is_deleted);
 
         let rows = (salesRows || []).map((s) => {
-            const saleDetails = activeDetails.filter((d) => String(d.transno) === String(s.transno));
+            // A deleted sale keeps showing its total, computed from the items deleted with it
+            const saleDetails = (s.is_deleted ? (detailRows || []).filter((d) => d.stamp === s.stamp) : activeDetails)
+                .filter((d) => String(d.transno) === String(s.transno));
             let computedTotal = 0;
             let missingPriceCount = 0;
 
@@ -339,11 +363,7 @@ router.post('/:transno/items', checkPermission('Sales', 'can_edit'), async (req,
         if (existingRow && existingRow.is_deleted) {
             const { error: updErr } = await supabase
                 .from('salesdetail')
-                .update({
-                    quantity,
-                    is_deleted: false,
-                    stamp,
-                })
+                .update({ quantity, is_deleted: false, stamp })
                 .eq('transno', transno)
                 .eq('prodcode', prodcode);
 
@@ -353,15 +373,7 @@ router.post('/:transno/items', checkPermission('Sales', 'can_edit'), async (req,
         } else {
             const { error: insErr } = await supabase
                 .from('salesdetail')
-                .insert([
-                    {
-                        transno,
-                        prodcode,
-                        quantity,
-                        is_deleted: false,
-                        stamp,
-                    },
-                ]);
+                .insert([{ transno, prodcode, quantity, is_deleted: false, stamp }]);
 
             if (insErr) {
                 const status = insErr.code === '23505' ? 409 : 400;
@@ -408,10 +420,7 @@ router.put('/:transno/items/:prodcode', checkPermission('Sales', 'can_edit'), as
         if (currentProdcode === nextProdcode) {
             const { error: updErr } = await supabase
                 .from('salesdetail')
-                .update({
-                    quantity,
-                    stamp,
-                })
+                .update({ quantity, stamp })
                 .eq('transno', transno)
                 .eq('prodcode', currentProdcode);
 
@@ -435,11 +444,7 @@ router.put('/:transno/items/:prodcode', checkPermission('Sales', 'can_edit'), as
             if (targetRow && targetRow.is_deleted) {
                 const { error: reactivateErr } = await supabase
                     .from('salesdetail')
-                    .update({
-                        quantity,
-                        is_deleted: false,
-                        stamp,
-                    })
+                    .update({ quantity, is_deleted: false, stamp })
                     .eq('transno', transno)
                     .eq('prodcode', nextProdcode);
 
@@ -449,15 +454,7 @@ router.put('/:transno/items/:prodcode', checkPermission('Sales', 'can_edit'), as
             } else {
                 const { error: insErr } = await supabase
                     .from('salesdetail')
-                    .insert([
-                        {
-                            transno,
-                            prodcode: nextProdcode,
-                            quantity,
-                            is_deleted: false,
-                            stamp,
-                        },
-                    ]);
+                    .insert([{ transno, prodcode: nextProdcode, quantity, is_deleted: false, stamp }]);
 
                 if (insErr) {
                     return res.status(400).json({ error: insErr.message || 'Failed to insert updated product.' });
@@ -466,10 +463,7 @@ router.put('/:transno/items/:prodcode', checkPermission('Sales', 'can_edit'), as
 
             const { error: delOldErr } = await supabase
                 .from('salesdetail')
-                .update({
-                    is_deleted: true,
-                    stamp: formatStamp('DEL', req.user),
-                })
+                .update({ is_deleted: true, stamp: formatStamp('DEL', req.user) })
                 .eq('transno', transno)
                 .eq('prodcode', currentProdcode);
 
@@ -509,10 +503,7 @@ router.delete('/:transno/items/:prodcode', checkPermission('Sales', 'can_delete'
 
         const { error: delErr } = await supabase
             .from('salesdetail')
-            .update({
-                is_deleted: true,
-                stamp: formatStamp('DEL', req.user),
-            })
+            .update({ is_deleted: true, stamp: formatStamp('DEL', req.user) })
             .eq('transno', transno)
             .eq('prodcode', prodcode);
 
@@ -550,16 +541,7 @@ router.post('/', checkPermission('Sales', 'can_edit'), async (req, res) => {
 
         const { data, error } = await supabase
             .from('sales')
-            .insert([
-                {
-                    transno,
-                    salesdate,
-                    custno,
-                    empno,
-                    is_deleted: false,
-                    stamp,
-                },
-            ])
+            .insert([{ transno, salesdate, custno, empno, is_deleted: false, stamp }])
             .select('transno, salesdate, custno, empno, is_deleted, stamp')
             .single();
 
@@ -571,6 +553,115 @@ router.post('/', checkPermission('Sales', 'can_edit'), async (req, res) => {
         return res.status(201).json({ ...data, total_amount: 0 });
     } catch (err) {
         return res.status(500).json({ error: err?.message || 'Unexpected server error.' });
+    }
+});
+
+// DELETE /api/sales/:transno  (soft delete: sale + its active line items)
+router.delete('/:transno', checkPermission('Sales', 'can_delete'), async (req, res) => {
+    try {
+        const transno = String(req.params.transno || '').trim();
+        if (!transno) {
+            return res.status(400).json({ error: 'Transaction number is required.' });
+        }
+
+        const { data: existingSale, error: findErr } = await supabase
+            .from('sales')
+            .select('transno, is_deleted, stamp')
+            .eq('transno', transno)
+            .maybeSingle();
+
+        if (findErr) return sendDbError(res, 500, findErr, 'Failed to find sale transaction.');
+        if (!existingSale) return res.status(404).json({ error: 'Sale transaction not found.' });
+        if (existingSale.is_deleted) {
+            return res.status(409).json({ error: `Sale ${transno} is already inactive.` });
+        }
+
+        const stamp = formatStamp('DEL', getActorUser(req));
+
+        // No .single(): if RLS or a trigger blocks the update we report it clearly
+        const { data: updatedRows, error: updErr } = await supabase
+            .from('sales')
+            .update({ is_deleted: true, stamp })
+            .eq('transno', transno)
+            .select('transno, salesdate, custno, empno, is_deleted, stamp');
+
+        if (updErr) return sendDbError(res, 400, updErr, 'Failed to soft delete sale.');
+        if (!updatedRows || updatedRows.length === 0) {
+            return res.status(403).json({
+                error:
+                    'The database did not update the sale. This usually means a Row Level Security ' +
+                    'policy on the "sales" table does not allow UPDATE for the key the server uses.',
+            });
+        }
+
+        // Line items get the SAME stamp so restore can find them later
+        const { error: detailErr } = await supabase
+            .from('salesdetail')
+            .update({ is_deleted: true, stamp })
+            .eq('transno', transno)
+            .eq('is_deleted', false);
+
+        if (detailErr) return sendDbError(res, 400, detailErr, 'Sale was deleted but its line items were not.');
+
+        const updatedSale = updatedRows[0];
+        return res.json({ sale: updatedSale, ...updatedSale });
+    } catch (err) {
+        return sendDbError(res, 500, err, 'Failed to delete sale transaction.');
+    }
+});
+
+// PATCH /api/sales/:transno/restore  (undo the soft delete: sale + the line items it removed)
+router.patch('/:transno/restore', checkPermission('Sales', 'can_delete'), async (req, res) => {
+    try {
+        const transno = String(req.params.transno || '').trim();
+        if (!transno) {
+            return res.status(400).json({ error: 'Transaction number is required.' });
+        }
+
+        const { data: existingSale, error: findErr } = await supabase
+            .from('sales')
+            .select('transno, is_deleted, stamp')
+            .eq('transno', transno)
+            .maybeSingle();
+
+        if (findErr) return sendDbError(res, 500, findErr, 'Failed to find sale transaction.');
+        if (!existingSale) return res.status(404).json({ error: 'Sale transaction not found.' });
+        if (!existingSale.is_deleted) {
+            return res.status(409).json({ error: `Sale ${transno} is already active.` });
+        }
+
+        const deleteStamp = existingSale.stamp;
+        const stamp = formatStamp('RESTORE', getActorUser(req));
+
+        const { data: restoredRows, error: restErr } = await supabase
+            .from('sales')
+            .update({ is_deleted: false, stamp })
+            .eq('transno', transno)
+            .select('transno, salesdate, custno, empno, is_deleted, stamp');
+
+        if (restErr) return sendDbError(res, 400, restErr, 'Failed to restore sale.');
+        if (!restoredRows || restoredRows.length === 0) {
+            return res.status(403).json({
+                error: 'The database did not update the sale (check the RLS UPDATE policy on "sales").',
+            });
+        }
+
+        // Only bring back items deleted together with the sale (same stamp)
+        if (deleteStamp) {
+            const { error: detailErr } = await supabase
+                .from('salesdetail')
+                .update({ is_deleted: false, stamp })
+                .eq('transno', transno)
+                .eq('is_deleted', true)
+                .eq('stamp', deleteStamp);
+
+            if (detailErr) return sendDbError(res, 400, detailErr, 'Sale restored but its line items were not.');
+        }
+
+        const restoredSale = restoredRows[0];
+        return res.json({ sale: restoredSale, ...restoredSale });
+    } catch (err) {
+        return sendDbError(res, 500, err, 'Failed to restore sale transaction.');
     }
 });
 
