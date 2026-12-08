@@ -24,6 +24,6 @@ VALUES
     ('00066', 'PR2',  '2012-07-01', 35000, 'IT',  false),
     ('00067', 'SA1',  '2012-07-01', 24000, 'BR1', false),
     ('00068', 'WMAN', '2012-07-01', 22000, 'WHS', false)
-ON CONFLICT (empno, effdate) DO NOTHING;
+ON CONFLICT (empno, jobcode, effdate) DO NOTHING;
 
 COMMIT;
