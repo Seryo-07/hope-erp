@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import UserManagement from './components/UserManagement';
 import SuperadminDashboard from './components/SuperAdminDashboard';
+import AuditLogViewer from './components/AuditLogViewer';
 import AdminDashboard from './components/AdminDashboard';
 import SignIn from './components/SignInPage';
 import ForgotPassword from './components/ForgotPassword';
@@ -77,7 +78,7 @@ const BrandFooter = ({ onNavigate }) => (
             boxSizing: 'border-box',
         }}
     >
-        <div>ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â© 2026 HOPE ERP. All rights reserved.</div>
+        <div>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â© 2026 HOPE ERP. All rights reserved.</div>
         <div style={{ display: 'flex', gap: '32px' }}>
             <span onClick={() => onNavigate?.('privacy')} style={{ cursor: 'pointer' }}>
                 Privacy policy
@@ -252,6 +253,14 @@ export default function App() {
             return <UserDashboard onNavigate={handleNavigate} user={currentUser} />;
         }
         return <UserManagement onNavigate={handleNavigate} currentUser={currentUser} />;
+    }
+
+    if (currentView === 'audit-logs') {
+        const role = currentUser?.role?.toLowerCase();
+        if (role !== 'superadmin') {
+            return <UserDashboard onNavigate={handleNavigate} user={currentUser} />;
+        }
+        return <AuditLogViewer onNavigate={handleNavigate} currentUser={currentUser} />;
     }
 
     if (currentView === 'login') {

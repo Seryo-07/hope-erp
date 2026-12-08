@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 
@@ -23,6 +23,7 @@ const employeesRoutes = require('./routes/employees');
 const jobHistoryRoutes = require('./routes/jobHistory');
 const salesRoutes = require('./routes/sales');
 const paymentsRouter = require('../routes/payments');
+const auditLogsRouter = require('./routes/auditLogs');
 
 // 4. Mount Routes
 app.use('/api/auth', authRoutes);
@@ -37,6 +38,7 @@ app.use('/api/employees', employeesRoutes);
 app.use('/api/job-history', jobHistoryRoutes);
 app.use('/api/sales', salesRoutes);
 app.use('/api/payments', paymentsRouter);
+app.use('/api/audit-logs', auditLogsRouter);
 
 // Root Health Check Route
 app.get('/', (req, res) => {

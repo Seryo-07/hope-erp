@@ -357,6 +357,17 @@ export default function AdminDashboard({ onNavigate, user }) {
                             </svg>
                             <span>User Management</span>
                         </button>
+                        {String((typeof currentUser !== 'undefined' ? currentUser?.role : '') || (typeof user !== 'undefined' ? user?.role : '') || (JSON.parse(localStorage.getItem('user') || localStorage.getItem('currentUser') || 'null')?.role) || '').toLowerCase() === 'superadmin' && (
+                        <button type="button" onClick={() => onNavigate?.('audit-logs')} className={typeof navItemClass === 'function' ? navItemClass('audit-logs') : undefined} style={typeof navItemStyle !== 'undefined' ? navItemStyle : undefined}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <line x1="8" y1="13" x2="16" y2="13" />
+                                <line x1="8" y1="17" x2="16" y2="17" />
+                            </svg>
+                            <span>Audit Logs</span>
+                        </button>
+                        )}
                     </nav>
                 </div>
 
