@@ -111,7 +111,7 @@ export default function Customers({ onNavigate, currentUser }) {
             full_name:
                 currentUser?.full_name ||
                 stored?.full_name ||
-                'Jose Marie',
+                (((currentUser?.role || stored?.role || '').toLowerCase() === 'admin') ? 'Maria Clara' : ((currentUser?.role || stored?.role || '').toLowerCase() === 'user' ? 'Jade Jenner' : 'Jose Marie')),
             email:
                 currentUser?.email ||
                 stored?.email ||
@@ -131,12 +131,13 @@ export default function Customers({ onNavigate, currentUser }) {
     const role = loggedInUser.role?.toLowerCase();
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
+    const isRegularUser = role === 'user';
 
     const customerRights = loggedInUser.rights?.customers || {};
     const canView = isSuperadmin || isAdmin || customerRights.view !== false;
     const canCreate = isSuperadmin || isAdmin || Boolean(customerRights.create);
-    const canEdit = isSuperadmin || isAdmin || Boolean(customerRights.edit);
-    const canDelete = isSuperadmin || isAdmin || Boolean(customerRights.delete);
+    const canEdit = isSuperadmin || isAdmin || isRegularUser || Boolean(customerRights.edit);
+    const canDelete = isSuperadmin || isAdmin || (!isRegularUser && Boolean(customerRights.delete));
 
     const [customers, setCustomers] = useState([]);
     const [activeTab, setActiveTab] = useState('Active');
@@ -323,7 +324,7 @@ export default function Customers({ onNavigate, currentUser }) {
     });
 
     const getInitials = (name) => {
-        if (!name) return 'JM';
+        if (!name || ['user'].includes(name.trim().toLowerCase())) return isRegularUser ? 'JJ' : (isAdmin ? 'MC' : 'JM');
         const parts = name.trim().split(' ').filter(Boolean);
         if (parts.length >= 2) {
             return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -384,7 +385,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                 style={{
                                     width: '32px',
                                     height: '32px',
-                                    background: '#FFFFFF',
+                                    background: '#4F46E5',
                                     borderRadius: '8px',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -392,7 +393,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                     flexShrink: 0,
                                 }}
                             >
-                                <BrandLayersIcon size={16} stroke="#0B1120" />
+                                <BrandLayersIcon size={16} stroke="#FFFFFF" />
                             </div>
                             <span
                                 style={{
@@ -459,6 +460,7 @@ export default function Customers({ onNavigate, currentUser }) {
                             <span>Products</span>
                         </button>
 
+{!isRegularUser && (
                         <button type="button" onClick={() => onNavigate?.('hr')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
@@ -466,6 +468,7 @@ export default function Customers({ onNavigate, currentUser }) {
                             </svg>
                             <span>Human Resources</span>
                         </button>
+                        )}
 
                         <button type="button" onClick={() => onNavigate?.('sales')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
@@ -562,7 +565,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                 textOverflow: 'ellipsis',
                             }}
                         >
-                            {loggedInUser.full_name}
+                            {(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : loggedInUser.full_name}
                         </div>
                         <span
                             style={{
@@ -902,8 +905,8 @@ export default function Customers({ onNavigate, currentUser }) {
                 customer={editingCustomer}
                 nextCustNo={getNextCustNo()}
                 userId={loggedInUser.id}
-                currentUserName={loggedInUser.full_name}
-                actorName={loggedInUser.full_name}
+                currentUserName={(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : loggedInUser.full_name}
+                actorName={(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : loggedInUser.full_name}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveCustomer}
             />

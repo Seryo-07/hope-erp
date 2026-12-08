@@ -155,9 +155,10 @@ export default function App() {
             fullName = 'Jose Marie';
         } else if (normalized.includes('admin') || normalized.includes('manager')) {
             role = 'Admin';
-            fullName = 'Admin User';
-        } else if (trimmed) {
-            fullName = trimmed.split('@')[0];
+            fullName = 'Maria Clara';
+        } else {
+            role = 'User';
+            fullName = 'Jade Jenner';
         }
 
         setCurrentUser({
@@ -209,6 +210,10 @@ export default function App() {
     }
 
     if (currentView === 'hr' || currentView === 'human-resources') {
+        const role = currentUser?.role?.toLowerCase();
+        if (role === 'user') {
+            return <UserDashboard onNavigate={handleNavigate} user={currentUser} />;
+        }
         return <HumanResources onNavigate={handleNavigate} currentUser={currentUser} />;
     }
 

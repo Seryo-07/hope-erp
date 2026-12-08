@@ -96,12 +96,15 @@ export default function Products({ onNavigate, currentUser }) {
     const role = loggedInUser.role?.toLowerCase();
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
+    const isRegularUser = role === 'user';
 
     const productRights = loggedInUser.rights?.products || {};
     const canView = isSuperadmin || isAdmin || productRights.view !== false;
     const canCreate = isSuperadmin || isAdmin || Boolean(productRights.create);
     const canEdit = isSuperadmin || isAdmin || Boolean(productRights.edit);
     const canDelete = isSuperadmin || isAdmin || Boolean(productRights.delete);
+    const canPriceEdit = canEdit || isRegularUser;
+    const canPriceDelete = canDelete || isRegularUser;
 
     const [products, setProducts] = useState(INITIAL_MOCK_PRODUCTS);
     const [isLoadingProducts, setIsLoadingProducts] = useState(false);
@@ -145,7 +148,7 @@ export default function Products({ onNavigate, currentUser }) {
                 const res = await fetch(`${API_BASE_URL}/api/products`, {
                     headers: {
                         'x-user-id': activeUserId,
-                        'x-user-name': loggedInUser.full_name || 'Jose Marie'
+                        'x-user-name': (isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))
                     }
                 });
                 if (res.ok) {
@@ -263,7 +266,7 @@ export default function Products({ onNavigate, currentUser }) {
                     headers: {
                         'Content-Type': 'application/json',
                         'x-user-id': activeUserId,
-                        'x-user-name': loggedInUser.full_name || 'Jose Marie'
+                        'x-user-name': (isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))
                     },
                     body: JSON.stringify({
                         status: nextStatusValue,
@@ -336,7 +339,7 @@ export default function Products({ onNavigate, currentUser }) {
     };
 
     const getInitials = (name) => {
-        if (!name) return isAdmin ? 'MC' : 'JM';
+        if (!name || ['user'].includes(name.trim().toLowerCase())) return isRegularUser ? 'JJ' : (isAdmin ? 'MC' : 'JM');
         const parts = name.trim().split(' ').filter(Boolean);
         if (parts.length >= 2) {
             return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -492,6 +495,7 @@ export default function Products({ onNavigate, currentUser }) {
                             <span>Products</span>
                         </button>
 
+{!isRegularUser && (
                         <button type="button" onClick={() => onNavigate?.('hr')} style={navItemStyle}>
                             <svg
                                 width="17"
@@ -509,6 +513,7 @@ export default function Products({ onNavigate, currentUser }) {
                             </svg>
                             <span>Human Resources</span>
                         </button>
+                        )}
 
                         <button type="button" onClick={() => onNavigate?.('sales')} style={navItemStyle}>
                             <svg
@@ -633,7 +638,7 @@ export default function Products({ onNavigate, currentUser }) {
                                 textOverflow: 'ellipsis',
                             }}
                         >
-                            {loggedInUser.full_name}
+                            {(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))}
                         </div>
                         <span
                             style={{
@@ -853,26 +858,23 @@ export default function Products({ onNavigate, currentUser }) {
                                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
                                     <thead>
                                     <tr style={{ background: '#F8FAFC', color: '#64748B', textTransform: 'uppercase', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.4px', borderBottom: '1px solid #E2E8F0' }}>
-                                        <th style={{ padding: '14px 20px' }}>PROD NO</th>
-                                        <th style={{ padding: '14px 20px' }}>PRODUCT NAME</th>
-                                        <th style={{ padding: '14px 20px' }}>CATEGORY</th>
-                                        <th style={{ padding: '14px 20px' }}>UNIT PRICE</th>
-                                        <th style={{ padding: '14px 20px' }}>STOCK</th>
-                                        <th style={{ padding: '14px 20px' }}>STATUS</th>
-                                        <th style={{ padding: '14px 20px' }}>STAMP</th>
+                                        <th style={{ padding: '14px 20px' }}>PROD CODE</th>
+                                        <th style={{ padding: '14px 20px' }}>DESCRIPTION</th>
+                                        <th style={{ padding: '14px 20px' }}>UNIT</th>
+                                        <th style={{ padding: '14px 20px' }}>CURRENT PRICE</th>
                                         {hasActionsColumn && <th style={{ padding: '14px 20px' }}>ACTIONS</th>}
                                     </tr>
                                     </thead>
                                     <tbody>
                                     {isLoadingProducts ? (
                                         <tr>
-                                            <td colSpan={hasActionsColumn ? 8 : 7} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
+                                            <td colSpan={hasActionsColumn ? 5 : 4} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
                                                 Loading products...
                                             </td>
                                         </tr>
                                     ) : filteredProducts.length === 0 ? (
                                         <tr>
-                                            <td colSpan={hasActionsColumn ? 8 : 7} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
+                                            <td colSpan={hasActionsColumn ? 5 : 4} style={{ padding: '24px 20px', textAlign: 'center', color: '#64748B' }}>
                                                 No products found.
                                             </td>
                                         </tr>
@@ -888,34 +890,16 @@ export default function Products({ onNavigate, currentUser }) {
                                                     }}
                                                 >
                                                     <td style={{ padding: '16px 20px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                                        {prod.id}
+                                                        {prod.prodcode || prod.prod_code || prod.id}
                                                     </td>
                                                     <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                                                        {prod.name}
+                                                        {prod.description || prod.name}
                                                     </td>
                                                     <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                        {prod.category}
+                                                        {prod.unit || 'pcs'}
                                                     </td>
                                                     <td style={{ padding: '16px 20px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>
                                                         {formatCurrency(prod.unit_price)}
-                                                    </td>
-                                                    <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                        {prod.stock}
-                                                    </td>
-                                                    <td style={{ padding: '16px 20px' }}>
-                                                        <span style={{
-                                                            background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                            color: isInactive ? '#B91C1C' : '#15803D',
-                                                            padding: '3px 10px',
-                                                            borderRadius: '999px',
-                                                            fontSize: '0.72rem',
-                                                            fontWeight: 700
-                                                        }}>
-                                                            {prod.status}
-                                                        </span>
-                                                    </td>
-                                                    <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
-                                                        {prod.stamp}
                                                     </td>
                                                     {hasActionsColumn && (
                                                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
@@ -984,7 +968,7 @@ export default function Products({ onNavigate, currentUser }) {
                 mode={formMode}
                 product={editingProduct}
                 nextProdNo={getNextProdNo()}
-                actorName={loggedInUser.full_name}
+                actorName={(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveProduct}
             />
@@ -994,10 +978,10 @@ export default function Products({ onNavigate, currentUser }) {
                 onClose={() => setPriceHistoryTarget(null)}
                 product={priceHistoryTarget}
                 userId={activeUserId}
-                currentUserName={loggedInUser.full_name}
+                currentUserName={(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))}
                 canCreate={canCreate}
-                canEdit={canEdit}
-                canDelete={canDelete}
+                canEdit={canPriceEdit}
+                canDelete={canPriceDelete}
                 onUpdateProductPrice={handleUpdateProductPriceFromHistory}
             />
 
