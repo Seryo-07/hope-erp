@@ -11,6 +11,7 @@ const REPORT_TABS = [
   { key: 'Top Customers', label: 'Top Customers' },
   { key: 'Top Products', label: 'Top Products' },
   { key: 'Top Sales', label: 'Top Sales' },
+  { key: 'Balance View', label: 'Balance View' },
 ];
 
 const SALES_ANALYTICS_TABS = new Set(['Top Customers', 'Top Products', 'Top Sales']);
@@ -176,6 +177,13 @@ const getSaleTotalAmount = (sale) => {
   return Number.isFinite(num) ? num : 0;
 };
 
+const getBalanceStatus = (totalAmount, totalPaid, balance) => {
+  if (totalAmount <= 0 && totalPaid <= 0) return 'Settled';
+  if (balance <= 0.005) return 'Paid';
+  if (totalPaid > 0) return 'Partial';
+  return 'Unpaid';
+};
+
 export default function Reports({ onNavigate, currentUser }) {
   const loggedInUser = useMemo(() => {
     const stored = getStoredHopeUser();
@@ -211,6 +219,11 @@ export default function Reports({ onNavigate, currentUser }) {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [topN, setTopN] = useState(10);
+
+  // Balance view state (S4-DEV-06)
+  const [balanceViewMode, setBalanceViewMode] = useState('transaction'); // 'transaction' | 'customer'
+  const [balanceStatusFilter, setBalanceStatusFilter] = useState('all'); // 'all' | 'open' | 'paid'
+  const [paymentsByTransno, setPaymentsByTransno] = useState({});
 
   const [products, setProducts] = useState([]);
   const [activeEmployees, setActiveEmployees] = useState([]);
@@ -284,6 +297,15 @@ export default function Reports({ onNavigate, currentUser }) {
       );
       if (matchedPerm) {
         return matchedPerm.can_view !== false;
+      }
+
+      if (reportKey === 'Balance View') {
+        const legacyBalanceRight = rightsMap['Balances'] ?? rightsMap['Customer Balances'];
+        if (typeof legacyBalanceRight === 'boolean') return legacyBalanceRight;
+        const salesPerm = dbPermissions.find(
+          (p) => String(p.module || '').toLowerCase() === 'sales'
+        );
+        if (salesPerm) return salesPerm.can_view !== false;
       }
 
       return false;
@@ -432,6 +454,68 @@ export default function Reports({ onNavigate, currentUser }) {
           }
           setSaleDetailsByTransno(nextDetailsMap);
         }
+      } else if (activeReport === 'Balance View') {
+        const headers = getAuthHeaders();
+        const [salesRes, custRes] = await Promise.allSettled([
+          fetch(`${API_BASE_ROOT}/sales`, { headers }),
+          fetch(`${API_BASE_ROOT}/customers`, { headers }),
+        ]);
+
+        if (salesRes.status !== 'fulfilled' || !salesRes.value.ok) {
+          const errJson =
+            salesRes.status === 'fulfilled'
+              ? await salesRes.value.json().catch(() => ({}))
+              : {};
+          setApiError(errJson?.error || 'Failed to load sales records for balance view.');
+          setSalesRecords([]);
+          setPaymentsByTransno({});
+          return;
+        }
+
+        const salesJson = await salesRes.value.json().catch(() => []);
+        const rawSales = normalizeList(salesJson, ['sales', 'data']);
+        const activeSales = rawSales.filter((s) => !s?.is_deleted);
+        setSalesRecords(activeSales);
+
+        if (custRes.status === 'fulfilled' && custRes.value.ok) {
+          const custJson = await custRes.value.json().catch(() => []);
+          const list = normalizeList(custJson, ['customers', 'data']).filter((c) => !c?.is_deleted);
+          setCustomersList(list);
+        }
+
+        const transnos = Array.from(
+          new Set(
+            activeSales
+              .map((s) => String(s?.transno ?? s?.trans_no ?? '').trim())
+              .filter(Boolean)
+          )
+        );
+
+        const paymentEntries = await Promise.all(
+          transnos.map(async (tNo) => {
+            try {
+              const payRes = await fetch(
+                `${API_BASE_ROOT}/payments?transno=${encodeURIComponent(tNo)}`,
+                { headers }
+              );
+              if (!payRes.ok) return [tNo, 0];
+              const payJson = await payRes.json().catch(() => ({}));
+              const list = Array.isArray(payJson?.payments) ? payJson.payments : [];
+              const paidSum = list
+                .filter((p) => !p?.is_deleted)
+                .reduce((acc, p) => acc + (Number(p?.amount) || 0), 0);
+              return [tNo, paidSum];
+            } catch {
+              return [tNo, 0];
+            }
+          })
+        );
+
+        const nextPaidMap = {};
+        for (const [tNo, paidSum] of paymentEntries) {
+          nextPaidMap[tNo] = paidSum;
+        }
+        setPaymentsByTransno(nextPaidMap);
       }
     } catch {
       setApiError('Unable to reach the server while loading report data.');
@@ -507,6 +591,121 @@ export default function Reports({ onNavigate, currentUser }) {
   );
 
   const q = searchQuery.trim().toLowerCase();
+
+  // Balance View computations (S4-DEV-06)
+  const transactionBalanceRows = useMemo(() => {
+    const rows = dateFilteredSales.map((s, idx) => {
+      const transno = String(s?.transno ?? s?.trans_no ?? '').trim() || `SALE-${idx + 1}`;
+      const custno = String(s?.custno ?? s?.cust_no ?? '').trim();
+      const custNameFromSale = String(s?.custname ?? s?.customer_name ?? '').trim();
+      const customerName =
+        customerMap.get(custno) ||
+        custNameFromSale ||
+        (custno ? custno : 'Walk-in / Unspecified');
+      const customerDisplay = custno ? `${custno} — ${customerName}` : customerName;
+
+      const salesDate = extractDateOnly(s?.salesdate ?? s?.sales_date ?? s?.date);
+      const totalAmount = getSaleTotalAmount(s);
+      const totalPaid = Number(paymentsByTransno[transno] || 0);
+      const balance = Math.max(0, totalAmount - totalPaid);
+      const status = getBalanceStatus(totalAmount, totalPaid, balance);
+
+      return {
+        transno,
+        salesDate: salesDate || '—',
+        custno: custno || '—',
+        customerName,
+        customerDisplay,
+        totalAmount,
+        totalPaid,
+        balance,
+        status,
+      };
+    });
+
+    const filteredByStatus = rows.filter((r) => {
+      if (balanceStatusFilter === 'open') return r.balance > 0.005;
+      if (balanceStatusFilter === 'paid') return r.balance <= 0.005;
+      return true;
+    });
+
+    if (!q) return filteredByStatus;
+    return filteredByStatus.filter((r) =>
+      [r.transno, r.salesDate, r.custno, r.customerName, r.status, r.totalAmount, r.totalPaid, r.balance]
+        .filter((v) => v !== undefined && v !== null)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [dateFilteredSales, customerMap, paymentsByTransno, balanceStatusFilter, q]);
+
+  const customerBalanceRows = useMemo(() => {
+    const grouped = new Map();
+
+    dateFilteredSales.forEach((s, idx) => {
+      const transno = String(s?.transno ?? s?.trans_no ?? '').trim() || `SALE-${idx + 1}`;
+      const custno = String(s?.custno ?? s?.cust_no ?? '').trim();
+      const custNameFromSale = String(s?.custname ?? s?.customer_name ?? '').trim();
+      const customerName =
+        customerMap.get(custno) ||
+        custNameFromSale ||
+        (custno ? custno : 'Walk-in / Unspecified');
+      const key = custno || customerName.toLowerCase();
+
+      const totalAmount = getSaleTotalAmount(s);
+      const totalPaid = Number(paymentsByTransno[transno] || 0);
+
+      const existing = grouped.get(key) || {
+        custno: custno || '—',
+        customerName,
+        transactionCount: 0,
+        totalBilled: 0,
+        totalPaid: 0,
+        balance: 0,
+        status: 'Unpaid',
+      };
+
+      existing.transactionCount += 1;
+      existing.totalBilled += totalAmount;
+      existing.totalPaid += totalPaid;
+      existing.balance = Math.max(0, existing.totalBilled - existing.totalPaid);
+      existing.status = getBalanceStatus(existing.totalBilled, existing.totalPaid, existing.balance);
+
+      if (!existing.customerName || existing.customerName === existing.custno) {
+        existing.customerName = customerName;
+      }
+
+      grouped.set(key, existing);
+    });
+
+    const sorted = Array.from(grouped.values()).sort((a, b) => b.balance - a.balance || b.totalBilled - a.totalBilled);
+    const filteredByStatus = sorted.filter((r) => {
+      if (balanceStatusFilter === 'open') return r.balance > 0.005;
+      if (balanceStatusFilter === 'paid') return r.balance <= 0.005;
+      return true;
+    });
+
+    if (!q) return filteredByStatus;
+    return filteredByStatus.filter((r) =>
+      [r.custno, r.customerName, r.transactionCount, r.totalBilled, r.totalPaid, r.balance, r.status]
+        .filter((v) => v !== undefined && v !== null)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [dateFilteredSales, customerMap, paymentsByTransno, balanceStatusFilter, q]);
+
+  const balanceSummary = useMemo(() => {
+    const sourceRows = balanceViewMode === 'customer' ? customerBalanceRows : transactionBalanceRows;
+    const totalBilled = sourceRows.reduce(
+      (sum, r) => sum + Number(balanceViewMode === 'customer' ? r.totalBilled : r.totalAmount || 0),
+      0
+    );
+    const totalPaid = sourceRows.reduce((sum, r) => sum + Number(r.totalPaid || 0), 0);
+    const totalBalance = sourceRows.reduce((sum, r) => sum + Number(r.balance || 0), 0);
+    return {
+      count: sourceRows.length,
+      totalBilled,
+      totalPaid,
+      totalBalance,
+    };
+  }, [balanceViewMode, customerBalanceRows, transactionBalanceRows]);
 
   const topCustomersRows = useMemo(() => {
     const grouped = new Map();
@@ -768,17 +967,33 @@ export default function Reports({ onNavigate, currentUser }) {
       ? 'Active Employees (Not Separated)'
       : activeReport === 'All Employees'
       ? 'All Employees (Including Separated)'
+      : activeReport === 'Balance View'
+      ? balanceViewMode === 'customer'
+        ? 'Balance View — Per Customer'
+        : 'Balance View — Per Transaction'
       : activeReport;
 
   const analyticsSubtitle = useMemo(() => {
-    if (!SALES_ANALYTICS_TABS.has(activeReport)) return '';
     const rangeLabel =
       dateFrom || dateTo
         ? `${dateFrom || 'Beginning'} to ${dateTo || 'Present'}`
         : 'All Dates';
+
+    if (activeReport === 'Balance View') {
+      const modeLabel = balanceViewMode === 'customer' ? 'Per Customer' : 'Per Transaction';
+      const statusLabel =
+        balanceStatusFilter === 'open'
+          ? 'Open Balance Only'
+          : balanceStatusFilter === 'paid'
+          ? 'Paid Only'
+          : 'All Statuses';
+      return `${modeLabel} • ${statusLabel} • Date Range: ${rangeLabel}`;
+    }
+
+    if (!SALES_ANALYTICS_TABS.has(activeReport)) return '';
     const topLabel = topN === 'All' ? 'All Records' : `Top ${topN}`;
     return `${topLabel} • Date Range: ${rangeLabel}`;
-  }, [activeReport, dateFrom, dateTo, topN]);
+  }, [activeReport, dateFrom, dateTo, topN, balanceViewMode, balanceStatusFilter]);
 
   const getActiveReportRowsForExport = () => {
     if (activeReport === 'Product Master List') {
@@ -877,6 +1092,38 @@ export default function Reports({ onNavigate, currentUser }) {
           row.unit,
           formatQtyDisplay(row.totalQty),
           formatMoneyDisplay(row.totalAmount),
+        ]),
+      };
+    }
+
+    if (activeReport === 'Balance View') {
+      if (balanceViewMode === 'customer') {
+        return {
+          headers: ['Cust No', 'Customer Name', 'Transactions', 'Total Billed', 'Total Paid', 'Balance', 'Status'],
+          alignRight: [false, false, true, true, true, true, false],
+          rows: customerBalanceRows.map((row) => [
+            row.custno,
+            row.customerName,
+            String(row.transactionCount),
+            formatMoneyDisplay(row.totalBilled),
+            formatMoneyDisplay(row.totalPaid),
+            formatMoneyDisplay(row.balance),
+            row.status,
+          ]),
+        };
+      }
+
+      return {
+        headers: ['Trans No', 'Sales Date', 'Customer', 'Total Amount', 'Total Paid', 'Balance', 'Status'],
+        alignRight: [false, false, false, true, true, true, false],
+        rows: transactionBalanceRows.map((row) => [
+          row.transno,
+          formatDateDisplay(row.salesDate),
+          row.customerDisplay,
+          formatMoneyDisplay(row.totalAmount),
+          formatMoneyDisplay(row.totalPaid),
+          formatMoneyDisplay(row.balance),
+          row.status,
         ]),
       };
     }
@@ -1010,6 +1257,26 @@ export default function Reports({ onNavigate, currentUser }) {
     );
   };
 
+  const renderBalanceStatusBadge = (status) => {
+    const isPaid = status === 'Paid' || status === 'Settled';
+    const isPartial = status === 'Partial';
+    return (
+      <span
+        style={{
+          display: 'inline-block',
+          padding: '3px 9px',
+          borderRadius: '999px',
+          fontSize: '0.72rem',
+          fontWeight: 700,
+          background: isPaid ? '#DCFCE7' : isPartial ? '#FEF3C7' : '#FEE2E2',
+          color: isPaid ? '#166534' : isPartial ? '#92400E' : '#991B1B',
+        }}
+      >
+        {status}
+      </span>
+    );
+  };
+
   const renderTableRows = () => {
     if (isLoading) {
       const cols =
@@ -1019,6 +1286,8 @@ export default function Reports({ onNavigate, currentUser }) {
           ? 6
           : activeReport === 'All Employees'
           ? 8
+          : activeReport === 'Balance View'
+          ? 7
           : activeReport === 'Employee Job History' || activeReport === 'Top Customers'
           ? 5
           : 6;
@@ -1282,6 +1551,96 @@ export default function Reports({ onNavigate, currentUser }) {
           <td style={{ padding: '13px 18px', color: '#0F172A', fontWeight: 700, textAlign: 'right' }}>
             {formatMoneyDisplay(row.totalAmount)}
           </td>
+        </tr>
+      ));
+    }
+
+    if (activeReport === 'Balance View') {
+      if (balanceViewMode === 'customer') {
+        if (customerBalanceRows.length === 0) {
+          return (
+            <tr>
+              <td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+                No customer balance records found for the selected filters.
+              </td>
+            </tr>
+          );
+        }
+
+        return customerBalanceRows.map((row, idx) => (
+          <tr
+            key={`${row.custno}-${row.customerName}-${idx}`}
+            style={{
+              borderBottom: '1px solid #F1F5F9',
+              background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
+            }}
+          >
+            <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>{row.custno}</td>
+            <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>{row.customerName}</td>
+            <td style={{ padding: '13px 18px', color: '#334155', textAlign: 'right' }}>
+              {formatQtyDisplay(row.transactionCount)}
+            </td>
+            <td style={{ padding: '13px 18px', color: '#0F172A', fontWeight: 600, textAlign: 'right' }}>
+              {formatMoneyDisplay(row.totalBilled)}
+            </td>
+            <td style={{ padding: '13px 18px', color: '#15803D', fontWeight: 600, textAlign: 'right' }}>
+              {formatMoneyDisplay(row.totalPaid)}
+            </td>
+            <td
+              style={{
+                padding: '13px 18px',
+                color: row.balance > 0.005 ? '#B45309' : '#15803D',
+                fontWeight: 700,
+                textAlign: 'right',
+              }}
+            >
+              {formatMoneyDisplay(row.balance)}
+            </td>
+            <td style={{ padding: '13px 18px' }}>{renderBalanceStatusBadge(row.status)}</td>
+          </tr>
+        ));
+      }
+
+      if (transactionBalanceRows.length === 0) {
+        return (
+          <tr>
+            <td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+              No transaction balance records found for the selected filters.
+            </td>
+          </tr>
+        );
+      }
+
+      return transactionBalanceRows.map((row, idx) => (
+        <tr
+          key={`${row.transno}-${idx}`}
+          style={{
+            borderBottom: '1px solid #F1F5F9',
+            background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
+          }}
+        >
+          <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>{row.transno}</td>
+          <td style={{ padding: '13px 18px', color: '#334155', whiteSpace: 'nowrap' }}>
+            {formatDateDisplay(row.salesDate)}
+          </td>
+          <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>{row.customerDisplay}</td>
+          <td style={{ padding: '13px 18px', color: '#0F172A', fontWeight: 600, textAlign: 'right' }}>
+            {formatMoneyDisplay(row.totalAmount)}
+          </td>
+          <td style={{ padding: '13px 18px', color: '#15803D', fontWeight: 600, textAlign: 'right' }}>
+            {formatMoneyDisplay(row.totalPaid)}
+          </td>
+          <td
+            style={{
+              padding: '13px 18px',
+              color: row.balance > 0.005 ? '#B45309' : '#15803D',
+              fontWeight: 700,
+              textAlign: 'right',
+            }}
+          >
+            {formatMoneyDisplay(row.balance)}
+          </td>
+          <td style={{ padding: '13px 18px' }}>{renderBalanceStatusBadge(row.status)}</td>
         </tr>
       ));
     }
@@ -1665,7 +2024,9 @@ export default function Reports({ onNavigate, currentUser }) {
                   gap: '16px',
                   flexWrap: 'wrap',
                   marginBottom:
-                    activeReport === 'Active Employees' || SALES_ANALYTICS_TABS.has(activeReport)
+                    activeReport === 'Active Employees' ||
+                    SALES_ANALYTICS_TABS.has(activeReport) ||
+                    activeReport === 'Balance View'
                       ? '6px'
                       : '12px',
                 }}
@@ -1809,7 +2170,7 @@ export default function Reports({ onNavigate, currentUser }) {
                 </p>
               )}
 
-              {SALES_ANALYTICS_TABS.has(activeReport) && (
+              {(SALES_ANALYTICS_TABS.has(activeReport) || activeReport === 'Balance View') && (
                 <p
                   style={{
                     margin: '0 0 12px 0',
@@ -1832,7 +2193,10 @@ export default function Reports({ onNavigate, currentUser }) {
                   alignItems: 'center',
                   gap: '8px',
                   flexWrap: 'wrap',
-                  marginBottom: SALES_ANALYTICS_TABS.has(activeReport) ? '12px' : '20px',
+                  marginBottom:
+                    SALES_ANALYTICS_TABS.has(activeReport) || activeReport === 'Balance View'
+                      ? '12px'
+                      : '20px',
                 }}
               >
                 {allowedTabs.map((tab) => {
@@ -1969,6 +2333,210 @@ export default function Reports({ onNavigate, currentUser }) {
                     </button>
                   )}
                 </div>
+              )}
+
+              {/* Balance View Controls & Summary (S4-DEV-06) */}
+              {activeReport === 'Balance View' && (
+                <>
+                  <div
+                    className="no-print"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      flexWrap: 'wrap',
+                      background: '#FFFFFF',
+                      border: '1px solid #E2E8F0',
+                      borderRadius: '10px',
+                      padding: '10px 14px',
+                      marginBottom: '16px',
+                    }}
+                  >
+                    <div style={{ display: 'inline-flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setBalanceViewMode('transaction')}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: '7px',
+                          border: balanceViewMode === 'transaction' ? '1px solid #312E81' : '1px solid #E2E8F0',
+                          background: balanceViewMode === 'transaction' ? '#EEF2FF' : '#FFFFFF',
+                          color: balanceViewMode === 'transaction' ? '#312E81' : '#334155',
+                          fontFamily: 'inherit',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Per Transaction
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBalanceViewMode('customer')}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: '7px',
+                          border: balanceViewMode === 'customer' ? '1px solid #312E81' : '1px solid #E2E8F0',
+                          background: balanceViewMode === 'customer' ? '#EEF2FF' : '#FFFFFF',
+                          color: balanceViewMode === 'customer' ? '#312E81' : '#334155',
+                          fontFamily: 'inherit',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Per Customer
+                      </button>
+                    </div>
+
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>
+                      <span>Status:</span>
+                      <select
+                        value={balanceStatusFilter}
+                        onChange={(e) => setBalanceStatusFilter(e.target.value)}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '7px',
+                          border: '1px solid #E2E8F0',
+                          fontFamily: 'inherit',
+                          fontSize: '0.78rem',
+                          color: '#0F172A',
+                          background: '#FFFFFF',
+                          fontWeight: 600,
+                        }}
+                      >
+                        <option value="all">All</option>
+                        <option value="open">With Balance</option>
+                        <option value="paid">Paid</option>
+                      </select>
+                    </label>
+
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>
+                      <span>From:</span>
+                      <input
+                        type="date"
+                        value={dateFrom}
+                        onChange={(e) => setDateFrom(e.target.value)}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '7px',
+                          border: '1px solid #E2E8F0',
+                          fontFamily: 'inherit',
+                          fontSize: '0.78rem',
+                          color: '#0F172A',
+                          background: '#FFFFFF',
+                        }}
+                      />
+                    </label>
+
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>
+                      <span>To:</span>
+                      <input
+                        type="date"
+                        value={dateTo}
+                        onChange={(e) => setDateTo(e.target.value)}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '7px',
+                          border: '1px solid #E2E8F0',
+                          fontFamily: 'inherit',
+                          fontSize: '0.78rem',
+                          color: '#0F172A',
+                          background: '#FFFFFF',
+                        }}
+                      />
+                    </label>
+
+                    {(dateFrom || dateTo || balanceStatusFilter !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDateFrom('');
+                          setDateTo('');
+                          setBalanceStatusFilter('all');
+                        }}
+                        style={{
+                          marginLeft: 'auto',
+                          padding: '6px 12px',
+                          borderRadius: '7px',
+                          border: '1px solid #E2E8F0',
+                          background: '#F8FAFC',
+                          color: '#334155',
+                          fontFamily: 'inherit',
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Reset Filters
+                      </button>
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                      gap: '14px',
+                      marginBottom: '20px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        background: '#FFFFFF',
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '10px',
+                        padding: '14px 16px',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+                        Total Billed ({balanceSummary.count})
+                      </div>
+                      <div style={{ marginTop: '6px', fontSize: '1.15rem', fontWeight: 800, color: '#0F172A' }}>
+                        {formatMoneyDisplay(balanceSummary.totalBilled)}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        background: '#FFFFFF',
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '10px',
+                        padding: '14px 16px',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+                        Total Paid
+                      </div>
+                      <div style={{ marginTop: '6px', fontSize: '1.15rem', fontWeight: 800, color: '#15803D' }}>
+                        {formatMoneyDisplay(balanceSummary.totalPaid)}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        background: '#FFFFFF',
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '10px',
+                        padding: '14px 16px',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+                        Outstanding Balance
+                      </div>
+                      <div
+                        style={{
+                          marginTop: '6px',
+                          fontSize: '1.15rem',
+                          fontWeight: 800,
+                          color: balanceSummary.totalBalance > 0.005 ? '#B45309' : '#15803D',
+                        }}
+                      >
+                        {formatMoneyDisplay(balanceSummary.totalBalance)}
+                      </div>
+                    </div>
+                  </div>
+                </>
               )}
 
               {apiError && (
@@ -2135,6 +2703,58 @@ export default function Reports({ onNavigate, currentUser }) {
                           </th>
                           <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
                             Total Sales
+                          </th>
+                        </>
+                      )}
+
+                      {activeReport === 'Balance View' && balanceViewMode === 'transaction' && (
+                        <>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Trans No
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Sales Date
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Customer
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Total Amount
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Total Paid
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Balance
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Status
+                          </th>
+                        </>
+                      )}
+
+                      {activeReport === 'Balance View' && balanceViewMode === 'customer' && (
+                        <>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Cust No
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Customer Name
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Transactions
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Total Billed
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Total Paid
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Balance
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Status
                           </th>
                         </>
                       )}
