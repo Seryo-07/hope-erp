@@ -111,7 +111,11 @@ export function SignIn({ onNavigate, onLogin }) {
                     boxSizing: 'border-box',
                 }}
             >
-                <div
+                <button
+                    type="button"
+                    onClick={() => onNavigate?.('landing')}
+                    title="Back to landing page"
+                    aria-label="Back to landing page"
                     style={{
                         width: '36px',
                         height: '36px',
@@ -122,10 +126,12 @@ export function SignIn({ onNavigate, onLogin }) {
                         alignItems: 'center',
                         justifyContent: 'center',
                         marginBottom: '18px',
+                        padding: 0,
+                        cursor: 'pointer',
                     }}
                 >
                     <SignInBoxIcon />
-                </div>
+                </button>
 
                 <h1
                     style={{
@@ -219,7 +225,7 @@ export function SignIn({ onNavigate, onLogin }) {
                                 type={showPassword ? 'text' : 'password'}
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                placeholder="Create a password"
+                                placeholder="Enter a password"
                                 style={{
                                     width: '100%',
                                     height: '48px',

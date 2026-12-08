@@ -78,7 +78,7 @@ const BrandFooter = ({ onNavigate }) => (
             boxSizing: 'border-box',
         }}
     >
-        <div>ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â© 2026 HOPE ERP. All rights reserved.</div>
+        <div>© 2026 HOPE ERP. All rights reserved.</div>
         <div style={{ display: 'flex', gap: '32px' }}>
             <span onClick={() => onNavigate?.('privacy')} style={{ cursor: 'pointer' }}>
                 Privacy policy
