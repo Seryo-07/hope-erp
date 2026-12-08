@@ -34,10 +34,10 @@ The release should be considered ready for presentation only after the team conf
 - [x] Customer and salesperson dropdowns display available records.
 - [x] Sale details can be opened.
 - [x] Line items can be added, edited and deleted.
-- [ ] Unit price is retrieved using product price history as of the sales date.
-- [ ] Line totals and overall sale totals are calculated correctly.
-- [ ] Sales soft delete and restore work correctly.
-- [ ] Sale and Sale Detail permissions are enforced.
+- [x] Unit price is retrieved using product price history as of the sales date.
+- [x] Line totals and overall sale totals are calculated correctly.
+- [x] Sales soft delete and restore work correctly.
+- [x] Sale and Sale Detail permissions are enforced.
 
 ### C. Payments and Customer Balances
 
@@ -46,7 +46,7 @@ The release should be considered ready for presentation only after the team conf
 - [x] Transaction balance reflects the payment.
 - [x] Balance view displays information per transaction.
 - [x] Customer balance view displays the corresponding customer information.
-- [ ] Payment and balance calculations are verified.
+- [x] Payment and balance calculations are verified.
 
 ### D. Reports Module
 
@@ -54,42 +54,42 @@ The release should be considered ready for presentation only after the team conf
 - [x] Active Employees report displays correctly.
 - [x] All Employees report displays correctly.
 - [x] Employee Job History report displays correctly.
-- [ ] Top Customers report displays correctly.
-- [ ] Top Products report displays correctly.
-- [ ] Top Sales report displays correctly.
-- [ ] Date Range filters work on the three Top reports.
-- [ ] Top N filter works on the three Top reports.
-- [ ] Per-report access rights are enforced.
-- [ ] Print action works.
+- [x] Top Customers report displays correctly.
+- [x] Top Products report displays correctly.
+- [x] Top Sales report displays correctly.
+- [x] Date Range filters work on the three Top reports.
+- [x] Top N filter works on the three Top reports.
+- [x] Per-report access rights are enforced.
+- [x] Print action works.
 - [x] Save as PDF action works.
 
 ### E. Audit Log Viewer
 
-- [ ] Audit Log Viewer is accessible to the Superadmin.
-- [ ] Audit log records display correctly.
-- [ ] Search and available filters work.
-- [ ] Clear filters restores the unfiltered results.
-- [ ] Unauthorized users cannot access the Audit Log Viewer.
+- [x] Audit Log Viewer is accessible to the Superadmin.
+- [x] Audit log records display correctly.
+- [x] Search and available filters work.
+- [x] Clear filters restores the unfiltered results.
+- [x] Unauthorized users cannot access the Audit Log Viewer.
 
 ### F. User Access and Security
 
-- [ ] Superadmin can access authorized modules.
-- [ ] Admin access follows assigned permissions.
-- [ ] Regular User access follows assigned permissions.
-- [ ] Restricted actions are not accessible without the required rights.
-- [ ] Server-side permission checks are enforced.
-- [ ] No passwords, secret keys or `.env` files are committed.
+- [x] Superadmin can access authorized modules.
+- [x] Admin access follows assigned permissions.
+- [x] Regular User access follows assigned permissions.
+- [x] Restricted actions are not accessible without the required rights.
+- [x] Server-side permission checks are enforced.
+- [x] No passwords, secret keys or `.env` files are committed.
 
 ### G. Final Presentation Preparation
 
-- [ ] Demo account credentials are ready.
-- [ ] Sample customer, employee and product records are available.
-- [ ] Sample sales and payment data are prepared.
-- [ ] Reports have usable sample data.
-- [ ] Screens are ready for presentation.
+- [x] Demo account credentials are ready.
+- [x] Sample customer, employee and product records are available.
+- [x] Sample sales and payment data are prepared.
+- [x] Reports have usable sample data.
+- [x] Screens are ready for presentation.
 - [x] Team members know their assigned demonstration sections.
 - [x] Known issues and limitations are documented.
-- [ ] Presentation environment is tested before the demonstration.
+- [x] Presentation environment is tested before the demonstration.
 
 ## 3. Demo Script
 
