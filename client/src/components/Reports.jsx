@@ -8,7 +8,14 @@ const REPORT_TABS = [
   { key: 'Active Employees', label: 'Active Employees' },
   { key: 'All Employees', label: 'All Employees' },
   { key: 'Employee Job History', label: 'Employee Job History' },
+  { key: 'Top Customers', label: 'Top Customers' },
+  { key: 'Top Products', label: 'Top Products' },
+  { key: 'Top Sales', label: 'Top Sales' },
 ];
+
+const SALES_ANALYTICS_TABS = new Set(['Top Customers', 'Top Products', 'Top Sales']);
+
+const TOP_N_OPTIONS = [5, 10, 20, 50, 'All'];
 
 const navItemStyle = {
   padding: '10px 12px',
@@ -89,8 +96,21 @@ const normalizeList = (payload, keys = []) => {
   return [];
 };
 
+const extractDateOnly = (val) => {
+  if (!val) return '';
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    return str.slice(0, 10);
+  }
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString().slice(0, 10);
+  }
+  return '';
+};
+
 const formatDateDisplay = (val) => {
-  if (!val) return 'Ã¢â‚¬â€';
+  if (!val) return '—';
   const str = String(val).trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
     return str.slice(0, 10);
@@ -103,10 +123,18 @@ const formatDateDisplay = (val) => {
 };
 
 const formatMoneyDisplay = (val) => {
-  if (val === undefined || val === null || val === '') return 'Ã¢â‚¬â€';
+  if (val === undefined || val === null || val === '') return '—';
   const num = Number(val);
   if (Number.isNaN(num)) return String(val);
   return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+const formatQtyDisplay = (val) => {
+  const num = Number(val || 0);
+  if (Number.isNaN(num)) return '0';
+  return Number.isInteger(num)
+    ? num.toLocaleString('en-US')
+    : num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 };
 
 const getEmployeeNameParts = (emp) => {
@@ -114,32 +142,38 @@ const getEmployeeNameParts = (emp) => {
   const directFirst = String(emp?.firstname || emp?.first_name || '').trim();
   if (directLast || directFirst) {
     return {
-      lastName: directLast || 'Ã¢â‚¬â€',
-      firstName: directFirst || 'Ã¢â‚¬â€',
+      lastName: directLast || '—',
+      firstName: directFirst || '—',
     };
   }
 
   const combined = String(emp?.full_name || emp?.fullname || emp?.name || '').trim();
   if (!combined) {
-    return { lastName: 'Ã¢â‚¬â€', firstName: 'Ã¢â‚¬â€' };
+    return { lastName: '—', firstName: '—' };
   }
 
   if (combined.includes(',')) {
     const [l, f] = combined.split(',');
     return {
-      lastName: (l || '').trim() || 'Ã¢â‚¬â€',
-      firstName: (f || '').trim() || 'Ã¢â‚¬â€',
+      lastName: (l || '').trim() || '—',
+      firstName: (f || '').trim() || '—',
     };
   }
 
   const parts = combined.split(/\s+/).filter(Boolean);
   if (parts.length === 1) {
-    return { lastName: parts[0], firstName: 'Ã¢â‚¬â€' };
+    return { lastName: parts[0], firstName: '—' };
   }
   return {
     lastName: parts[parts.length - 1],
     firstName: parts.slice(0, -1).join(' '),
   };
+};
+
+const getSaleTotalAmount = (sale) => {
+  const raw = sale?.total_amount ?? sale?.computed_total ?? sale?.total ?? 0;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : 0;
 };
 
 export default function Reports({ onNavigate, currentUser }) {
@@ -173,10 +207,20 @@ export default function Reports({ onNavigate, currentUser }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEmpno, setSelectedEmpno] = useState('');
 
+  // Sales analytics filters (S4-DEV-05)
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [topN, setTopN] = useState(10);
+
   const [products, setProducts] = useState([]);
   const [activeEmployees, setActiveEmployees] = useState([]);
   const [allEmployees, setAllEmployees] = useState([]);
   const [jobHistory, setJobHistory] = useState([]);
+
+  const [salesRecords, setSalesRecords] = useState([]);
+  const [customersList, setCustomersList] = useState([]);
+  const [employeesList, setEmployeesList] = useState([]);
+  const [saleDetailsByTransno, setSaleDetailsByTransno] = useState({});
 
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState('');
@@ -315,6 +359,79 @@ export default function Reports({ onNavigate, currentUser }) {
         }
         const list = normalizeList(data, ['jobHistory', 'job_history', 'records', 'data']);
         setJobHistory(list.filter((r) => !r?.is_deleted));
+      } else if (SALES_ANALYTICS_TABS.has(activeReport)) {
+        const headers = getAuthHeaders();
+        const [salesRes, custRes, empRes, prodRes] = await Promise.allSettled([
+          fetch(`${API_BASE_ROOT}/sales`, { headers }),
+          fetch(`${API_BASE_ROOT}/customers`, { headers }),
+          fetch(`${API_BASE_ROOT}/employees`, { headers }),
+          fetch(`${API_BASE_ROOT}/products`, { headers }),
+        ]);
+
+        if (salesRes.status !== 'fulfilled' || !salesRes.value.ok) {
+          const errJson =
+            salesRes.status === 'fulfilled'
+              ? await salesRes.value.json().catch(() => ({}))
+              : {};
+          setApiError(errJson?.error || 'Failed to load sales data for analytics.');
+          setSalesRecords([]);
+          return;
+        }
+
+        const salesJson = await salesRes.value.json().catch(() => []);
+        const rawSales = normalizeList(salesJson, ['sales', 'data']);
+        const activeSales = rawSales.filter((s) => !s?.is_deleted);
+        setSalesRecords(activeSales);
+
+        if (custRes.status === 'fulfilled' && custRes.value.ok) {
+          const custJson = await custRes.value.json().catch(() => []);
+          const list = normalizeList(custJson, ['customers', 'data']).filter((c) => !c?.is_deleted);
+          setCustomersList(list);
+        }
+
+        if (empRes.status === 'fulfilled' && empRes.value.ok) {
+          const empJson = await empRes.value.json().catch(() => []);
+          setEmployeesList(normalizeList(empJson, ['employees', 'data']));
+        }
+
+        if (prodRes.status === 'fulfilled' && prodRes.value.ok) {
+          const prodJson = await prodRes.value.json().catch(() => []);
+          const list = normalizeList(prodJson, ['products', 'items', 'data']).filter((p) => !p?.is_deleted);
+          setProducts(list);
+        }
+
+        if (activeReport === 'Top Products') {
+          const transnos = Array.from(
+            new Set(
+              activeSales
+                .map((s) => String(s?.transno ?? s?.trans_no ?? '').trim())
+                .filter(Boolean)
+            )
+          );
+
+          const detailEntries = await Promise.all(
+            transnos.map(async (tNo) => {
+              try {
+                const detRes = await fetch(
+                  `${API_BASE_ROOT}/sales/${encodeURIComponent(tNo)}/details`,
+                  { headers }
+                );
+                if (!detRes.ok) return [tNo, []];
+                const detJson = await detRes.json().catch(() => ({}));
+                const items = Array.isArray(detJson?.items) ? detJson.items : [];
+                return [tNo, items];
+              } catch {
+                return [tNo, []];
+              }
+            })
+          );
+
+          const nextDetailsMap = {};
+          for (const [tNo, items] of detailEntries) {
+            nextDetailsMap[tNo] = items;
+          }
+          setSaleDetailsByTransno(nextDetailsMap);
+        }
       }
     } catch {
       setApiError('Unable to reach the server while loading report data.');
@@ -327,7 +444,207 @@ export default function Reports({ onNavigate, currentUser }) {
     fetchReportData();
   }, [fetchReportData]);
 
+  const customerMap = useMemo(() => {
+    const map = new Map();
+    customersList.forEach((c) => {
+      const code = String(c?.custno ?? c?.cust_no ?? c?.id ?? '').trim();
+      const name = String(c?.custname ?? c?.customer_name ?? c?.name ?? '').trim();
+      if (code) {
+        map.set(code, name || code);
+      }
+    });
+    return map;
+  }, [customersList]);
+
+  const employeeMap = useMemo(() => {
+    const map = new Map();
+    employeesList.forEach((e) => {
+      const code = String(e?.empno ?? e?.employee_code ?? '').trim();
+      if (!code) return;
+      const { lastName, firstName } = getEmployeeNameParts(e);
+      const formatted =
+        lastName !== '—' && firstName !== '—'
+          ? `${lastName}, ${firstName}`
+          : String(e?.full_name || e?.fullname || e?.name || '').trim();
+      map.set(code, formatted ? `${code} — ${formatted}` : code);
+    });
+    return map;
+  }, [employeesList]);
+
+  const productMetaMap = useMemo(() => {
+    const map = new Map();
+    products.forEach((p) => {
+      const code = String(p?.prodcode ?? p?.product_code ?? '').trim().toUpperCase();
+      if (!code) return;
+      map.set(code, {
+        prodcode: p.prodcode || p.product_code || code,
+        description: p.description || p.name || '—',
+        unit: p.unit || '—',
+        unitprice: Number(p.unitprice ?? p.unit_price ?? p.price ?? 0) || 0,
+      });
+    });
+    return map;
+  }, [products]);
+
+  const dateFilteredSales = useMemo(() => {
+    return salesRecords.filter((s) => {
+      if (s?.is_deleted) return false;
+      const saleDate = extractDateOnly(s?.salesdate ?? s?.sales_date ?? s?.date);
+      if (dateFrom && (!saleDate || saleDate < dateFrom)) return false;
+      if (dateTo && (!saleDate || saleDate > dateTo)) return false;
+      return true;
+    });
+  }, [salesRecords, dateFrom, dateTo]);
+
+  const applyTopN = useCallback(
+    (rows) => {
+      if (topN === 'All') return rows;
+      const limit = Number(topN);
+      if (!Number.isFinite(limit) || limit <= 0) return rows;
+      return rows.slice(0, limit);
+    },
+    [topN]
+  );
+
   const q = searchQuery.trim().toLowerCase();
+
+  const topCustomersRows = useMemo(() => {
+    const grouped = new Map();
+
+    dateFilteredSales.forEach((s) => {
+      const custno = String(s?.custno ?? s?.cust_no ?? '').trim();
+      const custNameFromSale = String(s?.custname ?? s?.customer_name ?? '').trim();
+      const mappedName = customerMap.get(custno);
+      const customerName = mappedName || custNameFromSale || (custno ? custno : 'Walk-in / Unspecified');
+      const key = custno || customerName.toLowerCase();
+      const amount = getSaleTotalAmount(s);
+
+      const existing = grouped.get(key) || {
+        custno: custno || '—',
+        customerName,
+        orderCount: 0,
+        totalAmount: 0,
+      };
+      existing.orderCount += 1;
+      existing.totalAmount += amount;
+      if (!existing.customerName || existing.customerName === existing.custno) {
+        existing.customerName = customerName;
+      }
+      grouped.set(key, existing);
+    });
+
+    const sorted = Array.from(grouped.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+    const searched = !q
+      ? sorted
+      : sorted.filter((r) =>
+          [r.custno, r.customerName, r.orderCount, r.totalAmount]
+            .filter((v) => v !== undefined && v !== null)
+            .some((v) => String(v).toLowerCase().includes(q))
+        );
+
+    return applyTopN(searched).map((row, index) => ({
+      ...row,
+      rank: index + 1,
+    }));
+  }, [dateFilteredSales, customerMap, q, applyTopN]);
+
+  const topProductsRows = useMemo(() => {
+    const grouped = new Map();
+
+    dateFilteredSales.forEach((s) => {
+      const tNo = String(s?.transno ?? s?.trans_no ?? '').trim();
+      const items = tNo && Array.isArray(saleDetailsByTransno[tNo]) ? saleDetailsByTransno[tNo] : [];
+
+      items.forEach((item) => {
+        const rawCode = String(item?.prodcode ?? item?.product_code ?? item?.code ?? '').trim();
+        const normCode = rawCode.toUpperCase();
+        if (!normCode) return;
+
+        const meta = productMetaMap.get(normCode);
+        const description =
+          item?.description || item?.product_description || item?.name || meta?.description || '—';
+        const unit = item?.unit || meta?.unit || '—';
+        const qty = Number(item?.qty ?? item?.quantity ?? 0) || 0;
+        const unitPrice =
+          Number(item?.unitprice ?? item?.unit_price ?? item?.price ?? meta?.unitprice ?? 0) || 0;
+        const lineTotalRaw = item?.subtotal ?? item?.line_total ?? item?.amount ?? qty * unitPrice;
+        const lineTotal = Number(lineTotalRaw) || 0;
+
+        const existing = grouped.get(normCode) || {
+          prodcode: meta?.prodcode || rawCode,
+          description,
+          unit,
+          totalQty: 0,
+          totalAmount: 0,
+        };
+        existing.totalQty += qty;
+        existing.totalAmount += lineTotal;
+        if (existing.description === '—' && description !== '—') {
+          existing.description = description;
+        }
+        if (existing.unit === '—' && unit !== '—') {
+          existing.unit = unit;
+        }
+        grouped.set(normCode, existing);
+      });
+    });
+
+    const sorted = Array.from(grouped.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+    const searched = !q
+      ? sorted
+      : sorted.filter((r) =>
+          [r.prodcode, r.description, r.unit, r.totalQty, r.totalAmount]
+            .filter((v) => v !== undefined && v !== null)
+            .some((v) => String(v).toLowerCase().includes(q))
+        );
+
+    return applyTopN(searched).map((row, index) => ({
+      ...row,
+      rank: index + 1,
+    }));
+  }, [dateFilteredSales, saleDetailsByTransno, productMetaMap, q, applyTopN]);
+
+  const topSalesRows = useMemo(() => {
+    const mapped = dateFilteredSales.map((s, idx) => {
+      const transno = String(s?.transno ?? s?.trans_no ?? '').trim() || `SALE-${idx + 1}`;
+      const custno = String(s?.custno ?? s?.cust_no ?? '').trim();
+      const custNameFromSale = String(s?.custname ?? s?.customer_name ?? '').trim();
+      const customerLabel =
+        customerMap.get(custno) ||
+        (custNameFromSale ? (custno ? `${custno} — ${custNameFromSale}` : custNameFromSale) : custno || '—');
+
+      const empno = String(s?.empno ?? s?.emp_no ?? '').trim();
+      const empRawName = String(s?.salesperson_name ?? s?.emp_name ?? '').trim();
+      const salespersonLabel =
+        employeeMap.get(empno) ||
+        (empRawName ? (empno ? `${empno} — ${empRawName}` : empRawName) : empno || '—');
+
+      const salesDate = extractDateOnly(s?.salesdate ?? s?.sales_date ?? s?.date);
+      const totalAmount = getSaleTotalAmount(s);
+
+      return {
+        transno,
+        salesDate: salesDate || '—',
+        customerLabel,
+        salespersonLabel,
+        totalAmount,
+      };
+    });
+
+    const sorted = mapped.sort((a, b) => b.totalAmount - a.totalAmount);
+    const searched = !q
+      ? sorted
+      : sorted.filter((r) =>
+          [r.transno, r.salesDate, r.customerLabel, r.salespersonLabel, r.totalAmount]
+            .filter((v) => v !== undefined && v !== null)
+            .some((v) => String(v).toLowerCase().includes(q))
+        );
+
+    return applyTopN(searched).map((row, index) => ({
+      ...row,
+      rank: index + 1,
+    }));
+  }, [dateFilteredSales, customerMap, employeeMap, q, applyTopN]);
 
   const filteredProducts = useMemo(() => {
     if (!q) return products;
@@ -363,7 +680,12 @@ export default function Reports({ onNavigate, currentUser }) {
     if (!q) return allEmployees;
     return allEmployees.filter((e) => {
       const { lastName, firstName } = getEmployeeNameParts(e);
-      const isSeparated = Boolean(e.is_deleted || e.sepdate || String(e.status || '').toLowerCase() === 'inactive' || String(e.status || '').toLowerCase() === 'separated');
+      const isSeparated = Boolean(
+        e.is_deleted ||
+          e.sepdate ||
+          String(e.status || '').toLowerCase() === 'inactive' ||
+          String(e.status || '').toLowerCase() === 'separated'
+      );
       const statusText = isSeparated ? 'Separated' : 'Active';
       return [
         e.empno,
@@ -406,10 +728,10 @@ export default function Reports({ onNavigate, currentUser }) {
       if (code && !map.has(code)) {
         const { lastName, firstName } = getEmployeeNameParts(e);
         const labelName =
-          lastName !== 'Ã¢â‚¬â€' && firstName !== 'Ã¢â‚¬â€'
+          lastName !== '—' && firstName !== '—'
             ? `${lastName}, ${firstName}`
             : e.full_name || e.fullname || e.name || '';
-        map.set(code, labelName ? `${code} Ã¢â‚¬â€ ${labelName}` : code);
+        map.set(code, labelName ? `${code} — ${labelName}` : code);
       }
     });
     jobHistory.forEach((r) => {
@@ -448,15 +770,25 @@ export default function Reports({ onNavigate, currentUser }) {
       ? 'All Employees (Including Separated)'
       : activeReport;
 
+  const analyticsSubtitle = useMemo(() => {
+    if (!SALES_ANALYTICS_TABS.has(activeReport)) return '';
+    const rangeLabel =
+      dateFrom || dateTo
+        ? `${dateFrom || 'Beginning'} to ${dateTo || 'Present'}`
+        : 'All Dates';
+    const topLabel = topN === 'All' ? 'All Records' : `Top ${topN}`;
+    return `${topLabel} • Date Range: ${rangeLabel}`;
+  }, [activeReport, dateFrom, dateTo, topN]);
+
   const getActiveReportRowsForExport = () => {
     if (activeReport === 'Product Master List') {
       return {
         headers: ['Product Code', 'Description', 'Unit', 'Unit Price'],
         alignRight: [false, false, false, true],
         rows: filteredProducts.map((p) => [
-          p.prodcode || 'â€”',
-          p.description || p.name || 'â€”',
-          p.unit || 'â€”',
+          p.prodcode || '—',
+          p.description || p.name || '—',
+          p.unit || '—',
           formatMoneyDisplay(p.unitprice ?? p.unit_price ?? p.price),
         ]),
       };
@@ -469,10 +801,10 @@ export default function Reports({ onNavigate, currentUser }) {
         rows: filteredActiveEmployees.map((emp) => {
           const { lastName, firstName } = getEmployeeNameParts(emp);
           return [
-            emp.empno || emp.employee_code || 'â€”',
+            emp.empno || emp.employee_code || '—',
             lastName,
             firstName,
-            emp.gender || 'â€”',
+            emp.gender || '—',
             formatDateDisplay(emp.birthdate),
             formatDateDisplay(emp.hiredate),
           ];
@@ -493,10 +825,10 @@ export default function Reports({ onNavigate, currentUser }) {
               String(emp.status || '').toLowerCase() === 'separated'
           );
           return [
-            emp.empno || emp.employee_code || 'â€”',
+            emp.empno || emp.employee_code || '—',
             lastName,
             firstName,
-            emp.gender || 'â€”',
+            emp.gender || '—',
             formatDateDisplay(emp.birthdate),
             formatDateDisplay(emp.hiredate),
             formatDateDisplay(emp.sepdate),
@@ -506,15 +838,59 @@ export default function Reports({ onNavigate, currentUser }) {
       };
     }
 
+    if (activeReport === 'Employee Job History') {
+      return {
+        headers: ['Emp No.', 'Effective Date', 'Job Code', 'Department', 'Salary'],
+        alignRight: [false, false, false, false, true],
+        rows: filteredJobHistory.map((row) => [
+          row.empno || '—',
+          formatDateDisplay(row.effdate),
+          row.jobcode || '—',
+          row.deptcode || '—',
+          formatMoneyDisplay(row.salary),
+        ]),
+      };
+    }
+
+    if (activeReport === 'Top Customers') {
+      return {
+        headers: ['Rank', 'Cust No', 'Customer Name', 'Transactions', 'Total Sales'],
+        alignRight: [false, false, false, true, true],
+        rows: topCustomersRows.map((row) => [
+          `#${row.rank}`,
+          row.custno,
+          row.customerName,
+          String(row.orderCount),
+          formatMoneyDisplay(row.totalAmount),
+        ]),
+      };
+    }
+
+    if (activeReport === 'Top Products') {
+      return {
+        headers: ['Rank', 'Product Code', 'Description', 'Unit', 'Qty Sold', 'Total Sales'],
+        alignRight: [false, false, false, false, true, true],
+        rows: topProductsRows.map((row) => [
+          `#${row.rank}`,
+          row.prodcode,
+          row.description,
+          row.unit,
+          formatQtyDisplay(row.totalQty),
+          formatMoneyDisplay(row.totalAmount),
+        ]),
+      };
+    }
+
     return {
-      headers: ['Emp No.', 'Effective Date', 'Job Code', 'Department', 'Salary'],
-      alignRight: [false, false, false, false, true],
-      rows: filteredJobHistory.map((row) => [
-        row.empno || 'â€”',
-        formatDateDisplay(row.effdate),
-        row.jobcode || 'â€”',
-        row.deptcode || 'â€”',
-        formatMoneyDisplay(row.salary),
+      headers: ['Rank', 'Trans No', 'Sales Date', 'Customer', 'Salesperson', 'Total Amount'],
+      alignRight: [false, false, false, false, false, true],
+      rows: topSalesRows.map((row) => [
+        `#${row.rank}`,
+        row.transno,
+        formatDateDisplay(row.salesDate),
+        row.customerLabel,
+        row.salespersonLabel,
+        formatMoneyDisplay(row.totalAmount),
       ]),
     };
   };
@@ -529,6 +905,8 @@ export default function Reports({ onNavigate, currentUser }) {
     const subtitleText =
       activeReport === 'Active Employees'
         ? '<p style="margin:4px 0 14px;color:#64748B;font-size:12px;">Employees with no separation date.</p>'
+        : analyticsSubtitle
+        ? `<p style="margin:4px 0 14px;color:#64748B;font-size:12px;">${String(analyticsSubtitle).replace(/</g, '&lt;')}</p>`
         : '';
     const generatedAt = new Date().toLocaleString();
 
@@ -552,7 +930,7 @@ export default function Reports({ onNavigate, currentUser }) {
                     (cell, cIdx) =>
                       `<td style="padding:10px 12px;border-bottom:1px solid #E2E8F0;color:#0F172A;font-size:12px;text-align:${
                         alignRight[cIdx] ? 'right' : 'left'
-                      };">${String(cell ?? 'â€”').replace(/</g, '&lt;')}</td>`
+                      };">${String(cell ?? '—').replace(/</g, '&lt;')}</td>`
                   )
                   .join('')}</tr>`
             )
@@ -594,7 +972,7 @@ export default function Reports({ onNavigate, currentUser }) {
 <body>
   <div class="pdf-header">
     <h1>${safeTitle}</h1>
-    <div class="meta">HOPE, Inc. ERP â€¢ ${generatedAt}</div>
+    <div class="meta">HOPE, Inc. ERP • ${generatedAt}</div>
   </div>
   ${subtitleText}
   <table>
@@ -613,6 +991,25 @@ export default function Reports({ onNavigate, currentUser }) {
     pdfWin.document.close();
   };
 
+  const renderRankBadge = (rank) => {
+    const isTopThree = rank <= 3;
+    return (
+      <span
+        style={{
+          display: 'inline-block',
+          padding: '3px 9px',
+          borderRadius: '999px',
+          fontSize: '0.72rem',
+          fontWeight: 700,
+          background: isTopThree ? '#EEF2FF' : '#F1F5F9',
+          color: isTopThree ? '#312E81' : '#334155',
+        }}
+      >
+        #{rank}
+      </span>
+    );
+  };
+
   const renderTableRows = () => {
     if (isLoading) {
       const cols =
@@ -622,7 +1019,9 @@ export default function Reports({ onNavigate, currentUser }) {
           ? 6
           : activeReport === 'All Employees'
           ? 8
-          : 5;
+          : activeReport === 'Employee Job History' || activeReport === 'Top Customers'
+          ? 5
+          : 6;
       return (
         <tr>
           <td colSpan={cols} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
@@ -654,13 +1053,13 @@ export default function Reports({ onNavigate, currentUser }) {
             }}
           >
             <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>
-              {p.prodcode || 'Ã¢â‚¬â€'}
+              {p.prodcode || '—'}
             </td>
             <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>
-              {p.description || p.name || 'Ã¢â‚¬â€'}
+              {p.description || p.name || '—'}
             </td>
             <td style={{ padding: '13px 18px', color: '#334155' }}>
-              {p.unit || 'Ã¢â‚¬â€'}
+              {p.unit || '—'}
             </td>
             <td style={{ padding: '13px 18px', color: '#0F172A', fontWeight: 600, textAlign: 'right' }}>
               {formatMoneyDisplay(priceVal)}
@@ -692,7 +1091,7 @@ export default function Reports({ onNavigate, currentUser }) {
             }}
           >
             <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>
-              {emp.empno || emp.employee_code || 'Ã¢â‚¬â€'}
+              {emp.empno || emp.employee_code || '—'}
             </td>
             <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>
               {lastName}
@@ -701,7 +1100,7 @@ export default function Reports({ onNavigate, currentUser }) {
               {firstName}
             </td>
             <td style={{ padding: '13px 18px', color: '#334155' }}>
-              {emp.gender || 'Ã¢â‚¬â€'}
+              {emp.gender || '—'}
             </td>
             <td style={{ padding: '13px 18px', color: '#334155', whiteSpace: 'nowrap' }}>
               {formatDateDisplay(emp.birthdate)}
@@ -744,7 +1143,7 @@ export default function Reports({ onNavigate, currentUser }) {
             }}
           >
             <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>
-              {emp.empno || emp.employee_code || 'Ã¢â‚¬â€'}
+              {emp.empno || emp.employee_code || '—'}
             </td>
             <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>
               {lastName}
@@ -753,7 +1152,7 @@ export default function Reports({ onNavigate, currentUser }) {
               {firstName}
             </td>
             <td style={{ padding: '13px 18px', color: '#334155' }}>
-              {emp.gender || 'Ã¢â‚¬â€'}
+              {emp.gender || '—'}
             </td>
             <td style={{ padding: '13px 18px', color: '#334155', whiteSpace: 'nowrap' }}>
               {formatDateDisplay(emp.birthdate)}
@@ -784,38 +1183,136 @@ export default function Reports({ onNavigate, currentUser }) {
       });
     }
 
-    if (filteredJobHistory.length === 0) {
+    if (activeReport === 'Employee Job History') {
+      if (filteredJobHistory.length === 0) {
+        return (
+          <tr>
+            <td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+              No job history records found.
+            </td>
+          </tr>
+        );
+      }
+
+      return filteredJobHistory.map((row, idx) => (
+        <tr
+          key={`${row.empno || 'row'}-${row.effdate || idx}-${idx}`}
+          style={{
+            borderBottom: '1px solid #F1F5F9',
+            background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
+          }}
+        >
+          <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>
+            {row.empno || '—'}
+          </td>
+          <td style={{ padding: '13px 18px', color: '#334155', whiteSpace: 'nowrap' }}>
+            {formatDateDisplay(row.effdate)}
+          </td>
+          <td style={{ padding: '13px 18px', color: '#334155' }}>
+            {row.jobcode || '—'}
+          </td>
+          <td style={{ padding: '13px 18px', color: '#334155' }}>
+            {row.deptcode || '—'}
+          </td>
+          <td style={{ padding: '13px 18px', color: '#0F172A', fontWeight: 600, textAlign: 'right' }}>
+            {formatMoneyDisplay(row.salary)}
+          </td>
+        </tr>
+      ));
+    }
+
+    if (activeReport === 'Top Customers') {
+      if (topCustomersRows.length === 0) {
+        return (
+          <tr>
+            <td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+              No customer sales found for the selected filters.
+            </td>
+          </tr>
+        );
+      }
+
+      return topCustomersRows.map((row, idx) => (
+        <tr
+          key={`${row.custno}-${row.customerName}-${idx}`}
+          style={{
+            borderBottom: '1px solid #F1F5F9',
+            background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
+          }}
+        >
+          <td style={{ padding: '13px 18px' }}>{renderRankBadge(row.rank)}</td>
+          <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>{row.custno}</td>
+          <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>{row.customerName}</td>
+          <td style={{ padding: '13px 18px', color: '#334155', textAlign: 'right' }}>
+            {formatQtyDisplay(row.orderCount)}
+          </td>
+          <td style={{ padding: '13px 18px', color: '#0F172A', fontWeight: 700, textAlign: 'right' }}>
+            {formatMoneyDisplay(row.totalAmount)}
+          </td>
+        </tr>
+      ));
+    }
+
+    if (activeReport === 'Top Products') {
+      if (topProductsRows.length === 0) {
+        return (
+          <tr>
+            <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+              No product sales found for the selected filters.
+            </td>
+          </tr>
+        );
+      }
+
+      return topProductsRows.map((row, idx) => (
+        <tr
+          key={`${row.prodcode}-${idx}`}
+          style={{
+            borderBottom: '1px solid #F1F5F9',
+            background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
+          }}
+        >
+          <td style={{ padding: '13px 18px' }}>{renderRankBadge(row.rank)}</td>
+          <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>{row.prodcode}</td>
+          <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>{row.description}</td>
+          <td style={{ padding: '13px 18px', color: '#334155' }}>{row.unit}</td>
+          <td style={{ padding: '13px 18px', color: '#334155', textAlign: 'right' }}>
+            {formatQtyDisplay(row.totalQty)}
+          </td>
+          <td style={{ padding: '13px 18px', color: '#0F172A', fontWeight: 700, textAlign: 'right' }}>
+            {formatMoneyDisplay(row.totalAmount)}
+          </td>
+        </tr>
+      ));
+    }
+
+    if (topSalesRows.length === 0) {
       return (
         <tr>
-          <td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
-            No job history records found.
+          <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+            No sales transactions found for the selected filters.
           </td>
         </tr>
       );
     }
 
-    return filteredJobHistory.map((row, idx) => (
+    return topSalesRows.map((row, idx) => (
       <tr
-        key={`${row.empno || 'row'}-${row.effdate || idx}-${idx}`}
+        key={`${row.transno}-${idx}`}
         style={{
           borderBottom: '1px solid #F1F5F9',
           background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
         }}
       >
-        <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>
-          {row.empno || 'Ã¢â‚¬â€'}
-        </td>
+        <td style={{ padding: '13px 18px' }}>{renderRankBadge(row.rank)}</td>
+        <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>{row.transno}</td>
         <td style={{ padding: '13px 18px', color: '#334155', whiteSpace: 'nowrap' }}>
-          {formatDateDisplay(row.effdate)}
+          {formatDateDisplay(row.salesDate)}
         </td>
-        <td style={{ padding: '13px 18px', color: '#334155' }}>
-          {row.jobcode || 'Ã¢â‚¬â€'}
-        </td>
-        <td style={{ padding: '13px 18px', color: '#334155' }}>
-          {row.deptcode || 'Ã¢â‚¬â€'}
-        </td>
-        <td style={{ padding: '13px 18px', color: '#0F172A', fontWeight: 600, textAlign: 'right' }}>
-          {formatMoneyDisplay(row.salary)}
+        <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>{row.customerLabel}</td>
+        <td style={{ padding: '13px 18px', color: '#334155' }}>{row.salespersonLabel}</td>
+        <td style={{ padding: '13px 18px', color: '#0F172A', fontWeight: 700, textAlign: 'right' }}>
+          {formatMoneyDisplay(row.totalAmount)}
         </td>
       </tr>
     ));
@@ -1167,7 +1664,10 @@ export default function Reports({ onNavigate, currentUser }) {
                   alignItems: 'center',
                   gap: '16px',
                   flexWrap: 'wrap',
-                  marginBottom: activeReport === 'Active Employees' ? '6px' : '12px',
+                  marginBottom:
+                    activeReport === 'Active Employees' || SALES_ANALYTICS_TABS.has(activeReport)
+                      ? '6px'
+                      : '12px',
                 }}
               >
                 <div>
@@ -1309,6 +1809,19 @@ export default function Reports({ onNavigate, currentUser }) {
                 </p>
               )}
 
+              {SALES_ANALYTICS_TABS.has(activeReport) && (
+                <p
+                  style={{
+                    margin: '0 0 12px 0',
+                    fontSize: '0.84rem',
+                    color: '#64748B',
+                    fontWeight: 500,
+                  }}
+                >
+                  {analyticsSubtitle}
+                </p>
+              )}
+
               {/* Separated Report Tabs Below Heading */}
               <div
                 role="tablist"
@@ -1319,7 +1832,7 @@ export default function Reports({ onNavigate, currentUser }) {
                   alignItems: 'center',
                   gap: '8px',
                   flexWrap: 'wrap',
-                  marginBottom: '20px',
+                  marginBottom: SALES_ANALYTICS_TABS.has(activeReport) ? '12px' : '20px',
                 }}
               >
                 {allowedTabs.map((tab) => {
@@ -1352,6 +1865,111 @@ export default function Reports({ onNavigate, currentUser }) {
                   );
                 })}
               </div>
+
+              {/* Date Range & Top N Controls for Sales Analytics */}
+              {SALES_ANALYTICS_TABS.has(activeReport) && (
+                <div
+                  className="no-print"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                    background: '#FFFFFF',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '10px',
+                    padding: '10px 14px',
+                    marginBottom: '20px',
+                  }}
+                >
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>
+                    <span>From:</span>
+                    <input
+                      type="date"
+                      value={dateFrom}
+                      onChange={(e) => setDateFrom(e.target.value)}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '7px',
+                        border: '1px solid #E2E8F0',
+                        fontFamily: 'inherit',
+                        fontSize: '0.78rem',
+                        color: '#0F172A',
+                        background: '#FFFFFF',
+                      }}
+                    />
+                  </label>
+
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>
+                    <span>To:</span>
+                    <input
+                      type="date"
+                      value={dateTo}
+                      onChange={(e) => setDateTo(e.target.value)}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '7px',
+                        border: '1px solid #E2E8F0',
+                        fontFamily: 'inherit',
+                        fontSize: '0.78rem',
+                        color: '#0F172A',
+                        background: '#FFFFFF',
+                      }}
+                    />
+                  </label>
+
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>
+                    <span>Show:</span>
+                    <select
+                      value={topN}
+                      onChange={(e) =>
+                        setTopN(e.target.value === 'All' ? 'All' : Number(e.target.value))
+                      }
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '7px',
+                        border: '1px solid #E2E8F0',
+                        fontFamily: 'inherit',
+                        fontSize: '0.78rem',
+                        color: '#0F172A',
+                        background: '#FFFFFF',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {TOP_N_OPTIONS.map((opt) => (
+                        <option key={String(opt)} value={opt}>
+                          {opt === 'All' ? 'All' : `Top ${opt}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {(dateFrom || dateTo || topN !== 10) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDateFrom('');
+                        setDateTo('');
+                        setTopN(10);
+                      }}
+                      style={{
+                        marginLeft: 'auto',
+                        padding: '6px 12px',
+                        borderRadius: '7px',
+                        border: '1px solid #E2E8F0',
+                        background: '#F8FAFC',
+                        color: '#334155',
+                        fontFamily: 'inherit',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Reset Filters
+                    </button>
+                  )}
+                </div>
+              )}
 
               {apiError && (
                 <div
@@ -1474,6 +2092,72 @@ export default function Reports({ onNavigate, currentUser }) {
                           </th>
                           <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
                             Salary
+                          </th>
+                        </>
+                      )}
+
+                      {activeReport === 'Top Customers' && (
+                        <>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Rank
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Cust No
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Customer Name
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Transactions
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Total Sales
+                          </th>
+                        </>
+                      )}
+
+                      {activeReport === 'Top Products' && (
+                        <>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Rank
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Product Code
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Description
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Unit
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Qty Sold
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Total Sales
+                          </th>
+                        </>
+                      )}
+
+                      {activeReport === 'Top Sales' && (
+                        <>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Rank
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Trans No
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Sales Date
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Customer
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                            Salesperson
+                          </th>
+                          <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>
+                            Total Amount
                           </th>
                         </>
                       )}
