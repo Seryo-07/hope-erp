@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import UserManagement from './components/UserManagement';
 import SuperadminDashboard from './components/SuperAdminDashboard';
 import AdminDashboard from './components/AdminDashboard';
@@ -11,6 +11,7 @@ import Customers from './components/Customers';
 import HumanResources from './components/HumanResources';
 import Products from './components/Products';
 import Sales from './components/Sales';
+import Reports from './components/Reports';
 import ProductPriceHistory from './components/ProductPriceHistory';
 
 const BrandHeader = ({ onNavigate }) => (
@@ -76,7 +77,7 @@ const BrandFooter = ({ onNavigate }) => (
             boxSizing: 'border-box',
         }}
     >
-        <div>© 2026 HOPE ERP. All rights reserved.</div>
+        <div>ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â© 2026 HOPE ERP. All rights reserved.</div>
         <div style={{ display: 'flex', gap: '32px' }}>
             <span onClick={() => onNavigate?.('privacy')} style={{ cursor: 'pointer' }}>
                 Privacy policy
@@ -242,6 +243,9 @@ export default function App() {
         return <Sales onNavigate={handleNavigate} currentUser={currentUser} />;
     }
 
+    if (currentView === 'reports') {
+        return <Reports onNavigate={handleNavigate} currentUser={currentUser} />;
+    }
     if (currentView === 'user-management') {
         const role = currentUser?.role?.toLowerCase();
         if (role !== 'superadmin' && role !== 'admin') {

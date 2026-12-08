@@ -295,7 +295,7 @@ export function SuperAdminDashboard({ onNavigate, user }) {
                             <span>Sales</span>
                         </div>
 
-                        <div style={{ ...navItemStyle, marginBottom: '18px' }}>
+                        <div type="button" onClick={() => onNavigate?.('reports')} style={{ ...navItemStyle, marginBottom: '18px' }}>
                             <svg
                                 width="17"
                                 height="17"
