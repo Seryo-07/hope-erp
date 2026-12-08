@@ -46,26 +46,41 @@ const rowActionBtnStyle = {
     boxSizing: 'border-box',
 };
 
+const deleteActionBtnStyle = {
+    ...rowActionBtnStyle,
+};
+
 const formatCurrency = (value) => {
-    if (value === null || value === undefined || value === '') return 'Missing Price';
     const num = Number(value);
-    if (Number.isNaN(num)) return '₱0.00';
-    return new Intl.NumberFormat('en-PH', {
+    if (!Number.isFinite(num)) return '$0.00';
+    return new Intl.NumberFormat('en-US', {
         style: 'currency',
-        currency: 'PHP',
+        currency: 'USD',
         minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
     }).format(num);
 };
 
+const formatDateInput = (dateStr) => {
+    if (!dateStr) return '';
+    const raw = String(dateStr).trim();
+    const isoMatch = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (isoMatch) return isoMatch[1];
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return '';
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
+
 const formatDateDisplay = (dateStr) => {
+    const iso = formatDateInput(dateStr);
+    if (iso) return iso;
     if (!dateStr) return '—';
     const d = new Date(dateStr);
     if (Number.isNaN(d.getTime())) return String(dateStr);
-    return d.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: '2-digit',
-    });
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' });
 };
 
 const getTodayDateInput = () => {
@@ -86,16 +101,14 @@ const generateNextTransNo = (salesList = []) => {
             }
         }
     }
-    return `SL-${String(maxNum + 1).padStart(4, '0')}`;
+    return `T-${String(maxNum + 1).padStart(3, '0')}`;
 };
 
 const getInitials = (name) => {
-    if (!name) return 'JM';
-    const parts = String(name).trim().split(' ').filter(Boolean);
-    if (parts.length >= 2) {
-        return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-    }
-    return String(name).slice(0, 2).toUpperCase();
+    const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'U';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 };
 
 const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
@@ -116,64 +129,103 @@ const BrandLayersIcon = ({ size = 16, stroke = '#FFFFFF' }) => (
     </svg>
 );
 
-export default function Sales({ onNavigate, currentUser, onSelectSale }) {
+export default function Sales({ onNavigate, currentUser, onLogout }) {
     const [sales, setSales] = useState([]);
     const [customers, setCustomers] = useState([]);
-    const [salespersons, setSalespersons] = useState([]);
-
-    const [searchQuery, setSearchQuery] = useState('');
+    const [employees, setEmployees] = useState([]);
+    const [statusFilter, setStatusFilter] = useState('active'); // 'active' | 'inactive' | 'all'
+        const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(true);
     const [errorBanner, setErrorBanner] = useState('');
     const [statusToast, setStatusToast] = useState('');
 
-    // New Sale Header / Form State
-    const [isNewSaleOpen, setIsNewSaleOpen] = useState(true);
-    const [transNo, setTransNo] = useState('SL-0001');
+    // Create Sale Modal State
+    const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [transNo, setTransNo] = useState('T-001');
     const [salesDate, setSalesDate] = useState(getTodayDateInput());
     const [selectedCustNo, setSelectedCustNo] = useState('');
     const [selectedEmpNo, setSelectedEmpNo] = useState('');
     const [fieldErrors, setFieldErrors] = useState({});
     const [submitting, setSubmitting] = useState(false);
 
-    // Sale Details Modal State
+    // Sale Details & Line Items Modal State
     const [selectedSaleDetail, setSelectedSaleDetail] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState('');
+    const [productOptions, setProductOptions] = useState([]);
+    const [newItemProdcode, setNewItemProdcode] = useState('');
+    const [newItemQty, setNewItemQty] = useState('1');
+    const [itemSubmitting, setItemSubmitting] = useState(false);
+    const [itemFeedback, setItemFeedback] = useState(null);
+    const [editingProdcode, setEditingProdcode] = useState(null);
+    const [editItemProdcode, setEditItemProdcode] = useState('');
+    const [editItemQty, setEditItemQty] = useState('1');
 
-    const roleText = String(currentUser?.role || 'User');
+    const roleText = String(currentUser?.role || 'USER');
+    const roleUpper = roleText.toUpperCase();
     const roleLower = roleText.toLowerCase();
     const isSuperadmin = roleLower === 'superadmin';
     const isAdmin = roleLower === 'admin';
-    const canManageHr = isSuperadmin || isAdmin;
-    const canManageUsers = isSuperadmin || isAdmin;
-    const displayName = currentUser?.full_name || currentUser?.email || 'User';
 
-    const getAvatarStyle = () => {
-        if (isSuperadmin) return { bg: '#FACC15', text: '#0F172A', badgeBg: '#FEF08A', badgeText: '#854D0E' };
-        if (isAdmin) return { bg: '#9333EA', text: '#FFFFFF', badgeBg: '#F3E8FF', badgeText: '#7E22CE' };
+    // Role permissions:
+    // superadmin: add, see details, edit, delete
+    // admin: add, see details, edit
+    // user: add, see details, edit
+    const canAddSale = true;
+    const canSeeDetails = true;
+    const canEditSale = true;
+    const canDeleteSale = isSuperadmin;
+
+    const displayName = currentUser?.full_name || currentUser?.name || currentUser?.email || 'User';
+
+    const avatarColors = useMemo(() => {
+        if (isSuperadmin) {
+            return { bg: '#FACC15', text: '#0F172A', badgeBg: '#FEF08A', badgeText: '#854D0E' };
+        }
+        if (isAdmin) {
+            return { bg: '#9333EA', text: '#FFFFFF', badgeBg: '#F3E8FF', badgeText: '#7E22CE' };
+        }
         return { bg: '#00C853', text: '#0F172A', badgeBg: '#DCFCE7', badgeText: '#15803D' };
-    };
-
-    const avatarColors = getAvatarStyle();
+    }, [isSuperadmin, isAdmin]);
 
     const authHeaders = useMemo(() => {
         const headers = { 'Content-Type': 'application/json' };
         const userId = currentUser?.id || currentUser?.user_id || FALLBACK_APP_USER_ID;
-        if (userId) headers['x-user-id'] = userId;
-        if (currentUser?.role) headers['x-user-role'] = currentUser.role;
         const token = currentUser?.token || currentUser?.access_token;
-        if (token) headers.Authorization = `Bearer ${token}`;
+        if (userId) headers['x-user-id'] = userId;
+        if (roleUpper) headers['x-user-role'] = roleUpper;
+        if (token) headers['Authorization'] = `Bearer ${token}`;
         return headers;
-    }, [currentUser]);
+    }, [currentUser, roleUpper]);
 
-    const loadReferenceAndSalesData = async () => {
+    const goView = (viewName) => {
+        if (typeof onNavigate === 'function') {
+            onNavigate(viewName);
+        }
+    };
+
+    const handleLogoutClick = () => {
+        if (typeof onLogout === 'function') {
+            onLogout();
+            return;
+        }
+        try {
+            localStorage.removeItem('currentUser');
+            localStorage.removeItem('user');
+            localStorage.removeItem('token');
+        } catch {
+            // ignore storage errors
+        }
+        goView('landing');
+    };
+
+    const loadSalesData = async () => {
         setLoading(true);
         setErrorBanner('');
-
         try {
             const [custRes, empRes, salesRes] = await Promise.allSettled([
-                fetch(`${API_BASE_URL}/api/customers?status=Active`, { headers: authHeaders }),
-                fetch(`${API_BASE_URL}/api/employees?status=Active`, { headers: authHeaders }),
+                fetch(`${API_BASE_URL}/api/customers`, { headers: authHeaders }),
+                fetch(`${API_BASE_URL}/api/employees`, { headers: authHeaders }),
                 fetch(`${API_BASE_URL}/api/sales`, { headers: authHeaders }),
             ]);
 
@@ -190,196 +242,439 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                 const empList = Array.isArray(empJson)
                     ? empJson
                     : empJson?.employees || empJson?.data || [];
-                setSalespersons(empList.filter((e) => !e.is_deleted));
+                setEmployees(empList.filter((e) => !e.is_deleted));
             }
 
-            let loadedSales = [];
             if (salesRes.status === 'fulfilled' && salesRes.value.ok) {
                 const salesJson = await salesRes.value.json();
-                loadedSales = Array.isArray(salesJson)
+                const list = Array.isArray(salesJson)
                     ? salesJson
                     : salesJson?.sales || salesJson?.data || [];
-                loadedSales = loadedSales.filter((s) => !s.is_deleted);
+                setSales(list);
+            } else {
+                const errJson =
+                    salesRes.status === 'fulfilled'
+                        ? await salesRes.value.json().catch(() => ({}))
+                        : {};
+                throw new Error(errJson?.error || 'Failed to load sales records.');
             }
-
-            setSales(loadedSales);
-            setTransNo(generateNextTransNo(loadedSales));
         } catch (err) {
-            setErrorBanner(err?.message || 'Failed to load sales data.');
+            setErrorBanner(err?.message || 'Unable to load sales data.');
         } finally {
             setLoading(false);
         }
     };
 
     useEffect(() => {
-        loadReferenceAndSalesData();
-    }, []);
+        loadSalesData();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [authHeaders]);
 
     const customerMap = useMemo(() => {
         const map = new Map();
         for (const c of customers) {
-            map.set(String(c.custno), c.custname || c.custno);
+            const code = String(c.custno ?? c.id ?? '').trim();
+            if (code) {
+                const labelName = c.custname || c.name || '';
+                map.set(code, labelName ? `${code} — ${labelName}` : code);
+            }
         }
         return map;
     }, [customers]);
 
-    const salespersonMap = useMemo(() => {
+    const employeeMap = useMemo(() => {
         const map = new Map();
-        for (const e of salespersons) {
+        for (const e of employees) {
+            const code = String(e.empno ?? e.id ?? '').trim();
             const fullName =
                 e.full_name ||
-                `${e.firstname || ''} ${e.lastname || ''}`.trim() ||
-                e.empno;
-            map.set(String(e.empno), fullName);
+                [e.firstname, e.lastname].filter(Boolean).join(' ').trim() ||
+                e.name ||
+                code;
+            if (code) {
+                map.set(code, `${code} — ${fullName}`);
+            }
         }
         return map;
-    }, [salespersons]);
+    }, [employees]);
+
+    const enrichedSales = useMemo(() => {
+        return sales.map((s) => {
+            const transno = String(s.transno ?? s.trans_no ?? '').trim();
+            const custno = String(s.custno ?? s.cust_no ?? '').trim();
+            const empno = String(s.empno ?? s.emp_no ?? '').trim();
+            const isDeleted = Boolean(s.is_deleted);
+
+            const customerLabel =
+                customerMap.get(custno) ||
+                (s.custname ? (custno ? `${custno} — ${s.custname}` : s.custname) : custno || '—');
+
+            const empRawName = s.salesperson_name || s.emp_name || '';
+            const employeeLabel =
+                employeeMap.get(empno) ||
+                (empRawName ? (empno ? `${empno} — ${empRawName}` : empRawName) : empno || '—');
+
+            const totalValue = Number(s.total_amount ?? s.computed_total ?? 0);
+
+            return {
+                ...s,
+                transno,
+                custno,
+                empno,
+                isDeleted,
+                customerLabel,
+                employeeLabel,
+                totalValue: Number.isFinite(totalValue) ? totalValue : 0,
+                stampText: s.stamp || (isDeleted ? 'INACTIVE' : 'ACTIVE'),
+            };
+        });
+    }, [sales, customerMap, employeeMap]);
+
+    const counts = useMemo(() => {
+        const activeCount = enrichedSales.filter((s) => !s.isDeleted).length;
+        const inactiveCount = enrichedSales.filter((s) => s.isDeleted).length;
+        return {
+            active: activeCount,
+            inactive: inactiveCount,
+            all: enrichedSales.length,
+        };
+    }, [enrichedSales]);
 
     const filteredSales = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
-        if (!q) return sales;
-        return sales.filter((sale) => {
-            const tNo = String(sale.transno ?? sale.trans_no ?? '').toLowerCase();
-            const custName = String(
-                sale.custname || customerMap.get(String(sale.custno)) || sale.custno || ''
-            ).toLowerCase();
-            const empName = String(
-                sale.salesperson_name ||
-                    sale.emp_name ||
-                    salespersonMap.get(String(sale.empno)) ||
-                    sale.empno ||
-                    ''
-            ).toLowerCase();
-            return tNo.includes(q) || custName.includes(q) || empName.includes(q);
+        return enrichedSales.filter((item) => {
+            if (statusFilter === 'active' && item.isDeleted) return false;
+            if (statusFilter === 'inactive' && !item.isDeleted) return false;            if (!q) return true;
+            return (
+                item.transno.toLowerCase().includes(q) ||
+                formatDateDisplay(item.salesdate).toLowerCase().includes(q) ||
+                item.customerLabel.toLowerCase().includes(q) ||
+                item.employeeLabel.toLowerCase().includes(q) ||
+                item.stampText.toLowerCase().includes(q) ||
+                String(item.totalValue).toLowerCase().includes(q)
+            );
         });
-    }, [sales, searchQuery, customerMap, salespersonMap]);
+    }, [enrichedSales, statusFilter,  searchQuery]);
 
-    const resetNewSaleHeader = (currentSalesList = sales) => {
-        setTransNo(generateNextTransNo(currentSalesList));
+    const openCreateModal = () => {
+        if (!canAddSale) return;
+        setTransNo(generateNextTransNo(sales));
         setSalesDate(getTodayDateInput());
         setSelectedCustNo('');
         setSelectedEmpNo('');
         setFieldErrors({});
+        setErrorBanner('');
+        setIsCreateOpen(true);
     };
 
     const handleCreateSale = async (e) => {
         e.preventDefault();
-        setStatusToast('');
-        setErrorBanner('');
+        if (!canAddSale) return;
+        const errs = {};
+        if (!String(transNo || '').trim()) errs.transno = 'Transaction No is required.';
+        if (!String(salesDate || '').trim()) errs.salesdate = 'Sales Date is required.';
+        if (!String(selectedCustNo || '').trim()) errs.custno = 'Customer is required.';
+        if (!String(selectedEmpNo || '').trim()) errs.empno = 'Employee is required.';
 
-        const errors = {};
-        if (!salesDate) errors.salesDate = 'Sales date is required.';
-        if (!selectedCustNo) errors.custno = 'Please select a customer.';
-        if (!selectedEmpNo) errors.empno = 'Please select a salesperson.';
-
-        setFieldErrors(errors);
-        if (Object.keys(errors).length > 0) return;
+        setFieldErrors(errs);
+        if (Object.keys(errs).length > 0) return;
 
         setSubmitting(true);
-        const custName = customerMap.get(String(selectedCustNo)) || selectedCustNo;
-        const empName = salespersonMap.get(String(selectedEmpNo)) || selectedEmpNo;
-
-        const payload = {
-            transno: transNo,
-            salesdate: salesDate,
-            custno: selectedCustNo,
-            empno: selectedEmpNo,
-            total_amount: 0,
-            is_deleted: false,
-        };
-
+        setStatusToast('');
         try {
             const res = await fetch(`${API_BASE_URL}/api/sales`, {
                 method: 'POST',
                 headers: authHeaders,
-                body: JSON.stringify(payload),
+                body: JSON.stringify({
+                    transno: String(transNo).trim(),
+                    salesdate: salesDate,
+                    custno: String(selectedCustNo).trim(),
+                    empno: String(selectedEmpNo).trim(),
+                }),
             });
-
-            if (res.ok) {
-                const savedJson = await res.json();
-                const createdSale = {
-                    ...(savedJson?.sale || savedJson?.data || savedJson || payload),
-                    custname: custName,
-                    salesperson_name: empName,
-                };
-                const updatedList = [createdSale, ...sales];
-                setSales(updatedList);
-                resetNewSaleHeader(updatedList);
-                setStatusToast(`Sale ${createdSale.transno || transNo} created.`);
-            } else {
-                const fallbackSale = {
-                    ...payload,
-                    custname: custName,
-                    salesperson_name: empName,
-                };
-                const updatedList = [fallbackSale, ...sales];
-                setSales(updatedList);
-                resetNewSaleHeader(updatedList);
-                setStatusToast(
-                    `Sale ${transNo} added to session list (/api/sales endpoint pending).`
-                );
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data?.error || 'Failed to create sale transaction.');
             }
+
+            setIsCreateOpen(false);
+            setStatusToast(`Created sale ${data?.transno || transNo}.`);
+            await loadSalesData();
         } catch (err) {
-            const fallbackSale = {
-                ...payload,
-                custname: custName,
-                salesperson_name: empName,
-            };
-            const updatedList = [fallbackSale, ...sales];
-            setSales(updatedList);
-            resetNewSaleHeader(updatedList);
-            setStatusToast(`Sale ${transNo} prepared locally (${err?.message || 'offline'}).`);
+            setFieldErrors({ form: err?.message || 'Unable to create sale transaction.' });
         } finally {
             setSubmitting(false);
         }
     };
 
-    const handleRowClick = async (sale) => {
-        if (typeof onSelectSale === 'function') {
-            onSelectSale(sale);
-            return;
+    const loadProductMetaForDate = async (asOfDate) => {
+        try {
+            const query = asOfDate ? `?asOfDate=${encodeURIComponent(formatDateInput(asOfDate))}` : '';
+            const res = await fetch(`${API_BASE_URL}/api/sales/meta/products${query}`, {
+                headers: authHeaders,
+            });
+            if (!res.ok) return;
+            const json = await res.json().catch(() => ({}));
+            const list = Array.isArray(json) ? json : json?.products || [];
+            setProductOptions(list);
+            if (list.length > 0 && !newItemProdcode) {
+                setNewItemProdcode(String(list[0].prodcode));
+            }
+        } catch {
+            // ignore meta fetch failure
         }
+    };
 
-        const tNo = String(sale?.transno ?? sale?.trans_no ?? '').trim();
-        const fallbackSale = {
-            ...sale,
-            transno: tNo,
-            custname: sale.custname || customerMap.get(String(sale.custno)) || sale.custno || '—',
-            salesperson_name:
-                sale.salesperson_name ||
-                sale.emp_name ||
-                salespersonMap.get(String(sale.empno)) ||
-                sale.empno ||
-                '—',
-        };
+    const openDetailsModal = async (saleRow, focusEditFirst = false) => {
+        if (!canSeeDetails) return;
+        const tNo = String(saleRow?.transno || '').trim();
+        if (!tNo) return;
 
-        setSelectedSaleDetail({ sale: fallbackSale, items: [] });
-        setDetailError('');
         setDetailLoading(true);
+        setDetailError('');
+        setItemFeedback(null);
+        setEditingProdcode(null);
+        setNewItemQty('1');
+        setSelectedSaleDetail({
+            sale: saleRow,
+            items: [],
+        });
 
-        if (!tNo) {
-            setDetailLoading(false);
-            return;
-        }
+        await loadProductMetaForDate(saleRow.salesdate);
 
         try {
             const res = await fetch(`${API_BASE_URL}/api/sales/${encodeURIComponent(tNo)}/details`, {
                 headers: authHeaders,
             });
-            if (res.ok) {
-                const json = await res.json();
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setDetailError(json?.error || 'Showing saved header summary.');
                 setSelectedSaleDetail({
-                    sale: json?.sale || fallbackSale,
-                    items: Array.isArray(json?.items) ? json.items : [],
+                    sale: saleRow,
+                    items: [],
                 });
             } else {
-                const errJson = await res.json().catch(() => null);
-                setDetailError(errJson?.error || 'Showing saved header summary (no line items returned).');
+                const items = Array.isArray(json?.items) ? json.items : [];
+                setSelectedSaleDetail({
+                    sale: json?.sale || saleRow,
+                    items,
+                });
+                if (focusEditFirst && items.length > 0 && canEditSale) {
+                    const first = items[0];
+                    setEditingProdcode(first.prodcode);
+                    setEditItemProdcode(String(first.prodcode));
+                    setEditItemQty(String(first.quantity ?? 1));
+                }
             }
-        } catch {
-            setDetailError('Showing saved header summary (unable to load line items).');
+        } catch (err) {
+            setDetailError(err?.message || 'Unable to load sale line items.');
         } finally {
             setDetailLoading(false);
+        }
+    };
+
+    const closeDetailsModal = () => {
+        setSelectedSaleDetail(null);
+        setDetailError('');
+        setItemFeedback(null);
+        setEditingProdcode(null);
+    };
+
+    const selectedNewProduct = useMemo(
+        () => productOptions.find((p) => String(p.prodcode) === String(newItemProdcode)) || null,
+        [productOptions, newItemProdcode]
+    );
+
+    const selectedEditProduct = useMemo(
+        () => productOptions.find((p) => String(p.prodcode) === String(editItemProdcode)) || null,
+        [productOptions, editItemProdcode]
+    );
+
+    const previewNewLineAmount = useMemo(() => {
+        const qty = Number(newItemQty);
+        const price = Number(selectedNewProduct?.unitprice);
+        if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price)) return null;
+        return qty * price;
+    }, [newItemQty, selectedNewProduct]);
+
+    const handleAddLineItem = async (e) => {
+        e.preventDefault();
+        if (!canEditSale || !selectedSaleDetail?.sale?.transno) return;
+        const tNo = String(selectedSaleDetail.sale.transno).trim();
+        const qty = Number(newItemQty);
+
+        if (!newItemProdcode) {
+            setItemFeedback({ type: 'error', text: 'Please select a product.' });
+            return;
+        }
+        if (!Number.isFinite(qty) || qty <= 0) {
+            setItemFeedback({ type: 'error', text: 'Quantity must be greater than 0.' });
+            return;
+        }
+
+        setItemSubmitting(true);
+        setItemFeedback(null);
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/sales/${encodeURIComponent(tNo)}/items`, {
+                method: 'POST',
+                headers: authHeaders,
+                body: JSON.stringify({
+                    prodcode: newItemProdcode,
+                    quantity: qty,
+                }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setItemFeedback({ type: 'error', text: json?.error || 'Failed to add line item.' });
+                return;
+            }
+            setSelectedSaleDetail({
+                sale: json?.sale || selectedSaleDetail.sale,
+                items: Array.isArray(json?.items) ? json.items : [],
+            });
+            setNewItemQty('1');
+            setItemFeedback({ type: 'success', text: `Added ${newItemProdcode} (${qty}).` });
+            await loadSalesData();
+        } catch (err) {
+            setItemFeedback({ type: 'error', text: err?.message || 'Network error while adding item.' });
+        } finally {
+            setItemSubmitting(false);
+        }
+    };
+
+    const startEditLineItem = (item) => {
+        if (!canEditSale) return;
+        setEditingProdcode(item.prodcode);
+        setEditItemProdcode(String(item.prodcode));
+        setEditItemQty(String(item.quantity ?? 1));
+        setItemFeedback(null);
+    };
+
+    const cancelEditLineItem = () => {
+        setEditingProdcode(null);
+        setEditItemProdcode('');
+        setEditItemQty('1');
+    };
+
+    const handleSaveEditLineItem = async (currentProdcode) => {
+        if (!canEditSale || !selectedSaleDetail?.sale?.transno) return;
+        const tNo = String(selectedSaleDetail.sale.transno).trim();
+        const qty = Number(editItemQty);
+
+        if (!editItemProdcode) {
+            setItemFeedback({ type: 'error', text: 'Please select a product.' });
+            return;
+        }
+        if (!Number.isFinite(qty) || qty <= 0) {
+            setItemFeedback({ type: 'error', text: 'Quantity must be greater than 0.' });
+            return;
+        }
+
+        setItemSubmitting(true);
+        setItemFeedback(null);
+        try {
+            const res = await fetch(
+                `${API_BASE_URL}/api/sales/${encodeURIComponent(tNo)}/items/${encodeURIComponent(currentProdcode)}`,
+                {
+                    method: 'PUT',
+                    headers: authHeaders,
+                    body: JSON.stringify({
+                        prodcode: editItemProdcode,
+                        quantity: qty,
+                    }),
+                }
+            );
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setItemFeedback({ type: 'error', text: json?.error || 'Failed to update line item.' });
+                return;
+            }
+            setSelectedSaleDetail({
+                sale: json?.sale || selectedSaleDetail.sale,
+                items: Array.isArray(json?.items) ? json.items : [],
+            });
+            cancelEditLineItem();
+            setItemFeedback({ type: 'success', text: `Updated line item (${editItemProdcode}).` });
+            await loadSalesData();
+        } catch (err) {
+            setItemFeedback({ type: 'error', text: err?.message || 'Network error while updating item.' });
+        } finally {
+            setItemSubmitting(false);
+        }
+    };
+
+    const handleDeleteLineItem = async (prodcode) => {
+        if (!canDeleteSale || !selectedSaleDetail?.sale?.transno) return;
+        const tNo = String(selectedSaleDetail.sale.transno).trim();
+        setItemSubmitting(true);
+        setItemFeedback(null);
+        try {
+            const res = await fetch(
+                `${API_BASE_URL}/api/sales/${encodeURIComponent(tNo)}/items/${encodeURIComponent(prodcode)}`,
+                {
+                    method: 'DELETE',
+                    headers: authHeaders,
+                }
+            );
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setItemFeedback({ type: 'error', text: json?.error || 'Failed to delete line item.' });
+                return;
+            }
+            setSelectedSaleDetail({
+                sale: json?.sale || selectedSaleDetail.sale,
+                items: Array.isArray(json?.items) ? json.items : [],
+            });
+            if (String(editingProdcode) === String(prodcode)) {
+                cancelEditLineItem();
+            }
+            setItemFeedback({ type: 'success', text: `Deleted line item ${prodcode}.` });
+            await loadSalesData();
+        } catch (err) {
+            setItemFeedback({ type: 'error', text: err?.message || 'Network error while deleting item.' });
+        } finally {
+            setItemSubmitting(false);
+        }
+    };
+
+    const handleDeleteSaleRow = async (saleRow) => {
+        if (!canDeleteSale) return;
+        const tNo = String(saleRow?.transno || '').trim();
+        if (!tNo) return;
+
+        setErrorBanner('');
+        setStatusToast('');
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/sales/${encodeURIComponent(tNo)}`, {
+                method: 'DELETE',
+                headers: authHeaders,
+            });
+            if (res.status === 404 || res.status === 405) {
+                setSales((prev) =>
+                    prev.map((row) =>
+                        String(row.transno) === tNo
+                            ? {
+                                  ...row,
+                                  is_deleted: true,
+                                  stamp: `DEL ${roleLower} ${getTodayDateInput()}`,
+                              }
+                            : row
+                    )
+                );
+                setStatusToast(`Marked sale ${tNo} as Inactive.`);
+                return;
+            }
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(json?.error || `Failed to delete sale ${tNo}.`);
+            }
+            setStatusToast(`Deleted sale ${tNo}.`);
+            if (String(selectedSaleDetail?.sale?.transno) === tNo) {
+                closeDetailsModal();
+            }
+            await loadSalesData();
+        } catch (err) {
+            setErrorBanner(err?.message || `Unable to delete sale ${tNo}.`);
         }
     };
 
@@ -390,7 +685,6 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                 minHeight: '100vh',
                 width: '100%',
                 background: '#F8FAFC',
-                color: '#0F172A',
                 fontFamily: "'Plus Jakarta Sans', sans-serif",
                 boxSizing: 'border-box',
                 scrollbarGutter: 'stable',
@@ -481,7 +775,7 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                             WORKSPACE
                         </div>
 
-                        <button type="button" onClick={() => onNavigate?.('dashboard')} style={navItemStyle}>
+                        <button type="button" onClick={() => goView('dashboard')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <rect x="3" y="3" width="7" height="7" rx="1" />
                                 <rect x="14" y="3" width="7" height="7" rx="1" />
@@ -491,7 +785,7 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                             <span>Dashboard</span>
                         </button>
 
-                        <button type="button" onClick={() => onNavigate?.('customers')} style={navItemStyle}>
+                        <button type="button" onClick={() => goView('customers')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                                 <circle cx="12" cy="7" r="4" />
@@ -499,22 +793,20 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                             <span>Customers</span>
                         </button>
 
-                        <button type="button" onClick={() => onNavigate?.('products')} style={navItemStyle}>
+                        <button type="button" onClick={() => goView('products')} style={navItemStyle}>
                             <BrandLayersIcon size={17} stroke="currentColor" />
                             <span>Products</span>
                         </button>
 
-                        {canManageHr && (
-                            <button type="button" onClick={() => onNavigate?.('hr')} style={navItemStyle}>
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-                                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-                                </svg>
-                                <span>Human Resources</span>
-                            </button>
-                        )}
+                        <button type="button" onClick={() => goView('hr')} style={navItemStyle}>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+                                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                            </svg>
+                            <span>Human Resources</span>
+                        </button>
 
-                        <button type="button" onClick={() => onNavigate?.('sales')} style={activeNavItemStyle}>
+                        <button type="button" onClick={() => goView('sales')} style={activeNavItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <line x1="18" y1="20" x2="18" y2="10" />
                                 <line x1="12" y1="20" x2="12" y2="4" />
@@ -525,7 +817,7 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
 
                         <button
                             type="button"
-                            onClick={() => onNavigate?.('reports')}
+                            onClick={() => goView('reports')}
                             style={{ ...navItemStyle, marginBottom: '18px' }}
                         >
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
@@ -537,7 +829,7 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                             <span>Reports</span>
                         </button>
 
-                        {canManageUsers && (
+                        {(isSuperadmin || isAdmin) && (
                             <>
                                 <div
                                     style={{
@@ -551,7 +843,7 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                                 >
                                     ADMINISTRATION
                                 </div>
-                                <button type="button" onClick={() => onNavigate?.('user-management')} style={navItemStyle}>
+                                <button type="button" onClick={() => goView('user-management')} style={navItemStyle}>
                                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                                         <circle cx="9" cy="7" r="4" />
@@ -623,12 +915,12 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                                 lineHeight: 1.2,
                             }}
                         >
-                            {roleText.toUpperCase()}
+                            {roleUpper}
                         </span>
                     </div>
                     <button
                         type="button"
-                        onClick={() => onNavigate?.('landing')}
+                        onClick={handleLogoutClick}
                         style={{
                             background: 'none',
                             border: 'none',
@@ -662,7 +954,7 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                     }}
                 >
                     <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
-                        Sales
+                        Sales Management
                     </h2>
                     <span
                         style={{
@@ -674,62 +966,11 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                             fontWeight: 800,
                         }}
                     >
-                        {roleText.toUpperCase()}
+                        {roleUpper}
                     </span>
                 </header>
 
                 <div style={{ padding: '28px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
-                    {/* Page Header */}
-                    <div
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            marginBottom: '22px',
-                            flexWrap: 'wrap',
-                            gap: '16px',
-                        }}
-                    >
-                        <div>
-                            <h1
-                                style={{
-                                    margin: 0,
-                                    fontSize: '1.65rem',
-                                    fontWeight: 800,
-                                    color: '#09090B',
-                                    letterSpacing: '-0.5px',
-                                }}
-                            >
-                                Sales
-                            </h1>
-                            <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#64748B' }}>
-                                Create new sales headers and search recorded sales transactions.
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setIsNewSaleOpen((prev) => !prev);
-                                if (!isNewSaleOpen) {
-                                    setTransNo(generateNextTransNo(sales));
-                                }
-                            }}
-                            style={{
-                                background: '#312E81',
-                                color: '#FFFFFF',
-                                border: 'none',
-                                borderRadius: '9px',
-                                padding: '8px 16px',
-                                fontWeight: 700,
-                                fontSize: '0.8rem',
-                                cursor: 'pointer',
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
-                            + New Sale
-                        </button>
-                    </div>
-
                     {errorBanner && (
                         <div
                             style={{
@@ -738,9 +979,9 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                                 color: '#991B1B',
                                 padding: '12px 16px',
                                 borderRadius: '8px',
-                                marginBottom: '16px',
                                 fontSize: '0.82rem',
                                 fontWeight: 600,
+                                marginBottom: '16px',
                             }}
                         >
                             {errorBanner}
@@ -750,338 +991,446 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                     {statusToast && (
                         <div
                             style={{
-                                background: '#EEF2FF',
-                                border: '1px solid #C7D2FE',
-                                color: '#3730A3',
+                                background: '#DCFCE7',
+                                border: '1px solid #86EFAC',
+                                color: '#166534',
                                 padding: '12px 16px',
                                 borderRadius: '8px',
-                                marginBottom: '16px',
                                 fontSize: '0.82rem',
                                 fontWeight: 600,
+                                marginBottom: '16px',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
                             }}
                         >
-                            {statusToast}
+                            <span>{statusToast}</span>
+                            <button
+                                type="button"
+                                onClick={() => setStatusToast('')}
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: '#166534',
+                                    cursor: 'pointer',
+                                    fontWeight: 700,
+                                    fontFamily: 'inherit',
+                                }}
+                            >
+                                ×
+                            </button>
                         </div>
                     )}
 
-                    {/* New Sale Header Card */}
-                    {isNewSaleOpen && (
-                        <form
-                            onSubmit={handleCreateSale}
+                    {/* Single-Row Top Header Toolbar (Matches HR) */}
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '16px',
+                            flexWrap: 'wrap',
+                            marginBottom: '22px',
+                        }}
+                    >
+                        <h1
                             style={{
-                                background: '#FFFFFF',
-                                borderRadius: '12px',
-                                border: '1px solid #E2E8F0',
-                                padding: '20px 24px',
-                                marginBottom: '22px',
+                                fontSize: '1.65rem',
+                                fontWeight: 800,
+                                color: '#09090B',
+                                letterSpacing: '-0.5px',
+                                margin: 0,
                             }}
                         >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                                <h2 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#0F172A' }}>
-                                    New Sale Header
-                                </h2>
-                                <span
-                                    style={{
-                                        fontSize: '0.72rem',
-                                        fontWeight: 600,
-                                        color: '#475569',
-                                        background: '#F8FAFC',
-                                        padding: '4px 10px',
-                                        borderRadius: '999px',
-                                        border: '1px solid #E2E8F0',
-                                    }}
-                                >
-                                    Auto-numbered Transaction
-                                </span>
+                            Sales
+                        </h1>
+
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                flexWrap: 'wrap',
+                            }}
+                        >
+                            {/* Segmented Status Pills: Active (n) | Inactive (n) | All (n) */}
+                            <div
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    background: '#F1F5F9',
+                                    padding: '3px',
+                                    borderRadius: '9px',
+                                    border: '1px solid #E2E8F0',
+                                    gap: '2px',
+                                }}
+                            >
+                                {[
+                                    { key: 'active', label: `Active (${counts.active})` },
+                                    { key: 'inactive', label: `Inactive (${counts.inactive})` },
+                                    { key: 'all', label: `All (${counts.all})` },
+                                ].map((tab) => {
+                                    const isActive = statusFilter === tab.key;
+                                    return (
+                                        <button
+                                            key={tab.key}
+                                            type="button"
+                                            onClick={() => setStatusFilter(tab.key)}
+                                            style={{
+                                                padding: '6px 12px',
+                                                borderRadius: '7px',
+                                                border: isActive ? '1px solid #E2E8F0' : '1px solid transparent',
+                                                fontFamily: 'inherit',
+                                                fontSize: '0.78rem',
+                                                fontWeight: isActive ? 700 : 500,
+                                                color: isActive ? '#0F172A' : '#64748B',
+                                                background: isActive ? '#FFFFFF' : 'transparent',
+                                                boxShadow: isActive ? '0 1px 2px rgba(15, 23, 42, 0.06)' : 'none',
+                                                cursor: 'pointer',
+                                                whiteSpace: 'nowrap',
+                                            }}
+                                        >
+                                            {tab.label}
+                                        </button>
+                                    );
+                                })}
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px' }}>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#475569', marginBottom: '6px', textTransform: 'uppercase' }}>
-                                        Transaction No.
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={transNo}
-                                        readOnly
-                                        aria-label="Transaction No."
-                                        style={{
-                                            width: '100%',
-                                            boxSizing: 'border-box',
-                                            padding: '9px 12px',
-                                            borderRadius: '9px',
-                                            border: '1px solid #E2E8F0',
-                                            background: '#F8FAFC',
-                                            color: '#0F172A',
-                                            fontWeight: 700,
-                                            fontSize: '0.84rem',
-                                        }}
-                                    />
-                                </div>
+                            {/* Search Input */}
+                            <input
+                                type="text"
+                                placeholder="Search sales..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                style={{
+                                    width: '210px',
+                                    padding: '8px 13px',
+                                    borderRadius: '9px',
+                                    border: '1px solid #E2E8F0',
+                                    fontFamily: 'inherit',
+                                    fontSize: '0.8rem',
+                                    color: '#0F172A',
+                                    background: '#FFFFFF',
+                                    boxSizing: 'border-box',
+                                    outline: 'none',
+                                }}
+                            />
 
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#475569', marginBottom: '6px', textTransform: 'uppercase' }}>
-                                        Sales Date *
-                                    </label>
-                                    <input
-                                        type="date"
-                                        value={salesDate}
-                                        onChange={(e) => setSalesDate(e.target.value)}
-                                        aria-label="Sales Date"
-                                        style={{
-                                            width: '100%',
-                                            boxSizing: 'border-box',
-                                            padding: '9px 12px',
-                                            borderRadius: '9px',
-                                            border: `1px solid ${fieldErrors.salesDate ? '#EF4444' : '#E2E8F0'}`,
-                                            background: '#FFFFFF',
-                                            color: '#0F172A',
-                                            fontSize: '0.84rem',
-                                        }}
-                                    />
-                                    {fieldErrors.salesDate && (
-                                        <div style={{ color: '#DC2626', fontSize: '0.74rem', marginTop: '4px' }}>
-                                            {fieldErrors.salesDate}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#475569', marginBottom: '6px', textTransform: 'uppercase' }}>
-                                        Customer *
-                                    </label>
-                                    <select
-                                        value={selectedCustNo}
-                                        onChange={(e) => setSelectedCustNo(e.target.value)}
-                                        aria-label="Customer"
-                                        style={{
-                                            width: '100%',
-                                            boxSizing: 'border-box',
-                                            padding: '9px 12px',
-                                            borderRadius: '9px',
-                                            border: `1px solid ${fieldErrors.custno ? '#EF4444' : '#E2E8F0'}`,
-                                            background: '#FFFFFF',
-                                            color: '#0F172A',
-                                            fontSize: '0.84rem',
-                                        }}
-                                    >
-                                        <option value="">Select customer...</option>
-                                        {customers.map((cust) => (
-                                            <option key={cust.custno} value={cust.custno}>
-                                                {cust.custname ? `${cust.custname} (${cust.custno})` : cust.custno}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {fieldErrors.custno && (
-                                        <div style={{ color: '#DC2626', fontSize: '0.74rem', marginTop: '4px' }}>
-                                            {fieldErrors.custno}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#475569', marginBottom: '6px', textTransform: 'uppercase' }}>
-                                        Salesperson *
-                                    </label>
-                                    <select
-                                        value={selectedEmpNo}
-                                        onChange={(e) => setSelectedEmpNo(e.target.value)}
-                                        aria-label="Salesperson"
-                                        style={{
-                                            width: '100%',
-                                            boxSizing: 'border-box',
-                                            padding: '9px 12px',
-                                            borderRadius: '9px',
-                                            border: `1px solid ${fieldErrors.empno ? '#EF4444' : '#E2E8F0'}`,
-                                            background: '#FFFFFF',
-                                            color: '#0F172A',
-                                            fontSize: '0.84rem',
-                                        }}
-                                    >
-                                        <option value="">Select salesperson...</option>
-                                        {salespersons.map((emp) => {
-                                            const fullName =
-                                                emp.full_name ||
-                                                `${emp.firstname || ''} ${emp.lastname || ''}`.trim() ||
-                                                emp.empno;
-                                            return (
-                                                <option key={emp.empno} value={emp.empno}>
-                                                    {fullName} ({emp.empno})
-                                                </option>
-                                            );
-                                        })}
-                                    </select>
-                                    {fieldErrors.empno && (
-                                        <div style={{ color: '#DC2626', fontSize: '0.74rem', marginTop: '4px' }}>
-                                            {fieldErrors.empno}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '18px' }}>
+                            {/* Primary Action Button */}
+                            {canAddSale && (
                                 <button
                                     type="button"
-                                    onClick={() => resetNewSaleHeader(sales)}
-                                    style={rowActionBtnStyle}
-                                >
-                                    Clear
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={submitting}
+                                    onClick={openCreateModal}
                                     style={{
                                         background: '#312E81',
                                         color: '#FFFFFF',
                                         border: 'none',
-                                        borderRadius: '9px',
                                         padding: '8px 16px',
-                                        fontWeight: 700,
+                                        borderRadius: '9px',
+                                        fontFamily: 'inherit',
                                         fontSize: '0.8rem',
-                                        cursor: submitting ? 'not-allowed' : 'pointer',
-                                        opacity: submitting ? 0.7 : 1,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        whiteSpace: 'nowrap',
                                     }}
                                 >
-                                    {submitting ? 'Saving...' : 'Save Sale'}
+                                    + Add Sale
                                 </button>
-                            </div>
-                        </form>
-                    )}
+                            )}
+                        </div>
+                    </div>
 
-                    {/* Sales List Card */}
-                    <div style={{ background: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', overflowX: 'auto' }}>
-                        <div
+                    {/* Data Table Card (Matches HR) */}
+                    <div
+                        style={{
+                            background: '#FFFFFF',
+                            borderRadius: '12px',
+                            border: '1px solid #E2E8F0',
+                            overflowX: 'auto',
+                        }}
+                    >
+                        <table
                             style={{
-                                padding: '16px 20px',
-                                borderBottom: '1px solid #E2E8F0',
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                flexWrap: 'wrap',
-                                gap: '12px',
+                                width: '100%',
+                                borderCollapse: 'collapse',
+                                fontSize: '0.84rem',
+                                textAlign: 'left',
                             }}
                         >
-                            <h2 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#0F172A' }}>
-                                Sales Transactions ({filteredSales.length})
-                            </h2>
-                            <input
-                                type="search"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search sales..."
-                                aria-label="Search sales"
-                                style={{
-                                    width: '240px',
-                                    padding: '8px 13px',
-                                    borderRadius: '9px',
-                                    border: '1px solid #E2E8F0',
-                                    fontSize: '0.8rem',
-                                    color: '#0F172A',
-                                    background: '#FFFFFF',
-                                    outline: 'none',
-                                }}
-                            />
-                        </div>
-
-                        {loading ? (
-                            <div style={{ padding: '32px', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
-                                Loading sales transactions...
-                            </div>
-                        ) : filteredSales.length === 0 ? (
-                            <div style={{ padding: '32px', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
-                                {searchQuery.trim()
-                                    ? 'No sales transactions match your search.'
-                                    : 'No sales transactions found.'}
-                            </div>
-                        ) : (
-                            <table
-                                style={{
-                                    width: '100%',
-                                    borderCollapse: 'collapse',
-                                    fontSize: '0.84rem',
-                                    textAlign: 'left',
-                                }}
-                            >
-                                <thead>
-                                    <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                        <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Transaction No.</th>
-                                        <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Sales Date</th>
-                                        <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Customer</th>
-                                        <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Salesperson</th>
-                                        <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>Total Amount</th>
-                                        <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                            <thead>
+                                <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Trans No.</th>
+                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Sales Date</th>
+                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Customer</th>
+                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Employee</th>
+                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Total</th>
+                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Status</th>
+                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Stamp</th>
+                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+                                            Loading sales transactions...
+                                        </td>
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    {filteredSales.map((sale, idx) => {
-                                        const tNo = sale.transno ?? sale.trans_no ?? `ROW-${idx + 1}`;
-                                        const custDisplay =
-                                            sale.custname ||
-                                            customerMap.get(String(sale.custno)) ||
-                                            sale.custno ||
-                                            '—';
-                                        const empDisplay =
-                                            sale.salesperson_name ||
-                                            sale.emp_name ||
-                                            salespersonMap.get(String(sale.empno)) ||
-                                            sale.empno ||
-                                            '—';
-                                        const totalVal =
-                                            sale.total_amount !== undefined
-                                                ? sale.total_amount
-                                                : sale.totalamount ?? sale.total ?? 0;
-
-                                        return (
-                                            <tr
-                                                key={`${tNo}-${idx}`}
-                                                onClick={() => handleRowClick(sale)}
-                                                style={{
-                                                    borderBottom: '1px solid #F1F5F9',
-                                                    background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
-                                                    cursor: 'pointer',
-                                                }}
+                                ) : filteredSales.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+                                            No sales found.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    filteredSales.map((row, idx) => (
+                                        <tr
+                                            key={row.transno}
+                                            onClick={() => openDetailsModal(row, false)}
+                                            style={{
+                                                borderBottom: '1px solid #F1F5F9',
+                                                background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                                {row.transno}
+                                            </td>
+                                            <td style={{ padding: '12px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                {formatDateDisplay(row.salesdate)}
+                                            </td>
+                                            <td style={{ padding: '12px 16px', color: '#334155', fontWeight: 500 }}>
+                                                {row.customerLabel}
+                                            </td>
+                                            <td style={{ padding: '12px 16px', color: '#334155', fontWeight: 500 }}>
+                                                {row.employeeLabel}
+                                            </td>
+                                            <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                                {formatCurrency(row.totalValue)}
+                                            </td>
+                                            <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
+                                                <span
+                                                    style={{
+                                                        display: 'inline-block',
+                                                        padding: '3px 9px',
+                                                        borderRadius: '999px',
+                                                        fontSize: '0.72rem',
+                                                        fontWeight: 700,
+                                                        background: row.isDeleted ? '#FEE2E2' : '#DCFCE7',
+                                                        color: row.isDeleted ? '#991B1B' : '#166534',
+                                                    }}
+                                                >
+                                                    {row.isDeleted ? 'Inactive' : 'Active'}
+                                                </span>
+                                            </td>
+                                            <td style={{ padding: '12px 16px', color: '#64748B', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                                                {row.stampText}
+                                            </td>
+                                            <td
+                                                style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}
+                                                onClick={(e) => e.stopPropagation()}
                                             >
-                                                <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>
-                                                    {tNo}
-                                                </td>
-                                                <td style={{ padding: '13px 18px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                    {formatDateDisplay(sale.salesdate ?? sale.sales_date)}
-                                                </td>
-                                                <td style={{ padding: '13px 18px', color: '#334155' }}>
-                                                    {custDisplay}
-                                                </td>
-                                                <td style={{ padding: '13px 18px', color: '#334155' }}>
-                                                    {empDisplay}
-                                                </td>
-                                                <td style={{ padding: '13px 18px', textAlign: 'right', fontWeight: 700, color: totalVal === null ? '#B91C1C' : '#0F172A', whiteSpace: 'nowrap' }}>
-                                                    {formatCurrency(totalVal)}
-                                                </td>
-                                                <td style={{ padding: '13px 18px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleRowClick(sale);
-                                                        }}
-                                                        style={rowActionBtnStyle}
-                                                    >
-                                                        View
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        )}
+                                                <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                                                    {canSeeDetails && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openDetailsModal(row, false)}
+                                                            style={rowActionBtnStyle}
+                                                        >
+                                                            Details
+                                                        </button>
+                                                    )}
+                                                    {canEditSale && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openDetailsModal(row, true)}
+                                                            style={rowActionBtnStyle}
+                                                        >
+                                                            Edit
+                                                        </button>
+                                                    )}
+                                                    {canDeleteSale && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDeleteSaleRow(row)}
+                                                            style={deleteActionBtnStyle}
+                                                        >
+                                                            Delete
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </main>
 
-            {/* ----------------- SALE DETAILS MODAL ----------------- */}
-            {selectedSaleDetail && (
+            {/* ----------------- CREATE SALE MODAL ----------------- */}
+            {isCreateOpen && canAddSale && (
                 <div
-                    onClick={() => setSelectedSaleDetail(null)}
+                    onClick={() => setIsCreateOpen(false)}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(15, 23, 42, 0.5)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '16px',
+                        zIndex: 999,
+                    }}
+                >
+                    <form
+                        onSubmit={handleCreateSale}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            width: '100%',
+                            maxWidth: '450px',
+                            background: '#FFFFFF',
+                            borderRadius: '12px',
+                            border: '1px solid #E2E8F0',
+                            padding: '22px',
+                        }}
+                    >
+                        <h3 style={{ margin: '0 0 14px', fontSize: '1rem', fontWeight: 700, color: '#0F172A' }}>
+                            New Sale Transaction
+                        </h3>
+
+                        {fieldErrors.form && (
+                            <div
+                                style={{
+                                    marginBottom: '12px',
+                                    padding: '8px 10px',
+                                    borderRadius: '8px',
+                                    background: '#FEF2F2',
+                                    border: '1px solid #FECACA',
+                                    color: '#B91C1C',
+                                    fontSize: '0.78rem',
+                                }}
+                            >
+                                {fieldErrors.form}
+                            </div>
+                        )}
+
+                        <div style={{ marginBottom: '12px' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                                Transaction No
+                            </label>
+                            <input
+                                type="text"
+                                value={transNo}
+                                onChange={(e) => setTransNo(e.target.value)}
+                                style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.82rem', boxSizing: 'border-box' }}
+                            />
+                            {fieldErrors.transno && (
+                                <div style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '3px' }}>{fieldErrors.transno}</div>
+                            )}
+                        </div>
+
+                        <div style={{ marginBottom: '12px' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                                Sales Date
+                            </label>
+                            <input
+                                type="date"
+                                value={salesDate}
+                                onChange={(e) => setSalesDate(e.target.value)}
+                                style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.82rem', boxSizing: 'border-box' }}
+                            />
+                            {fieldErrors.salesdate && (
+                                <div style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '3px' }}>{fieldErrors.salesdate}</div>
+                            )}
+                        </div>
+
+                        <div style={{ marginBottom: '12px' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                                Customer
+                            </label>
+                            <select
+                                value={selectedCustNo}
+                                onChange={(e) => setSelectedCustNo(e.target.value)}
+                                style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.82rem', background: '#FFFFFF', boxSizing: 'border-box' }}
+                            >
+                                <option value="">Select customer...</option>
+                                {customers.map((c) => {
+                                    const code = String(c.custno ?? c.id ?? '');
+                                    return (
+                                        <option key={code} value={code}>
+                                            {code} — {c.custname || c.name || code}
+                                        </option>
+                                    );
+                                })}
+                            </select>
+                            {fieldErrors.custno && (
+                                <div style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '3px' }}>{fieldErrors.custno}</div>
+                            )}
+                        </div>
+
+                        <div style={{ marginBottom: '18px' }}>
+                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                                Employee
+                            </label>
+                            <select
+                                value={selectedEmpNo}
+                                onChange={(e) => setSelectedEmpNo(e.target.value)}
+                                style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.82rem', background: '#FFFFFF', boxSizing: 'border-box' }}
+                            >
+                                <option value="">Select employee...</option>
+                                {employees.map((emp) => {
+                                    const code = String(emp.empno ?? emp.id ?? '');
+                                    const empName =
+                                        emp.full_name ||
+                                        [emp.firstname, emp.lastname].filter(Boolean).join(' ').trim() ||
+                                        code;
+                                    return (
+                                        <option key={code} value={code}>
+                                            {code} — {empName}
+                                        </option>
+                                    );
+                                })}
+                            </select>
+                            {fieldErrors.empno && (
+                                <div style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '3px' }}>{fieldErrors.empno}</div>
+                            )}
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                            <button
+                                type="button"
+                                onClick={() => setIsCreateOpen(false)}
+                                style={rowActionBtnStyle}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={submitting}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '6px',
+                                    border: 'none',
+                                    background: '#312E81',
+                                    color: '#FFFFFF',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {submitting ? 'Saving...' : 'Create Sale'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* ----------------- SALE DETAILS MODAL ----------------- */}
+            {selectedSaleDetail && canSeeDetails && (
+                <div
+                    onClick={closeDetailsModal}
                     style={{
                         position: 'fixed',
                         inset: 0,
@@ -1097,119 +1446,328 @@ export default function Sales({ onNavigate, currentUser, onSelectSale }) {
                         onClick={(e) => e.stopPropagation()}
                         style={{
                             width: '100%',
-                            maxWidth: '760px',
+                            maxWidth: '820px',
+                            maxHeight: '88vh',
+                            overflowY: 'auto',
                             background: '#FFFFFF',
                             borderRadius: '12px',
                             border: '1px solid #E2E8F0',
-                            overflow: 'hidden',
+                            padding: '22px',
                         }}
                     >
                         <div
                             style={{
-                                padding: '16px 22px',
-                                borderBottom: '1px solid #E2E8F0',
                                 display: 'flex',
                                 justifyContent: 'space-between',
-                                alignItems: 'center',
+                                alignItems: 'flex-start',
+                                gap: '12px',
+                                paddingBottom: '12px',
+                                borderBottom: '1px solid #E2E8F0',
                             }}
                         >
                             <div>
-                                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#0F172A' }}>
+                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0F172A' }}>
                                     Sale Details — {selectedSaleDetail.sale?.transno || 'Transaction'}
                                 </h3>
-                                <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '2px' }}>
+                                <div style={{ marginTop: '4px', fontSize: '0.78rem', color: '#64748B' }}>
                                     Date: {formatDateDisplay(selectedSaleDetail.sale?.salesdate)} • Customer:{' '}
-                                    {selectedSaleDetail.sale?.custname || '—'} • Salesperson:{' '}
-                                    {selectedSaleDetail.sale?.salesperson_name || '—'}
+                                    {customerMap.get(String(selectedSaleDetail.sale?.custno || '')) ||
+                                        selectedSaleDetail.sale?.custname ||
+                                        selectedSaleDetail.sale?.custno ||
+                                        '—'}{' '}
+                                    • Employee:{' '}
+                                    {employeeMap.get(String(selectedSaleDetail.sale?.empno || '')) ||
+                                        selectedSaleDetail.sale?.salesperson_name ||
+                                        selectedSaleDetail.sale?.empno ||
+                                        '—'}
                                 </div>
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setSelectedSaleDetail(null)}
+                                onClick={closeDetailsModal}
                                 style={rowActionBtnStyle}
                             >
                                 Close
                             </button>
                         </div>
 
-                        <div style={{ padding: '18px 22px' }}>
-                            {detailError && (
-                                <div
-                                    style={{
-                                        background: '#FEF3C7',
-                                        border: '1px solid #FDE68A',
-                                        color: '#92400E',
-                                        padding: '10px 12px',
-                                        borderRadius: '8px',
-                                        fontSize: '0.78rem',
-                                        fontWeight: 600,
-                                        marginBottom: '14px',
-                                    }}
-                                >
-                                    {detailError}
-                                </div>
-                            )}
-
-                            {detailLoading ? (
-                                <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
-                                    Loading line items...
-                                </div>
-                            ) : selectedSaleDetail.items.length === 0 ? (
-                                <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
-                                    No line items recorded for this transaction yet.
-                                </div>
-                            ) : (
-                                <div style={{ overflowX: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px' }}>
-                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', textAlign: 'left' }}>
-                                        <thead>
-                                            <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                                <th style={{ padding: '10px 14px', fontWeight: 700, color: '#475569' }}>Prod Code</th>
-                                                <th style={{ padding: '10px 14px', fontWeight: 700, color: '#475569' }}>Description</th>
-                                                <th style={{ padding: '10px 14px', fontWeight: 700, color: '#475569', textAlign: 'right' }}>Qty</th>
-                                                <th style={{ padding: '10px 14px', fontWeight: 700, color: '#475569' }}>Eff. Date</th>
-                                                <th style={{ padding: '10px 14px', fontWeight: 700, color: '#475569', textAlign: 'right' }}>Unit Price</th>
-                                                <th style={{ padding: '10px 14px', fontWeight: 700, color: '#475569', textAlign: 'right' }}>Line Amount</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {selectedSaleDetail.items.map((item, idx) => (
-                                                <tr key={`${item.prodcode}-${idx}`} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0F172A' }}>{item.prodcode}</td>
-                                                    <td style={{ padding: '10px 14px', color: '#334155' }}>{item.description}</td>
-                                                    <td style={{ padding: '10px 14px', textAlign: 'right', color: '#334155' }}>{item.quantity}</td>
-                                                    <td style={{ padding: '10px 14px', color: '#64748B' }}>{formatDateDisplay(item.price_effective_date)}</td>
-                                                    <td style={{ padding: '10px 14px', textAlign: 'right', color: '#334155' }}>{formatCurrency(item.unitprice)}</td>
-                                                    <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, color: item.line_amount === null ? '#B91C1C' : '#0F172A' }}>
-                                                        {formatCurrency(item.line_amount)}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-
+                        {detailError && (
                             <div
                                 style={{
-                                    marginTop: '16px',
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    paddingTop: '12px',
-                                    borderTop: '1px solid #E2E8F0',
+                                    marginTop: '12px',
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    background: '#FFFBEB',
+                                    border: '1px solid #FDE68A',
+                                    color: '#92400E',
+                                    fontSize: '0.78rem',
                                 }}
                             >
-                                <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
-                                    Line items: {selectedSaleDetail.items.length}
-                                </span>
-                                <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0F172A' }}>
-                                    Total:{' '}
-                                    {formatCurrency(
-                                        selectedSaleDetail.sale?.computed_total !== undefined
-                                            ? selectedSaleDetail.sale.computed_total
-                                            : selectedSaleDetail.sale?.total_amount ?? 0
-                                    )}
+                                {detailError}
+                            </div>
+                        )}
+
+                        {itemFeedback && (
+                            <div
+                                style={{
+                                    marginTop: '12px',
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    background: itemFeedback.type === 'error' ? '#FEF2F2' : '#ECFDF5',
+                                    border: `1px solid ${itemFeedback.type === 'error' ? '#FECACA' : '#A7F3D0'}`,
+                                    color: itemFeedback.type === 'error' ? '#B91C1C' : '#065F46',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 600,
+                                }}
+                            >
+                                {itemFeedback.text}
+                            </div>
+                        )}
+
+                        {/* Add Line Item Form */}
+                        {canEditSale && (
+                            <form
+                                onSubmit={handleAddLineItem}
+                                style={{
+                                    marginTop: '14px',
+                                    padding: '12px',
+                                    borderRadius: '10px',
+                                    background: '#F8FAFC',
+                                    border: '1px solid #E2E8F0',
+                                    display: 'grid',
+                                    gridTemplateColumns: '2fr 1fr 1fr 1fr auto',
+                                    gap: '10px',
+                                    alignItems: 'end',
+                                }}
+                            >
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                                        Product
+                                    </label>
+                                    <select
+                                        value={newItemProdcode}
+                                        onChange={(e) => setNewItemProdcode(e.target.value)}
+                                        disabled={itemSubmitting || productOptions.length === 0}
+                                        style={{ width: '100%', padding: '7px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.8rem', background: '#FFFFFF' }}
+                                    >
+                                        <option value="">Select product...</option>
+                                        {productOptions.map((p) => (
+                                            <option key={p.prodcode} value={p.prodcode}>
+                                                {p.prodcode} — {p.description}
+                                            </option>
+                                        ))}
+                                    </select>
                                 </div>
+
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                                        Quantity
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        step="1"
+                                        value={newItemQty}
+                                        onChange={(e) => setNewItemQty(e.target.value)}
+                                        disabled={itemSubmitting}
+                                        style={{ width: '100%', padding: '7px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.8rem', background: '#FFFFFF' }}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                                        Unit Price
+                                    </label>
+                                    <div style={{ padding: '7px 8px', fontSize: '0.8rem', fontWeight: 700, color: '#0F172A' }}>
+                                        {formatCurrency(selectedNewProduct?.unitprice)}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                                        Line Total
+                                    </label>
+                                    <div style={{ padding: '7px 8px', fontSize: '0.8rem', fontWeight: 700, color: '#312E81' }}>
+                                        {formatCurrency(previewNewLineAmount)}
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    disabled={itemSubmitting}
+                                    style={{
+                                        padding: '7px 12px',
+                                        borderRadius: '6px',
+                                        border: 'none',
+                                        background: '#312E81',
+                                        color: '#FFFFFF',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        whiteSpace: 'nowrap',
+                                    }}
+                                >
+                                    {itemSubmitting ? 'Saving...' : '+ Add Item'}
+                                </button>
+                            </form>
+                        )}
+
+                        {/* Line Items Table */}
+                        <div style={{ marginTop: '14px', overflowX: 'auto' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                                <thead>
+                                    <tr style={{ borderBottom: '1px solid #E2E8F0', color: '#64748B', fontSize: '0.72rem', textAlign: 'left' }}>
+                                        <th style={{ padding: '8px' }}>Product</th>
+                                        <th style={{ padding: '8px' }}>Description</th>
+                                        <th style={{ padding: '8px' }}>Qty</th>
+                                        <th style={{ padding: '8px' }}>Unit Price</th>
+                                        <th style={{ padding: '8px' }}>Line Total</th>
+                                        <th style={{ padding: '8px', textAlign: 'right' }}>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {detailLoading ? (
+                                        <tr>
+                                            <td colSpan={6} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>
+                                                Loading line items...
+                                            </td>
+                                        </tr>
+                                    ) : (selectedSaleDetail.items || []).length === 0 ? (
+                                        <tr>
+                                            <td colSpan={6} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>
+                                                No line items for this transaction yet.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        selectedSaleDetail.items.map((item) => {
+                                            const isEditing = canEditSale && String(editingProdcode) === String(item.prodcode);
+                                            const activePrice = isEditing
+                                                ? selectedEditProduct?.unitprice ?? item.unitprice
+                                                : item.unitprice;
+                                            const activeQty = isEditing ? Number(editItemQty) : Number(item.quantity);
+                                            const computedLine =
+                                                Number.isFinite(activeQty) && Number(activePrice) >= 0
+                                                    ? activeQty * Number(activePrice)
+                                                    : item.line_total;
+
+                                            return (
+                                                <tr key={item.prodcode} style={{ borderBottom: '1px solid #E2E8F0', background: '#FFFFFF', color: '#0F172A' }}>
+                                                    <td style={{ padding: '8px', fontWeight: 600 }}>
+                                                        {isEditing ? (
+                                                            <select
+                                                                value={editItemProdcode}
+                                                                onChange={(e) => setEditItemProdcode(e.target.value)}
+                                                                disabled={itemSubmitting}
+                                                                style={{ padding: '5px 6px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem' }}
+                                                            >
+                                                                {productOptions.map((p) => (
+                                                                    <option key={p.prodcode} value={p.prodcode}>
+                                                                        {p.prodcode}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        ) : (
+                                                            item.prodcode
+                                                        )}
+                                                    </td>
+                                                    <td style={{ padding: '8px' }}>
+                                                        {isEditing
+                                                            ? selectedEditProduct?.description || item.description
+                                                            : item.description}
+                                                    </td>
+                                                    <td style={{ padding: '8px' }}>
+                                                        {isEditing ? (
+                                                            <input
+                                                                type="number"
+                                                                min="1"
+                                                                step="1"
+                                                                value={editItemQty}
+                                                                onChange={(e) => setEditItemQty(e.target.value)}
+                                                                disabled={itemSubmitting}
+                                                                style={{ width: '72px', padding: '5px 6px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem' }}
+                                                            />
+                                                        ) : (
+                                                            item.quantity
+                                                        )}
+                                                    </td>
+                                                    <td style={{ padding: '8px' }}>{formatCurrency(activePrice)}</td>
+                                                    <td style={{ padding: '8px', fontWeight: 700 }}>{formatCurrency(computedLine)}</td>
+                                                    <td style={{ padding: '8px', textAlign: 'right' }}>
+                                                        <div style={{ display: 'inline-flex', gap: '6px' }}>
+                                                            {isEditing ? (
+                                                                <>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={itemSubmitting}
+                                                                        onClick={() => handleSaveEditLineItem(item.prodcode)}
+                                                                        style={rowActionBtnStyle}
+                                                                    >
+                                                                        Save
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={itemSubmitting}
+                                                                        onClick={cancelEditLineItem}
+                                                                        style={rowActionBtnStyle}
+                                                                    >
+                                                                        Cancel
+                                                                    </button>
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    {canEditSale && (
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={itemSubmitting}
+                                                                            onClick={() => startEditLineItem(item)}
+                                                                            style={rowActionBtnStyle}
+                                                                        >
+                                                                            Edit
+                                                                        </button>
+                                                                    )}
+                                                                    {canDeleteSale && (
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={itemSubmitting}
+                                                                            onClick={() => handleDeleteLineItem(item.prodcode)}
+                                                                            style={deleteActionBtnStyle}
+                                                                        >
+                                                                            Delete
+                                                                        </button>
+                                                                    )}
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Modal Footer Total */}
+                        <div
+                            style={{
+                                marginTop: '14px',
+                                paddingTop: '12px',
+                                borderTop: '1px solid #E2E8F0',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                            }}
+                        >
+                            <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                                Line items: {(selectedSaleDetail.items || []).length}
+                            </span>
+                            <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0F172A' }}>
+                                Total:{' '}
+                                {formatCurrency(
+                                    selectedSaleDetail.sale?.computed_total !== undefined
+                                        ? selectedSaleDetail.sale.computed_total
+                                        : selectedSaleDetail.sale?.total_amount ?? 0
+                                )}
                             </div>
                         </div>
                     </div>

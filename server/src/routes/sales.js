@@ -45,14 +45,14 @@ const getNextTransNo = async () => {
     return `SL-${String(maxNum + 1).padStart(4, '0')}`;
 };
 
-const resolveLatestPrice = (priceRows, prodcode, salesdate) => {
-    const saleDateStr = String(salesdate || '').slice(0, 10);
+const resolveLatestPrice = (priceRows, prodcode, asOfDate) => {
+    const targetDateStr = String(asOfDate || '').slice(0, 10);
     const matching = (priceRows || [])
         .filter(
             (p) =>
                 !p.is_deleted &&
                 String(p.prodcode || '').toUpperCase() === String(prodcode || '').toUpperCase() &&
-                String(p.effdate || '').slice(0, 10) <= saleDateStr
+                (!targetDateStr || String(p.effdate || '').slice(0, 10) <= targetDateStr)
         )
         .sort((a, b) => String(b.effdate || '').localeCompare(String(a.effdate || '')));
 
@@ -69,6 +69,127 @@ const formatEmployeeName = (emp) => {
         ''
     );
 };
+
+const buildSaleDetailsPayload = async (transno) => {
+    const { data: saleRow, error: saleErr } = await supabase
+        .from('sales')
+        .select('transno, salesdate, custno, empno, is_deleted, stamp')
+        .eq('transno', transno)
+        .eq('is_deleted', false)
+        .single();
+
+    if (saleErr || !saleRow) {
+        return { notFound: true };
+    }
+
+    const [{ data: detailRows }, { data: prodRows }, { data: priceRows }, { data: custRow }, { data: empRow }] =
+        await Promise.all([
+            supabase
+                .from('salesdetail')
+                .select('prodcode, quantity, is_deleted, stamp')
+                .eq('transno', transno)
+                .eq('is_deleted', false)
+                .order('prodcode', { ascending: true }),
+            supabase.from('product').select('*'),
+            supabase.from('pricehist').select('*'),
+            supabase.from('customer').select('*').eq('custno', saleRow.custno).maybeSingle(),
+            supabase.from('employee').select('*').eq('empno', saleRow.empno).maybeSingle(),
+        ]);
+
+    const prodMap = new Map(
+        (prodRows || []).map((p) => [String(p.prodcode), p.description || p.prodname || '—'])
+    );
+    let missingPriceCount = 0;
+    let runningTotal = 0;
+
+    const items = (detailRows || []).map((d) => {
+        const priceRec = resolveLatestPrice(priceRows, d.prodcode, saleRow.salesdate);
+        const qty = Number(d.quantity ?? 0);
+        const unitprice =
+            priceRec && priceRec.unitprice !== null && priceRec.unitprice !== undefined
+                ? Number(priceRec.unitprice)
+                : null;
+
+        if (unitprice === null) {
+            missingPriceCount += 1;
+        } else {
+            runningTotal += Math.round(qty * unitprice * 100) / 100;
+        }
+
+        const lineAmount = unitprice === null ? null : Math.round(qty * unitprice * 100) / 100;
+
+        return {
+            prodcode: d.prodcode,
+            description: prodMap.get(String(d.prodcode)) || '—',
+            quantity: qty,
+            price_effective_date: priceRec?.effdate || null,
+            unitprice,
+            line_amount: lineAmount,
+        };
+    });
+
+    const empName = formatEmployeeName(empRow) || saleRow.empno;
+    const computedTotal =
+        items.length > 0
+            ? missingPriceCount > 0
+                ? null
+                : Math.round(runningTotal * 100) / 100
+            : 0;
+
+    return {
+        notFound: false,
+        payload: {
+            sale: {
+                ...saleRow,
+                custname: custRow?.custname || saleRow.custno,
+                salesperson_name: empName,
+                missing_prices: missingPriceCount,
+                computed_total: computedTotal,
+                total_amount: computedTotal,
+            },
+            items,
+        },
+    };
+};
+
+// GET /api/sales/meta/products
+router.get('/meta/products', checkPermission('Sales', 'can_view'), async (req, res) => {
+    try {
+        const asOfDate = String(req.query?.as_of || '').trim();
+        const [{ data: prodRows, error: prodErr }, { data: priceRows, error: priceErr }] =
+            await Promise.all([
+                supabase.from('product').select('*').order('prodcode', { ascending: true }),
+                supabase.from('pricehist').select('*'),
+            ]);
+
+        if (prodErr) {
+            return res.status(500).json({ error: prodErr.message || 'Failed to load products.' });
+        }
+        if (priceErr) {
+            return res.status(500).json({ error: priceErr.message || 'Failed to load price history.' });
+        }
+
+        const products = (prodRows || [])
+            .filter((p) => !p.is_deleted)
+            .map((p) => {
+                const priceRec = resolveLatestPrice(priceRows, p.prodcode, asOfDate);
+                const unitprice =
+                    priceRec && priceRec.unitprice !== null && priceRec.unitprice !== undefined
+                        ? Number(priceRec.unitprice)
+                        : null;
+                return {
+                    prodcode: p.prodcode,
+                    description: p.description || p.prodname || p.prodcode,
+                    unitprice,
+                    price_effective_date: priceRec?.effdate || null,
+                };
+            });
+
+        return res.json(products);
+    } catch (err) {
+        return res.status(500).json({ error: err?.message || 'Failed to load product metadata.' });
+    }
+});
 
 // GET /api/sales
 router.get('/', checkPermission('Sales', 'can_view'), async (req, res) => {
@@ -157,81 +278,252 @@ router.get('/:transno/details', checkPermission('Sales', 'can_view'), async (req
             return res.status(400).json({ error: 'Transaction number is required.' });
         }
 
+        const result = await buildSaleDetailsPayload(transno);
+        if (result.notFound) {
+            return res.status(404).json({ error: 'Sale transaction not found.' });
+        }
+
+        return res.json(result.payload);
+    } catch (err) {
+        return res.status(500).json({ error: err?.message || 'Failed to load sale details.' });
+    }
+});
+
+// POST /api/sales/:transno/items
+router.post('/:transno/items', checkPermission('Sales', 'can_edit'), async (req, res) => {
+    try {
+        const transno = String(req.params.transno || '').trim();
+        const prodcode = String(req.body?.prodcode || '').trim();
+        const quantity = Number(req.body?.quantity);
+
+        if (!transno) {
+            return res.status(400).json({ error: 'Transaction number is required.' });
+        }
+        if (!prodcode) {
+            return res.status(400).json({ error: 'Product code is required.' });
+        }
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+            return res.status(400).json({ error: 'Quantity must be greater than 0.' });
+        }
+
         const { data: saleRow, error: saleErr } = await supabase
             .from('sales')
-            .select('transno, salesdate, custno, empno, is_deleted, stamp')
+            .select('transno, is_deleted')
             .eq('transno', transno)
             .eq('is_deleted', false)
-            .single();
+            .maybeSingle();
 
         if (saleErr || !saleRow) {
             return res.status(404).json({ error: 'Sale transaction not found.' });
         }
 
-        const [{ data: detailRows }, { data: prodRows }, { data: priceRows }, { data: custRow }, { data: empRow }] =
-            await Promise.all([
-                supabase
-                    .from('salesdetail')
-                    .select('prodcode, quantity, is_deleted, stamp')
-                    .eq('transno', transno)
-                    .eq('is_deleted', false),
-                supabase.from('product').select('*'),
-                supabase.from('pricehist').select('*'),
-                supabase.from('customer').select('*').eq('custno', saleRow.custno).maybeSingle(),
-                supabase.from('employee').select('*').eq('empno', saleRow.empno).maybeSingle(),
-            ]);
+        const { data: existingRow, error: existErr } = await supabase
+            .from('salesdetail')
+            .select('transno, prodcode, quantity, is_deleted')
+            .eq('transno', transno)
+            .eq('prodcode', prodcode)
+            .maybeSingle();
 
-        const prodMap = new Map(
-            (prodRows || []).map((p) => [String(p.prodcode), p.description || p.prodname || '—'])
-        );
-        let missingPriceCount = 0;
-        let runningTotal = 0;
+        if (existErr) {
+            return res.status(500).json({ error: existErr.message || 'Failed to check existing line item.' });
+        }
 
-        const items = (detailRows || []).map((d) => {
-            const priceRec = resolveLatestPrice(priceRows, d.prodcode, saleRow.salesdate);
-            const qty = Number(d.quantity ?? 0);
-            const unitprice =
-                priceRec && priceRec.unitprice !== null && priceRec.unitprice !== undefined
-                    ? Number(priceRec.unitprice)
-                    : null;
+        const stamp = formatStamp('ADD', req.user);
 
-            if (unitprice === null) {
-                missingPriceCount += 1;
-            } else {
-                runningTotal += Math.round(qty * unitprice * 100) / 100;
+        if (existingRow && !existingRow.is_deleted) {
+            return res.status(409).json({
+                error: `Product ${prodcode} already exists in ${transno}. Edit its quantity instead.`,
+            });
+        }
+
+        if (existingRow && existingRow.is_deleted) {
+            const { error: updErr } = await supabase
+                .from('salesdetail')
+                .update({
+                    quantity,
+                    is_deleted: false,
+                    stamp,
+                })
+                .eq('transno', transno)
+                .eq('prodcode', prodcode);
+
+            if (updErr) {
+                return res.status(400).json({ error: updErr.message || 'Failed to re-add line item.' });
+            }
+        } else {
+            const { error: insErr } = await supabase
+                .from('salesdetail')
+                .insert([
+                    {
+                        transno,
+                        prodcode,
+                        quantity,
+                        is_deleted: false,
+                        stamp,
+                    },
+                ]);
+
+            if (insErr) {
+                const status = insErr.code === '23505' ? 409 : 400;
+                return res.status(status).json({ error: insErr.message || 'Failed to add line item.' });
+            }
+        }
+
+        const updated = await buildSaleDetailsPayload(transno);
+        return res.status(201).json(updated.payload);
+    } catch (err) {
+        return res.status(500).json({ error: err?.message || 'Failed to add line item.' });
+    }
+});
+
+// PUT /api/sales/:transno/items/:prodcode
+router.put('/:transno/items/:prodcode', checkPermission('Sales', 'can_edit'), async (req, res) => {
+    try {
+        const transno = String(req.params.transno || '').trim();
+        const currentProdcode = String(req.params.prodcode || '').trim();
+        const nextProdcode = String(req.body?.prodcode || currentProdcode).trim();
+        const quantity = Number(req.body?.quantity);
+
+        if (!transno || !currentProdcode || !nextProdcode) {
+            return res.status(400).json({ error: 'Transaction number and product code are required.' });
+        }
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+            return res.status(400).json({ error: 'Quantity must be greater than 0.' });
+        }
+
+        const { data: currentRow, error: curErr } = await supabase
+            .from('salesdetail')
+            .select('transno, prodcode, quantity, is_deleted')
+            .eq('transno', transno)
+            .eq('prodcode', currentProdcode)
+            .eq('is_deleted', false)
+            .maybeSingle();
+
+        if (curErr || !currentRow) {
+            return res.status(404).json({ error: 'Line item not found.' });
+        }
+
+        const stamp = formatStamp('EDIT', req.user);
+
+        if (currentProdcode === nextProdcode) {
+            const { error: updErr } = await supabase
+                .from('salesdetail')
+                .update({
+                    quantity,
+                    stamp,
+                })
+                .eq('transno', transno)
+                .eq('prodcode', currentProdcode);
+
+            if (updErr) {
+                return res.status(400).json({ error: updErr.message || 'Failed to update line item.' });
+            }
+        } else {
+            const { data: targetRow } = await supabase
+                .from('salesdetail')
+                .select('transno, prodcode, is_deleted')
+                .eq('transno', transno)
+                .eq('prodcode', nextProdcode)
+                .maybeSingle();
+
+            if (targetRow && !targetRow.is_deleted) {
+                return res.status(409).json({
+                    error: `Product ${nextProdcode} is already a line item in ${transno}.`,
+                });
             }
 
-            const lineAmount = unitprice === null ? null : Math.round(qty * unitprice * 100) / 100;
+            if (targetRow && targetRow.is_deleted) {
+                const { error: reactivateErr } = await supabase
+                    .from('salesdetail')
+                    .update({
+                        quantity,
+                        is_deleted: false,
+                        stamp,
+                    })
+                    .eq('transno', transno)
+                    .eq('prodcode', nextProdcode);
 
-            return {
-                prodcode: d.prodcode,
-                description: prodMap.get(String(d.prodcode)) || '—',
-                quantity: qty,
-                price_effective_date: priceRec?.effdate || null,
-                unitprice,
-                line_amount: lineAmount,
-            };
-        });
+                if (reactivateErr) {
+                    return res.status(400).json({ error: reactivateErr.message || 'Failed to switch product.' });
+                }
+            } else {
+                const { error: insErr } = await supabase
+                    .from('salesdetail')
+                    .insert([
+                        {
+                            transno,
+                            prodcode: nextProdcode,
+                            quantity,
+                            is_deleted: false,
+                            stamp,
+                        },
+                    ]);
 
-        const empName = formatEmployeeName(empRow) || saleRow.empno;
+                if (insErr) {
+                    return res.status(400).json({ error: insErr.message || 'Failed to insert updated product.' });
+                }
+            }
 
-        return res.json({
-            sale: {
-                ...saleRow,
-                custname: custRow?.custname || saleRow.custno,
-                salesperson_name: empName,
-                missing_prices: missingPriceCount,
-                computed_total:
-                    items.length > 0
-                        ? missingPriceCount > 0
-                            ? null
-                            : Math.round(runningTotal * 100) / 100
-                        : 0,
-            },
-            items,
-        });
+            const { error: delOldErr } = await supabase
+                .from('salesdetail')
+                .update({
+                    is_deleted: true,
+                    stamp: formatStamp('DEL', req.user),
+                })
+                .eq('transno', transno)
+                .eq('prodcode', currentProdcode);
+
+            if (delOldErr) {
+                return res.status(400).json({ error: delOldErr.message || 'Failed to retire previous product row.' });
+            }
+        }
+
+        const updated = await buildSaleDetailsPayload(transno);
+        return res.json(updated.payload);
     } catch (err) {
-        return res.status(500).json({ error: err?.message || 'Failed to load sale details.' });
+        return res.status(500).json({ error: err?.message || 'Failed to update line item.' });
+    }
+});
+
+// DELETE /api/sales/:transno/items/:prodcode
+router.delete('/:transno/items/:prodcode', checkPermission('Sales', 'can_delete'), async (req, res) => {
+    try {
+        const transno = String(req.params.transno || '').trim();
+        const prodcode = String(req.params.prodcode || '').trim();
+
+        if (!transno || !prodcode) {
+            return res.status(400).json({ error: 'Transaction number and product code are required.' });
+        }
+
+        const { data: existingRow, error: existErr } = await supabase
+            .from('salesdetail')
+            .select('transno, prodcode, is_deleted')
+            .eq('transno', transno)
+            .eq('prodcode', prodcode)
+            .eq('is_deleted', false)
+            .maybeSingle();
+
+        if (existErr || !existingRow) {
+            return res.status(404).json({ error: 'Line item not found.' });
+        }
+
+        const { error: delErr } = await supabase
+            .from('salesdetail')
+            .update({
+                is_deleted: true,
+                stamp: formatStamp('DEL', req.user),
+            })
+            .eq('transno', transno)
+            .eq('prodcode', prodcode);
+
+        if (delErr) {
+            return res.status(400).json({ error: delErr.message || 'Failed to delete line item.' });
+        }
+
+        const updated = await buildSaleDetailsPayload(transno);
+        return res.json(updated.payload);
+    } catch (err) {
+        return res.status(500).json({ error: err?.message || 'Failed to delete line item.' });
     }
 });
 

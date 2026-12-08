@@ -781,7 +781,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                         </div>
                     ) : (
                         <>
-                            {/* Single-Row Top Header Toolbar */}
+                            {/* Top Header Toolbar */}
                             <div
                                 style={{
                                     display: 'flex',
@@ -789,7 +789,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                     alignItems: 'center',
                                     gap: '16px',
                                     flexWrap: 'wrap',
-                                    marginBottom: '22px',
+                                    marginBottom: '12px',
                                 }}
                             >
                                 <h1
@@ -855,31 +855,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                         })}
                                     </div>
 
-                                    {/* Section Selector Dropdown (Departments | Jobs | Employees) */}
-                                    <select
-                                        aria-label="Select HR Section"
-                                        value={activeSection}
-                                        onChange={(e) => handleSectionSwitch(e.target.value)}
-                                        style={{
-                                            padding: '8px 12px',
-                                            borderRadius: '9px',
-                                            border: '1px solid #E2E8F0',
-                                            background: '#FFFFFF',
-                                            color: '#0F172A',
-                                            fontFamily: 'inherit',
-                                            fontSize: '0.8rem',
-                                            fontWeight: 600,
-                                            cursor: 'pointer',
-                                            outline: 'none',
-                                        }}
-                                    >
-                                        {HR_SECTIONS.map((sec) => (
-                                            <option key={sec.id} value={sec.id}>
-                                                {sec.label}
-                                            </option>
-                                        ))}
-                                    </select>
-
                                     {/* Search Input */}
                                     <input
                                         type="text"
@@ -922,6 +897,45 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                         </button>
                                     )}
                                 </div>
+                            </div>
+
+                            {/* 3 Separated Section Tabs Below Heading */}
+                            <div
+                                role="tablist"
+                                aria-label="HR Sections"
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    marginBottom: '20px',
+                                }}
+                            >
+                                {HR_SECTIONS.map((sec) => {
+                                    const selected = activeSection === sec.id;
+                                    return (
+                                        <button
+                                            key={sec.id}
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={selected}
+                                            onClick={() => handleSectionSwitch(sec.id)}
+                                            style={{
+                                                padding: '7px 14px',
+                                                borderRadius: '8px',
+                                                border: selected ? '1px solid #312E81' : '1px solid #E2E8F0',
+                                                background: selected ? '#312E81' : '#FFFFFF',
+                                                color: selected ? '#FFFFFF' : '#334155',
+                                                fontFamily: 'inherit',
+                                                fontSize: '0.8rem',
+                                                fontWeight: 700,
+                                                cursor: 'pointer',
+                                                whiteSpace: 'nowrap',
+                                            }}
+                                        >
+                                            {sec.label}
+                                        </button>
+                                    );
+                                })}
                             </div>
 
                             {apiError && (
