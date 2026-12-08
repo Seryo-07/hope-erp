@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 
@@ -22,6 +22,7 @@ const jobsRoutes = require('./routes/jobs');
 const employeesRoutes = require('./routes/employees');
 const jobHistoryRoutes = require('./routes/jobHistory');
 const salesRoutes = require('./routes/sales');
+const paymentsRouter = require('../routes/payments');
 
 // 4. Mount Routes
 app.use('/api/auth', authRoutes);
@@ -35,6 +36,7 @@ app.use('/api/jobs', jobsRoutes);
 app.use('/api/employees', employeesRoutes);
 app.use('/api/job-history', jobHistoryRoutes);
 app.use('/api/sales', salesRoutes);
+app.use('/api/payments', paymentsRouter);
 
 // Root Health Check Route
 app.get('/', (req, res) => {
@@ -44,7 +46,7 @@ app.get('/', (req, res) => {
 // 5. Start Server
 if (require.main === module) {
     app.listen(PORT, () => {
-        console.log(`🚀 HOPE ERP Backend Server is listening on http://localhost:${PORT}`);
+        console.log(`ðŸš€ HOPE ERP Backend Server is listening on http://localhost:${PORT}`);
     });
 }
 
