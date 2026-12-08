@@ -5,7 +5,7 @@ const supabase = require('../config/supabaseClient');
  * @param {string} requiredModule - e.g., 'Customer', 'Product', 'Human Resources', 'Sales', 'Reports', 'Job', 'Job History'
  * @param {string} requiredAction - 'can_view' | 'can_search' | 'can_edit' | 'can_delete'
  */
-const ALLOWED_ACTIONS = ['can_view', 'can_search', 'can_edit', 'can_delete'];
+const ALLOWED_ACTIONS = ['can_view', 'can_search', 'can_create', 'can_edit', 'can_delete'];
 
 const isJobHistoryRequest = (req, requiredModule) => {
     const modLower = String(requiredModule || '').trim().toLowerCase();

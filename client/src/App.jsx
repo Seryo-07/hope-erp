@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import UserManagement from './components/UserManagement';
 import SuperadminDashboard from './components/SuperAdminDashboard';
 import AdminDashboard from './components/AdminDashboard';
@@ -10,6 +10,7 @@ import UserDashboard from './components/UserDashboard';
 import Customers from './components/Customers';
 import HumanResources from './components/HumanResources';
 import Products from './components/Products';
+import Sales from './components/Sales';
 import ProductPriceHistory from './components/ProductPriceHistory';
 
 const BrandHeader = ({ onNavigate }) => (
@@ -235,6 +236,10 @@ export default function App() {
                 product={selectedPriceHistoryProduct || undefined}
             />
         );
+    }
+
+    if (currentView === 'sales') {
+        return <Sales onNavigate={handleNavigate} currentUser={currentUser} />;
     }
 
     if (currentView === 'user-management') {

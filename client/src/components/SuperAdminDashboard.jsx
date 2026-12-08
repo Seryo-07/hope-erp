@@ -276,7 +276,7 @@ export function SuperAdminDashboard({ onNavigate, user }) {
                             <span>Human Resources</span>
                         </div>
 
-                        <div style={navItemStyle}>
+                        <div onClick={() => onNavigate?.('sales')} style={{ ...navItemStyle, cursor: 'pointer' }}>
                             <svg
                                 width="17"
                                 height="17"
