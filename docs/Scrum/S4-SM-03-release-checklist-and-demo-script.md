@@ -22,7 +22,7 @@ The release should be considered ready for presentation only after the team conf
 - [x] Backend starts successfully.
 - [x] Supabase connection works.
 - [x] Required environment variables are configured.
-- [ ] No blocking errors appear during startup.
+- [x] No blocking errors appear during startup.
 - [x] Login and logout work correctly.
 
 ### B. Sales Module
