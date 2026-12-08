@@ -347,6 +347,24 @@ export function SuperAdminDashboard({ onNavigate, user }) {
                             </svg>
                             <span>User Management</span>
                         </div>
+                        <div onClick={() => onNavigate('audit-logs')} style={navItemStyle}>
+                            <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                style={{ flexShrink: 0 }}
+                            >
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <path d="M9 15l2 2 4-4" />
+                            </svg>
+                            <span>Audit Logs</span>
+                        </div>
                     </nav>
                 </div>
 
@@ -636,7 +654,7 @@ export function SuperAdminDashboard({ onNavigate, user }) {
                                 <span>Report</span>
                             </button>
 
-                            <button onClick={() => onNavigate('user-management')} style={quickActionButtonStyle}>
+                            <button onClick={() => onNavigate('audit-logs')} style={quickActionButtonStyle}>
                                 <svg
                                     width="16"
                                     height="16"
