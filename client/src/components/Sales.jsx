@@ -78,7 +78,7 @@ const formatDateInput = (dateStr) => {
 const formatDateDisplay = (dateStr) => {
     const iso = formatDateInput(dateStr);
     if (iso) return iso;
-    if (!dateStr) return '—';
+    if (!dateStr) return '\u2014';
     const d = new Date(dateStr);
     if (Number.isNaN(d.getTime())) return String(dateStr);
     return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' });
@@ -135,7 +135,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
     const [customers, setCustomers] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [statusFilter, setStatusFilter] = useState('active'); // 'active' | 'inactive' | 'all'
-        const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(true);
     const [errorBanner, setErrorBanner] = useState('');
     const [statusToast, setStatusToast] = useState('');
@@ -277,7 +277,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
             const code = String(c.custno ?? c.id ?? '').trim();
             if (code) {
                 const labelName = c.custname || c.name || '';
-                map.set(code, labelName ? `${code} — ${labelName}` : code);
+                map.set(code, labelName ? `${code} \u2014 ${labelName}` : code);
             }
         }
         return map;
@@ -293,7 +293,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                 e.name ||
                 code;
             if (code) {
-                map.set(code, `${code} — ${fullName}`);
+                map.set(code, `${code} \u2014 ${fullName}`);
             }
         }
         return map;
@@ -308,12 +308,12 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
 
             const customerLabel =
                 customerMap.get(custno) ||
-                (s.custname ? (custno ? `${custno} — ${s.custname}` : s.custname) : custno || '—');
+                (s.custname ? (custno ? `${custno} - ${s.custname}` : s.custname) : custno || '-');
 
             const empRawName = s.salesperson_name || s.emp_name || '';
             const employeeLabel =
                 employeeMap.get(empno) ||
-                (empRawName ? (empno ? `${empno} — ${empRawName}` : empRawName) : empno || '—');
+                (empRawName ? (empno ? `${empno} - ${empRawName}` : empRawName) : empno || '-');
 
             const totalValue = Number(s.total_amount ?? s.computed_total ?? 0);
 
@@ -642,6 +642,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
         if (!canDeleteSale) return;
         const tNo = String(saleRow?.transno || '').trim();
         if (!tNo) return;
+        if (!window.confirm(`Mark sale ${tNo} as Inactive?`)) return;
 
         setErrorBanner('');
         setStatusToast('');
@@ -650,32 +651,42 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                 method: 'DELETE',
                 headers: authHeaders,
             });
-            if (res.status === 404 || res.status === 405) {
-                setSales((prev) =>
-                    prev.map((row) =>
-                        String(row.transno) === tNo
-                            ? {
-                                  ...row,
-                                  is_deleted: true,
-                                  stamp: `DEL ${roleLower} ${getTodayDateInput()}`,
-                              }
-                            : row
-                    )
-                );
-                setStatusToast(`Marked sale ${tNo} as Inactive.`);
-                return;
-            }
             const json = await res.json().catch(() => ({}));
             if (!res.ok) {
-                throw new Error(json?.error || `Failed to delete sale ${tNo}.`);
+                // Show exactly what the server said so a 400 is easy to diagnose
+                throw new Error(json?.error || json?.message || `Failed to delete sale ${tNo} (HTTP ${res.status}).`);
             }
-            setStatusToast(`Deleted sale ${tNo}.`);
+            setStatusToast(`Sale ${tNo} marked as Inactive.`);
             if (String(selectedSaleDetail?.sale?.transno) === tNo) {
                 closeDetailsModal();
             }
             await loadSalesData();
         } catch (err) {
             setErrorBanner(err?.message || `Unable to delete sale ${tNo}.`);
+        }
+    };
+
+    const handleRestoreSaleRow = async (saleRow) => {
+        if (!canDeleteSale) return;
+        const tNo = String(saleRow?.transno || '').trim();
+        if (!tNo) return;
+        if (!window.confirm(`Restore sale ${tNo} to Active?`)) return;
+
+        setErrorBanner('');
+        setStatusToast('');
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/sales/${encodeURIComponent(tNo)}/restore`, {
+                method: 'PATCH',
+                headers: authHeaders,
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(json?.error || `Failed to restore sale ${tNo} (HTTP ${res.status}).`);
+            }
+            setStatusToast(`Sale ${tNo} restored to Active.`);
+            await loadSalesData();
+        } catch (err) {
+            setErrorBanner(err?.message || `Unable to restore sale ${tNo}.`);
         }
     };
 
@@ -1018,7 +1029,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                     fontFamily: 'inherit',
                                 }}
                             >
-                                ×
+                                {'\u00D7'}
                             </button>
                         </div>
                     )}
@@ -1159,57 +1170,57 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                             }}
                         >
                             <thead>
-                                <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Trans No.</th>
-                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Sales Date</th>
-                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Customer</th>
-                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Employee</th>
-                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Total</th>
-                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Status</th>
-                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Stamp</th>
-                                    <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
-                                </tr>
+                            <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Trans No.</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Sales Date</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Customer</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Employee</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Total</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Status</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Stamp</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                            </tr>
                             </thead>
                             <tbody>
-                                {loading ? (
-                                    <tr>
-                                        <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
-                                            Loading sales transactions...
+                            {loading ? (
+                                <tr>
+                                    <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+                                        Loading sales transactions...
+                                    </td>
+                                </tr>
+                            ) : filteredSales.length === 0 ? (
+                                <tr>
+                                    <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+                                        No sales found.
+                                    </td>
+                                </tr>
+                            ) : (
+                                filteredSales.map((row, idx) => (
+                                    <tr
+                                        key={row.transno}
+                                        onClick={() => openDetailsModal(row, false)}
+                                        style={{
+                                            borderBottom: '1px solid #F1F5F9',
+                                            background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                            {row.transno}
                                         </td>
-                                    </tr>
-                                ) : filteredSales.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
-                                            No sales found.
+                                        <td style={{ padding: '12px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                            {formatDateDisplay(row.salesdate)}
                                         </td>
-                                    </tr>
-                                ) : (
-                                    filteredSales.map((row, idx) => (
-                                        <tr
-                                            key={row.transno}
-                                            onClick={() => openDetailsModal(row, false)}
-                                            style={{
-                                                borderBottom: '1px solid #F1F5F9',
-                                                background: idx % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
-                                                cursor: 'pointer',
-                                            }}
-                                        >
-                                            <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                                {row.transno}
-                                            </td>
-                                            <td style={{ padding: '12px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
-                                                {formatDateDisplay(row.salesdate)}
-                                            </td>
-                                            <td style={{ padding: '12px 16px', color: '#334155', fontWeight: 500 }}>
-                                                {row.customerLabel}
-                                            </td>
-                                            <td style={{ padding: '12px 16px', color: '#334155', fontWeight: 500 }}>
-                                                {row.employeeLabel}
-                                            </td>
-                                            <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
-                                                {formatCurrency(row.totalValue)}
-                                            </td>
-                                            <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
+                                        <td style={{ padding: '12px 16px', color: '#334155', fontWeight: 500 }}>
+                                            {row.customerLabel}
+                                        </td>
+                                        <td style={{ padding: '12px 16px', color: '#334155', fontWeight: 500 }}>
+                                            {row.employeeLabel}
+                                        </td>
+                                        <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                            {formatCurrency(row.totalValue)}
+                                        </td>
+                                        <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
                                                 <span
                                                     style={{
                                                         display: 'inline-block',
@@ -1223,47 +1234,56 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                                 >
                                                     {row.isDeleted ? 'Inactive' : 'Active'}
                                                 </span>
-                                            </td>
-                                            <td style={{ padding: '12px 16px', color: '#64748B', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
-                                                {row.stampText}
-                                            </td>
-                                            <td
-                                                style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}
-                                                onClick={(e) => e.stopPropagation()}
-                                            >
-                                                <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                                                    {canSeeDetails && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openDetailsModal(row, false)}
-                                                            style={rowActionBtnStyle}
-                                                        >
-                                                            Details
-                                                        </button>
-                                                    )}
-                                                    {canEditSale && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openDetailsModal(row, true)}
-                                                            style={rowActionBtnStyle}
-                                                        >
-                                                            Edit
-                                                        </button>
-                                                    )}
-                                                    {canDeleteSale && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDeleteSaleRow(row)}
-                                                            style={deleteActionBtnStyle}
-                                                        >
-                                                            Delete
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
+                                        </td>
+                                        <td style={{ padding: '12px 16px', color: '#64748B', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                                            {row.stampText}
+                                        </td>
+                                        <td
+                                            style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}
+                                            onClick={(e) => e.stopPropagation()}
+                                        >
+                                            <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                                                {canSeeDetails && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openDetailsModal(row, false)}
+                                                        style={rowActionBtnStyle}
+                                                    >
+                                                        Details
+                                                    </button>
+                                                )}
+                                                {canEditSale && !row.isDeleted && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openDetailsModal(row, true)}
+                                                        style={rowActionBtnStyle}
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                )}
+                                                {canDeleteSale && !row.isDeleted && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteSaleRow(row)}
+                                                        style={deleteActionBtnStyle}
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                )}
+                                                {canDeleteSale && row.isDeleted && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRestoreSaleRow(row)}
+                                                        style={rowActionBtnStyle}
+                                                    >
+                                                        Restore
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
                             </tbody>
                         </table>
                     </div>
@@ -1361,7 +1381,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                     const code = String(c.custno ?? c.id ?? '');
                                     return (
                                         <option key={code} value={code}>
-                                            {code} — {c.custname || c.name || code}
+                                            {code} {'\u2014'} {c.custname || c.name || code}
                                         </option>
                                     );
                                 })}
@@ -1389,7 +1409,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                         code;
                                     return (
                                         <option key={code} value={code}>
-                                            {code} — {empName}
+                                            {code} {'\u2014'} {empName}
                                         </option>
                                     );
                                 })}
@@ -1468,19 +1488,19 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                         >
                             <div>
                                 <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0F172A' }}>
-                                    Sale Details — {selectedSaleDetail.sale?.transno || 'Transaction'}
+                                    Sale Details {'\u2014'} {selectedSaleDetail.sale?.transno || 'Transaction'}
                                 </h3>
                                 <div style={{ marginTop: '4px', fontSize: '0.78rem', color: '#64748B' }}>
-                                    Date: {formatDateDisplay(selectedSaleDetail.sale?.salesdate)} • Customer:{' '}
+                                    Date: {formatDateDisplay(selectedSaleDetail.sale?.salesdate)} {'\u2022'} Customer:{' '}
                                     {customerMap.get(String(selectedSaleDetail.sale?.custno || '')) ||
                                         selectedSaleDetail.sale?.custname ||
                                         selectedSaleDetail.sale?.custno ||
-                                        '—'}{' '}
-                                    • Employee:{' '}
+                                        '\u2014'}{' '}
+                                    {'\u2022'} Employee:{' '}
                                     {employeeMap.get(String(selectedSaleDetail.sale?.empno || '')) ||
                                         selectedSaleDetail.sale?.salesperson_name ||
                                         selectedSaleDetail.sale?.empno ||
-                                        '—'}
+                                        '\u2014'}
                                 </div>
                             </div>
                             <button
@@ -1554,7 +1574,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                         <option value="">Select product...</option>
                                         {productOptions.map((p) => (
                                             <option key={p.prodcode} value={p.prodcode}>
-                                                {p.prodcode} — {p.description}
+                                                {p.prodcode} {'\u2014'} {p.description}
                                             </option>
                                         ))}
                                     </select>
@@ -1617,133 +1637,133 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                         <div style={{ marginTop: '14px', overflowX: 'auto' }}>
                             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
                                 <thead>
-                                    <tr style={{ borderBottom: '1px solid #E2E8F0', color: '#64748B', fontSize: '0.72rem', textAlign: 'left' }}>
-                                        <th style={{ padding: '8px' }}>Product</th>
-                                        <th style={{ padding: '8px' }}>Description</th>
-                                        <th style={{ padding: '8px' }}>Qty</th>
-                                        <th style={{ padding: '8px' }}>Unit Price</th>
-                                        <th style={{ padding: '8px' }}>Line Total</th>
-                                        <th style={{ padding: '8px', textAlign: 'right' }}>Actions</th>
-                                    </tr>
+                                <tr style={{ borderBottom: '1px solid #E2E8F0', color: '#64748B', fontSize: '0.72rem', textAlign: 'left' }}>
+                                    <th style={{ padding: '8px' }}>Product</th>
+                                    <th style={{ padding: '8px' }}>Description</th>
+                                    <th style={{ padding: '8px' }}>Qty</th>
+                                    <th style={{ padding: '8px' }}>Unit Price</th>
+                                    <th style={{ padding: '8px' }}>Line Total</th>
+                                    <th style={{ padding: '8px', textAlign: 'right' }}>Actions</th>
+                                </tr>
                                 </thead>
                                 <tbody>
-                                    {detailLoading ? (
-                                        <tr>
-                                            <td colSpan={6} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>
-                                                Loading line items...
-                                            </td>
-                                        </tr>
-                                    ) : (selectedSaleDetail.items || []).length === 0 ? (
-                                        <tr>
-                                            <td colSpan={6} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>
-                                                No line items for this transaction yet.
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        selectedSaleDetail.items.map((item) => {
-                                            const isEditing = canEditSale && String(editingProdcode) === String(item.prodcode);
-                                            const activePrice = isEditing
-                                                ? selectedEditProduct?.unitprice ?? item.unitprice
-                                                : item.unitprice;
-                                            const activeQty = isEditing ? Number(editItemQty) : Number(item.quantity);
-                                            const computedLine =
-                                                Number.isFinite(activeQty) && Number(activePrice) >= 0
-                                                    ? activeQty * Number(activePrice)
-                                                    : item.line_total;
+                                {detailLoading ? (
+                                    <tr>
+                                        <td colSpan={6} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>
+                                            Loading line items...
+                                        </td>
+                                    </tr>
+                                ) : (selectedSaleDetail.items || []).length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>
+                                            No line items for this transaction yet.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    selectedSaleDetail.items.map((item) => {
+                                        const isEditing = canEditSale && String(editingProdcode) === String(item.prodcode);
+                                        const activePrice = isEditing
+                                            ? selectedEditProduct?.unitprice ?? item.unitprice
+                                            : item.unitprice;
+                                        const activeQty = isEditing ? Number(editItemQty) : Number(item.quantity);
+                                        const computedLine =
+                                            Number.isFinite(activeQty) && Number(activePrice) >= 0
+                                                ? activeQty * Number(activePrice)
+                                                : item.line_total;
 
-                                            return (
-                                                <tr key={item.prodcode} style={{ borderBottom: '1px solid #E2E8F0', background: '#FFFFFF', color: '#0F172A' }}>
-                                                    <td style={{ padding: '8px', fontWeight: 600 }}>
+                                        return (
+                                            <tr key={item.prodcode} style={{ borderBottom: '1px solid #E2E8F0', background: '#FFFFFF', color: '#0F172A' }}>
+                                                <td style={{ padding: '8px', fontWeight: 600 }}>
+                                                    {isEditing ? (
+                                                        <select
+                                                            value={editItemProdcode}
+                                                            onChange={(e) => setEditItemProdcode(e.target.value)}
+                                                            disabled={itemSubmitting}
+                                                            style={{ padding: '5px 6px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem' }}
+                                                        >
+                                                            {productOptions.map((p) => (
+                                                                <option key={p.prodcode} value={p.prodcode}>
+                                                                    {p.prodcode}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    ) : (
+                                                        item.prodcode
+                                                    )}
+                                                </td>
+                                                <td style={{ padding: '8px' }}>
+                                                    {isEditing
+                                                        ? selectedEditProduct?.description || item.description
+                                                        : item.description}
+                                                </td>
+                                                <td style={{ padding: '8px' }}>
+                                                    {isEditing ? (
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            value={editItemQty}
+                                                            onChange={(e) => setEditItemQty(e.target.value)}
+                                                            disabled={itemSubmitting}
+                                                            style={{ width: '72px', padding: '5px 6px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem' }}
+                                                        />
+                                                    ) : (
+                                                        item.quantity
+                                                    )}
+                                                </td>
+                                                <td style={{ padding: '8px' }}>{formatCurrency(activePrice)}</td>
+                                                <td style={{ padding: '8px', fontWeight: 700 }}>{formatCurrency(computedLine)}</td>
+                                                <td style={{ padding: '8px', textAlign: 'right' }}>
+                                                    <div style={{ display: 'inline-flex', gap: '6px' }}>
                                                         {isEditing ? (
-                                                            <select
-                                                                value={editItemProdcode}
-                                                                onChange={(e) => setEditItemProdcode(e.target.value)}
-                                                                disabled={itemSubmitting}
-                                                                style={{ padding: '5px 6px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem' }}
-                                                            >
-                                                                {productOptions.map((p) => (
-                                                                    <option key={p.prodcode} value={p.prodcode}>
-                                                                        {p.prodcode}
-                                                                    </option>
-                                                                ))}
-                                                            </select>
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={itemSubmitting}
+                                                                    onClick={() => handleSaveEditLineItem(item.prodcode)}
+                                                                    style={rowActionBtnStyle}
+                                                                >
+                                                                    Save
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={itemSubmitting}
+                                                                    onClick={cancelEditLineItem}
+                                                                    style={rowActionBtnStyle}
+                                                                >
+                                                                    Cancel
+                                                                </button>
+                                                            </>
                                                         ) : (
-                                                            item.prodcode
-                                                        )}
-                                                    </td>
-                                                    <td style={{ padding: '8px' }}>
-                                                        {isEditing
-                                                            ? selectedEditProduct?.description || item.description
-                                                            : item.description}
-                                                    </td>
-                                                    <td style={{ padding: '8px' }}>
-                                                        {isEditing ? (
-                                                            <input
-                                                                type="number"
-                                                                min="1"
-                                                                step="1"
-                                                                value={editItemQty}
-                                                                onChange={(e) => setEditItemQty(e.target.value)}
-                                                                disabled={itemSubmitting}
-                                                                style={{ width: '72px', padding: '5px 6px', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem' }}
-                                                            />
-                                                        ) : (
-                                                            item.quantity
-                                                        )}
-                                                    </td>
-                                                    <td style={{ padding: '8px' }}>{formatCurrency(activePrice)}</td>
-                                                    <td style={{ padding: '8px', fontWeight: 700 }}>{formatCurrency(computedLine)}</td>
-                                                    <td style={{ padding: '8px', textAlign: 'right' }}>
-                                                        <div style={{ display: 'inline-flex', gap: '6px' }}>
-                                                            {isEditing ? (
-                                                                <>
+                                                            <>
+                                                                {canEditSale && (
                                                                     <button
                                                                         type="button"
                                                                         disabled={itemSubmitting}
-                                                                        onClick={() => handleSaveEditLineItem(item.prodcode)}
+                                                                        onClick={() => startEditLineItem(item)}
                                                                         style={rowActionBtnStyle}
                                                                     >
-                                                                        Save
+                                                                        Edit
                                                                     </button>
+                                                                )}
+                                                                {canDeleteSale && (
                                                                     <button
                                                                         type="button"
                                                                         disabled={itemSubmitting}
-                                                                        onClick={cancelEditLineItem}
-                                                                        style={rowActionBtnStyle}
+                                                                        onClick={() => handleDeleteLineItem(item.prodcode)}
+                                                                        style={deleteActionBtnStyle}
                                                                     >
-                                                                        Cancel
+                                                                        Delete
                                                                     </button>
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    {canEditSale && (
-                                                                        <button
-                                                                            type="button"
-                                                                            disabled={itemSubmitting}
-                                                                            onClick={() => startEditLineItem(item)}
-                                                                            style={rowActionBtnStyle}
-                                                                        >
-                                                                            Edit
-                                                                        </button>
-                                                                    )}
-                                                                    {canDeleteSale && (
-                                                                        <button
-                                                                            type="button"
-                                                                            disabled={itemSubmitting}
-                                                                            onClick={() => handleDeleteLineItem(item.prodcode)}
-                                                                            style={deleteActionBtnStyle}
-                                                                        >
-                                                                            Delete
-                                                                        </button>
-                                                                    )}
-                                                                </>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })
-                                    )}
+                                                                )}
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                )}
                                 </tbody>
                             </table>
                         </div>
