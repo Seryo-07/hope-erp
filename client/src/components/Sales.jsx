@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import SalePaymentsSection from './SalePaymentsSection';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const FALLBACK_APP_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
@@ -1770,6 +1771,17 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                 )}
                             </div>
                         </div>
+                        <SalePaymentsSection
+                            transno={selectedSaleDetail.sale?.transno}
+                            saleTotal={
+                                selectedSaleDetail.sale?.computed_total !== undefined
+                                    ? selectedSaleDetail.sale.computed_total
+                                    : selectedSaleDetail.sale?.total_amount ?? 0
+                            }
+                            isSuperadmin={Boolean(isSuperadmin)}
+                            formatCurrency={formatCurrency}
+                            onPaymentChange={loadSalesData}
+                        />
                     </div>
                 </div>
             )}
