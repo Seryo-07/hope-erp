@@ -8,7 +8,7 @@ const MODULE_CONFIG = [
     { name: 'Reports', icon: 'fa-file-invoice-dollar', color: '#06B6D4', desc: 'System analytics & exportable insights' },
 ];
 
-export default function MainDashboard({ currentUser }) {
+export default function MainDashboard({ currentUser, onNavigate }) {
     const [userPermissions, setUserPermissions] = useState([]);
     const [activeTab, setActiveTab] = useState('overview');
 
@@ -30,6 +30,50 @@ export default function MainDashboard({ currentUser }) {
     };
 
     const allowedModules = MODULE_CONFIG.filter((mod) => canAccessModule(mod.name));
+
+    const handleSelectModule = (moduleName) => {
+        const key = String(moduleName || '').toLowerCase();
+        const routeMap = {
+            reports: 'reports',
+            customer: 'customers',
+            customers: 'customers',
+            product: 'products',
+            products: 'products',
+            'human resources': 'hr',
+            hr: 'hr',
+            sales: 'sales',
+        };
+        if (routeMap[key] && typeof onNavigate === 'function') {
+            onNavigate(routeMap[key]);
+            return;
+        }
+        setActiveTab(key);
+    };
+
+    const handleOpenModule = (moduleName) => {
+        const key = String(moduleName || '').toLowerCase();
+        if (key === 'reports' && typeof onNavigate === 'function') {
+            onNavigate('reports');
+            return;
+        }
+        if (key === 'customer' && typeof onNavigate === 'function') {
+            onNavigate('customers');
+            return;
+        }
+        if (key === 'product' && typeof onNavigate === 'function') {
+            onNavigate('products');
+            return;
+        }
+        if (key === 'human resources' && typeof onNavigate === 'function') {
+            onNavigate('hr');
+            return;
+        }
+        if (key === 'sales' && typeof onNavigate === 'function') {
+            onNavigate('sales');
+            return;
+        }
+        setActiveTab(key);
+    };
 
     return (
         <div className="dash-wrapper">
@@ -66,7 +110,7 @@ export default function MainDashboard({ currentUser }) {
                     {allowedModules.map((mod) => (
                         <div
                             key={mod.name}
-                            onClick={() => setActiveTab(mod.name.toLowerCase())}
+                            onClick={() => handleOpenModule(mod.name)}
                             style={{
                                 padding: '10px 16px',
                                 borderRadius: '8px',
@@ -107,8 +151,8 @@ export default function MainDashboard({ currentUser }) {
                             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.5, marginBottom: '20px' }}>
                                 {mod.desc}
                             </p>
-                            <button className="btn btn-ghost" style={{ width: '100%', justifyContent: 'space-between' }}>
-                                Open Module <i className="fa-solid fa-arrow-right"></i>
+                            <button type="button" onClick={() => handleOpenModule(mod.name)} className="btn btn-ghost" style={{ width: '100%', justifyContent: 'space-between' }}>
+                                onClick={() => handleSelectModule(mod.name)} style={{ width: '100%', justifyContent: 'space-between' }}>Open Module <i className="fa-solid fa-arrow-right"></i>
                             </button>
                         </div>
                     ))}
