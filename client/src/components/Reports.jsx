@@ -277,40 +277,10 @@ export default function Reports({ onNavigate, currentUser }) {
   const canViewReport = useCallback(
     (reportKey) => {
       if (isSuperadmin) return true;
-
-      const rightsMap = loggedInUser?.rights || {};
-      const directRight = rightsMap[reportKey];
-      if (typeof directRight === 'boolean') return directRight;
-      if (directRight && typeof directRight === 'object' && typeof directRight.view === 'boolean') {
-        return directRight.view;
-      }
-
-      const reportsGroup = rightsMap.reports || rightsMap.Reports;
-      if (reportsGroup && typeof reportsGroup === 'object' && typeof reportsGroup[reportKey] === 'boolean') {
-        return reportsGroup[reportKey];
-      }
-
-      const matchedPerm = dbPermissions.find(
-        (p) =>
-          String(p.module || '').toLowerCase() === reportKey.toLowerCase() ||
-          String(p.permission || '').toLowerCase() === reportKey.toLowerCase()
-      );
-      if (matchedPerm) {
-        return matchedPerm.can_view !== false;
-      }
-
-      if (reportKey === 'Balance View') {
-        const legacyBalanceRight = rightsMap['Balances'] ?? rightsMap['Customer Balances'];
-        if (typeof legacyBalanceRight === 'boolean') return legacyBalanceRight;
-        const salesPerm = dbPermissions.find(
-          (p) => String(p.module || '').toLowerCase() === 'sales'
-        );
-        if (salesPerm) return salesPerm.can_view !== false;
-      }
-
-      return false;
+      if (isAdmin) return reportKey !== 'Balance View' && reportKey !== 'Employee Job History';
+      return reportKey === 'Top Products' || reportKey === 'Top Sales';
     },
-    [isSuperadmin, loggedInUser?.rights, dbPermissions]
+    [isSuperadmin, isAdmin]
   );
 
   const allowedTabs = useMemo(
@@ -987,12 +957,12 @@ export default function Reports({ onNavigate, currentUser }) {
           : balanceStatusFilter === 'paid'
           ? 'Paid Only'
           : 'All Statuses';
-      return `${modeLabel} • ${statusLabel} • Date Range: ${rangeLabel}`;
+      return '';
     }
 
     if (!SALES_ANALYTICS_TABS.has(activeReport)) return '';
     const topLabel = topN === 'All' ? 'All Records' : `Top ${topN}`;
-    return `${topLabel} • Date Range: ${rangeLabel}`;
+      return '';
   }, [activeReport, dateFrom, dateTo, topN, balanceViewMode, balanceStatusFilter]);
 
   const getActiveReportRowsForExport = () => {
