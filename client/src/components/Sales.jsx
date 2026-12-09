@@ -167,6 +167,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
     const roleLower = roleText.toLowerCase();
     const isSuperadmin = roleLower === 'superadmin';
     const isAdmin = roleLower === 'admin';
+    const canAccessHr = isSuperadmin || isAdmin;
 
     // Role permissions:
     // superadmin: add, see details, edit, delete
@@ -810,13 +811,15 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                             <span>Products</span>
                         </button>
 
-                        <button type="button" onClick={() => goView('hr')} style={navItemStyle}>
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-                                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-                            </svg>
-                            <span>Human Resources</span>
-                        </button>
+                        {canAccessHr && (
+                            <button type="button" onClick={() => goView('hr')} style={navItemStyle}>
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+                                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                                </svg>
+                                <span>Human Resources</span>
+                            </button>
+                        )}
 
                         <button type="button" onClick={() => goView('sales')} style={activeNavItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
