@@ -279,7 +279,7 @@ export default function Customers({ onNavigate, currentUser }) {
                     errorMessage:
                         data?.error ||
                         (res.status === 409
-                            ? 'Cannot deactivate customer because active related records exist.'
+                            ? 'Cannot delete customer because active related records exist.'
                             : 'Failed to update customer status.'),
                 }));
                 return;
@@ -924,13 +924,13 @@ export default function Customers({ onNavigate, currentUser }) {
 
             <ConfirmActionModal
                 isOpen={confirmModal.isOpen}
-                title={confirmModal.actionType === 'delete' ? 'Deactivate Customer' : 'Restore Customer'}
+                title={confirmModal.actionType === 'delete' ? 'Delete Customer' : 'Restore Customer'}
                 message={
                     confirmModal.actionType === 'delete'
-                        ? `Are you sure you want to deactivate customer ${confirmModal.customer?.id || ''}?`
+                        ? `Are you sure you want to delete customer ${confirmModal.customer?.id || ''}?`
                         : `Restore customer ${confirmModal.customer?.id || ''} to Active status?`
                 }
-                confirmLabel={confirmModal.actionType === 'delete' ? 'Deactivate' : 'Restore'}
+                confirmLabel={confirmModal.actionType === 'delete' ? 'Delete' : 'Restore'}
                 variant={confirmModal.actionType === 'delete' ? 'danger' : 'success'}
                 isSubmitting={isActionLoading}
                 isProcessing={isActionLoading}

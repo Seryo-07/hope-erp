@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { DEFAULT_DASHBOARD_STATS, fetchDashboardAnalytics } from '../utils/dashboardAnalytics';
 
 const FALLBACK_APP_USER_ID = 'f01f0ba6-c00d-43bc-ac53-018ec4cd9a95';
 
@@ -109,7 +110,7 @@ const getFirstName = (fullName) => {
     return first || 'Jade';
 };
 
-export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats = {} }) {
+export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats: externalStats = {} }) {
     const activeUser = useMemo(() => {
         const stored = getStoredUser() || {};
         const provided = user || currentUser || {};
@@ -149,29 +150,48 @@ export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats =
 
     const userInitials = getInitials(activeUser.full_name);
 
+    const [fetchedStats, setFetchedStats] = useState(DEFAULT_DASHBOARD_STATS);
+
+    useEffect(() => {
+        let active = true;
+        fetchDashboardAnalytics(activeUser)
+            .then((nextStats) => {
+                if (active && nextStats) setFetchedStats(nextStats);
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, [activeUser]);
+
+    const resolvedStats = {
+        ...fetchedStats,
+        ...externalStats,
+    };
+
     const kpis = [
         {
             label: 'Total Customers',
-            value: stats.totalCustomers ?? '0',
-            subtext: stats.customersSubtext ?? '+24 this month',
+            value: externalStats.totalCustomers ?? resolvedStats.totalCustomers ?? '0',
+            subtext: externalStats.customersSubtext ?? resolvedStats.customersSubtext,
             tone: '#16A34A',
         },
         {
             label: 'Products',
-            value: stats.productsCount ?? '0',
-            subtext: stats.productsSubtext ?? '5 new this month',
+            value: externalStats.productsCount ?? resolvedStats.productsCount ?? '0',
+            subtext: externalStats.productsSubtext ?? resolvedStats.productsSubtext,
             tone: '#16A34A',
         },
         {
             label: 'Open Orders',
-            value: stats.openOrders ?? '0',
-            subtext: stats.ordersSubtext ?? '0% vs last week',
+            value: externalStats.openOrders ?? resolvedStats.openOrders ?? '0',
+            subtext: externalStats.ordersSubtext ?? resolvedStats.ordersSubtext,
             tone: '#16A34A',
         },
         {
             label: 'Revenue (MTD)',
-            value: stats.revenueMtd ?? '$00.00',
-            subtext: stats.revenueSubtext ?? '0% vs last week',
+            value: externalStats.revenueMtd ?? resolvedStats.revenueMtd ?? '$00.00',
+            subtext: externalStats.revenueSubtext ?? resolvedStats.revenueSubtext,
             tone: '#16A34A',
         },
     ];

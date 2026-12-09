@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { DEFAULT_DASHBOARD_STATS, fetchDashboardAnalytics } from '../utils/dashboardAnalytics';
 
 const navItemStyle = {
     padding: '10px 12px',
@@ -77,29 +78,43 @@ export function SuperAdminDashboard({ onNavigate, user }) {
 
     const userInitials = getInitials(userName);
 
+    const [stats, setStats] = useState(DEFAULT_DASHBOARD_STATS);
+
+    useEffect(() => {
+        let active = true;
+        fetchDashboardAnalytics(user)
+            .then((nextStats) => {
+                if (active && nextStats) setStats(nextStats);
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, [user]);
+
     const statCards = [
         {
             title: 'Total Customers',
-            value: '0',
-            trend: '+24 this month',
+            value: String(stats.totalCustomers),
+            trend: stats.customersSubtext,
             icon: <TrendArrowIcon />,
         },
         {
             title: 'Products',
-            value: '0',
-            trend: '5 new this month',
+            value: String(stats.productsCount),
+            trend: stats.productsSubtext,
             icon: <TrendArrowIcon />,
         },
         {
             title: 'Open Orders',
-            value: '0',
-            trend: '0% vs last week',
+            value: String(stats.openOrders),
+            trend: stats.ordersSubtext,
             icon: <TrendArrowIcon />,
         },
         {
             title: 'Revenue (MTD)',
-            value: '$00.00',
-            trend: '0% vs last week',
+            value: stats.revenueMtd,
+            trend: stats.revenueSubtext,
             icon: <TrendArrowIcon />,
         },
     ];

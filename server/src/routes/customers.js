@@ -71,7 +71,7 @@ const mapCustomerDbError = (err, fallbackMessage) => {
     ) {
         return {
             status: 409,
-            error: 'Cannot deactivate customer because active related records exist.'
+            error: 'Cannot delete customer because active related records exist.'
         };
     }
 
@@ -264,7 +264,7 @@ router.patch('/:id/deactivate', checkPermission('Customer', 'can_edit'), async (
             if (error.code === 'PGRST116') {
                 return res.status(404).json({ error: `Customer '${custno}' not found.` });
             }
-            const mapped = mapCustomerDbError(error, 'Failed to deactivate customer.');
+            const mapped = mapCustomerDbError(error, 'Failed to delete customer.');
             return res.status(mapped.status).json({ error: mapped.error });
         }
 
