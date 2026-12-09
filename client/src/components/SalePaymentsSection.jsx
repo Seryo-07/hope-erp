@@ -264,8 +264,8 @@ export default function SalePaymentsSection({
               </tr>
             ) : payments.length === 0 ? (
               <tr>
-                <td colSpan={isSuperadmin ? 5 : 4} style={{ padding: '10px', color: '#64748B' }}>
-                  Wala pang recorded payment para sa {transno}.
+                <td colSpan={isSuperadmin ? 5 : 4} style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>
+                  No recorded payments for {transno} yet.
                 </td>
               </tr>
             ) : (
