@@ -98,13 +98,37 @@ export default function Products({ onNavigate, currentUser }) {
     const isAdmin = role === 'admin';
     const isRegularUser = role === 'user';
 
-    const productRights = loggedInUser.rights?.products || {};
-    const canView = isSuperadmin || isAdmin || productRights.view !== false;
-    const canCreate = isSuperadmin || isAdmin || Boolean(productRights.create);
-    const canEdit = isSuperadmin || isAdmin || Boolean(productRights.edit);
-    const canDelete = isSuperadmin || isAdmin || Boolean(productRights.delete);
-    const canPriceEdit = canEdit || isRegularUser;
-    const canPriceDelete = canDelete || isRegularUser;
+    const userRights = loggedInUser.rights || {};
+    const productRights = userRights.products || {};
+    const hasAnyProductRight =
+        Boolean(userRights['Add Product']) ||
+        Boolean(userRights['Edit Product']) ||
+        Boolean(userRights['Delete Product']) ||
+        Boolean(userRights['Add Price']) ||
+        Boolean(userRights['Edit Price']) ||
+        Boolean(userRights['Delete Price']) ||
+        productRights.view === true ||
+        Boolean(productRights.create) ||
+        Boolean(productRights.edit) ||
+        Boolean(productRights.delete);
+
+    const canView = isSuperadmin || isAdmin || productRights.view !== false || hasAnyProductRight;
+    const canCreate = isSuperadmin || isAdmin || Boolean(userRights['Add Product'] ?? productRights.create);
+    const canEdit = isSuperadmin || isAdmin || Boolean(userRights['Edit Product'] ?? productRights.edit);
+    const canDelete = isSuperadmin || isAdmin || Boolean(userRights['Delete Product'] ?? productRights.delete);
+    const canPriceEdit =
+        isSuperadmin ||
+        isAdmin ||
+        canEdit ||
+        Boolean(userRights['Add Price']) ||
+        Boolean(userRights['Edit Price']) ||
+        Boolean(productRights.edit);
+    const canPriceDelete =
+        isSuperadmin ||
+        isAdmin ||
+        canDelete ||
+        Boolean(userRights['Delete Price']) ||
+        Boolean(productRights.delete);
 
     const [products, setProducts] = useState(INITIAL_MOCK_PRODUCTS);
     const [isLoadingProducts, setIsLoadingProducts] = useState(false);
@@ -148,7 +172,7 @@ export default function Products({ onNavigate, currentUser }) {
                 const res = await fetch(`${API_BASE_URL}/api/products`, {
                     headers: {
                         'x-user-id': activeUserId,
-                        'x-user-name': (isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))
+                        'x-user-name': (loggedInUser.full_name || loggedInUser.name || loggedInUser.email || (isAdmin ? 'Maria Clara' : (isSuperadmin ? 'Jose Marie' : 'User')))
                     }
                 });
                 if (res.ok) {
@@ -266,7 +290,7 @@ export default function Products({ onNavigate, currentUser }) {
                     headers: {
                         'Content-Type': 'application/json',
                         'x-user-id': activeUserId,
-                        'x-user-name': (isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))
+                        'x-user-name': (loggedInUser.full_name || loggedInUser.name || loggedInUser.email || (isAdmin ? 'Maria Clara' : (isSuperadmin ? 'Jose Marie' : 'User')))
                     },
                     body: JSON.stringify({
                         status: nextStatusValue,
@@ -495,7 +519,6 @@ export default function Products({ onNavigate, currentUser }) {
                             <span>Products</span>
                         </button>
 
-{!isRegularUser && (
                         <button type="button" onClick={() => onNavigate?.('hr')} style={navItemStyle}>
                             <svg
                                 width="17"
@@ -513,7 +536,6 @@ export default function Products({ onNavigate, currentUser }) {
                             </svg>
                             <span>Human Resources</span>
                         </button>
-                        )}
 
                         <button type="button" onClick={() => onNavigate?.('sales')} style={navItemStyle}>
                             <svg
@@ -649,7 +671,7 @@ export default function Products({ onNavigate, currentUser }) {
                                 textOverflow: 'ellipsis',
                             }}
                         >
-                            {(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))}
+                            {(loggedInUser.full_name || loggedInUser.name || loggedInUser.email || (isAdmin ? 'Maria Clara' : (isSuperadmin ? 'Jose Marie' : 'User')))}
                         </div>
                         <span
                             style={{
@@ -979,7 +1001,7 @@ export default function Products({ onNavigate, currentUser }) {
                 mode={formMode}
                 product={editingProduct}
                 nextProdNo={getNextProdNo()}
-                actorName={(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))}
+                actorName={(loggedInUser.full_name || loggedInUser.name || loggedInUser.email || (isAdmin ? 'Maria Clara' : (isSuperadmin ? 'Jose Marie' : 'User')))}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveProduct}
             />
@@ -989,7 +1011,7 @@ export default function Products({ onNavigate, currentUser }) {
                 onClose={() => setPriceHistoryTarget(null)}
                 product={priceHistoryTarget}
                 userId={activeUserId}
-                currentUserName={(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : (loggedInUser.full_name || (isAdmin ? 'Maria Clara' : 'Jose Marie'))}
+                currentUserName={(loggedInUser.full_name || loggedInUser.name || loggedInUser.email || (isAdmin ? 'Maria Clara' : (isSuperadmin ? 'Jose Marie' : 'User')))}
                 canCreate={canCreate}
                 canEdit={canPriceEdit}
                 canDelete={canPriceDelete}

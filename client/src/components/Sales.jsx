@@ -167,16 +167,43 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
     const roleLower = roleText.toLowerCase();
     const isSuperadmin = roleLower === 'superadmin';
     const isAdmin = roleLower === 'admin';
-    const canAccessHr = isSuperadmin || isAdmin;
+    const showSalesMetaColumns = isAdmin || isSuperadmin;
+    const canAccessHr = true;
 
     // Role permissions:
     // superadmin: add, see details, edit, delete
     // admin: add, see details, edit
     // user: add, see details, edit
+    const salesRawRights = currentUser?.rights || (function() { try { return JSON.parse(localStorage.getItem('hope_user') || 'null')?.rights || {}; } catch (_) { return {}; } })();
+    const salesSectionRights = salesRawRights.sales || {};
+    const hasAddSaleRight = Boolean(
+        salesSectionRights.create ??
+        salesSectionRights['Add Sale'] ??
+        salesRawRights['Add Sale'] ??
+        salesRawRights.sales?.create
+    );
+    const hasEditSaleRight = Boolean(
+        salesSectionRights.edit ??
+        salesSectionRights['Edit Sale'] ??
+        salesRawRights['Edit Sale'] ??
+        salesRawRights.sales?.edit
+    );
+    const hasDeleteSaleRight = Boolean(
+        salesSectionRights.delete ??
+        salesSectionRights['Delete Sale'] ??
+        salesRawRights['Delete Sale'] ??
+        salesRawRights.sales?.delete
+    );
+    const hasDeleteSaleDetailRight = Boolean(
+        salesSectionRights['Delete Sale Detail'] ??
+        salesRawRights['Delete Sale Detail'] ??
+        hasDeleteSaleRight
+    );
     const canAddSale = true;
     const canSeeDetails = true;
     const canEditSale = true;
-    const canDeleteSale = isSuperadmin;
+    const canDeleteSale = Boolean(isSuperadmin || isAdmin || hasDeleteSaleRight);
+    const canSoftDeleteSale = Boolean(isSuperadmin || isAdmin || hasDeleteSaleRight || hasDeleteSaleDetailRight);
 
     const displayName = currentUser?.full_name || currentUser?.name || currentUser?.email || 'User';
 
@@ -606,7 +633,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
     };
 
     const handleDeleteLineItem = async (prodcode) => {
-        if (!canDeleteSale || !selectedSaleDetail?.sale?.transno) return;
+        if (!canSoftDeleteSale || !selectedSaleDetail?.sale?.transno) return;
         const tNo = String(selectedSaleDetail.sale.transno).trim();
         setItemSubmitting(true);
         setItemFeedback(null);
@@ -640,7 +667,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
     };
 
     const handleDeleteSaleRow = async (saleRow) => {
-        if (!canDeleteSale) return;
+        if (!canSoftDeleteSale) return;
         const tNo = String(saleRow?.transno || '').trim();
         if (!tNo) return;
         if (!window.confirm(`Mark sale ${tNo} as Inactive?`)) return;
@@ -668,7 +695,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
     };
 
     const handleRestoreSaleRow = async (saleRow) => {
-        if (!canDeleteSale) return;
+        if (!canSoftDeleteSale) return;
         const tNo = String(saleRow?.transno || '').trim();
         if (!tNo) return;
         if (!window.confirm(`Restore sale ${tNo} to Active?`)) return;
@@ -811,7 +838,6 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                             <span>Products</span>
                         </button>
 
-                        {canAccessHr && (
                             <button type="button" onClick={() => goView('hr')} style={navItemStyle}>
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                     <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
@@ -819,7 +845,6 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                 </svg>
                                 <span>Human Resources</span>
                             </button>
-                        )}
 
                         <button type="button" onClick={() => goView('sales')} style={activeNavItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
@@ -1185,26 +1210,26 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                         >
                             <thead>
                             <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Trans No.</th>
-                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Sales Date</th>
-                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Customer</th>
-                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Employee</th>
-                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Total</th>
-                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Status</th>
-                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Stamp</th>
-                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'left', whiteSpace: 'nowrap' }}>Trans No.</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'left', whiteSpace: 'nowrap' }}>Sales Date</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'left', whiteSpace: 'nowrap' }}>Customer</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'left', whiteSpace: 'nowrap' }}>Employee</th>
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right', whiteSpace: 'nowrap' }}>Total</th>
+                                {showSalesMetaColumns && <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'left', whiteSpace: 'nowrap' }}>Status</th>}
+                                {showSalesMetaColumns && <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'left', whiteSpace: 'nowrap' }}>Stamp</th>}
+                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase', textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</th>
                             </tr>
                             </thead>
                             <tbody>
                             {loading ? (
                                 <tr>
-                                    <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+                                    <td colSpan={showSalesMetaColumns ? 8 : 6} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
                                         Loading sales transactions...
                                     </td>
                                 </tr>
                             ) : filteredSales.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
+                                    <td colSpan={showSalesMetaColumns ? 8 : 6} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
                                         No sales found.
                                     </td>
                                 </tr>
@@ -1231,10 +1256,11 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                         <td style={{ padding: '12px 16px', color: '#334155', fontWeight: 500 }}>
                                             {row.employeeLabel}
                                         </td>
-                                        <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap' }}>
+                                        <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', textAlign: 'right' }}>
                                             {formatCurrency(row.totalValue)}
                                         </td>
-                                        <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
+                                        {showSalesMetaColumns && (
+                                            <td style={{ padding: '12px 16px', whiteSpace: 'nowrap', textAlign: 'left' }}>
                                                 <span
                                                     style={{
                                                         display: 'inline-block',
@@ -1248,10 +1274,13 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                                 >
                                                     {row.isDeleted ? 'Inactive' : 'Active'}
                                                 </span>
-                                        </td>
-                                        <td style={{ padding: '12px 16px', color: '#64748B', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
-                                            {row.stampText}
-                                        </td>
+                                            </td>
+                                        )}
+                                        {showSalesMetaColumns && (
+                                            <td style={{ padding: '12px 16px', color: '#64748B', fontSize: '0.78rem', whiteSpace: 'nowrap', textAlign: 'left' }}>
+                                                {row.stampText}
+                                            </td>
+                                        )}
                                         <td
                                             style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}
                                             onClick={(e) => e.stopPropagation()}
@@ -1275,7 +1304,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                                         Edit
                                                     </button>
                                                 )}
-                                                {canDeleteSale && !row.isDeleted && (
+                                                {canSoftDeleteSale && !row.isDeleted && (
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDeleteSaleRow(row)}
@@ -1284,7 +1313,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                                         Delete
                                                     </button>
                                                 )}
-                                                {canDeleteSale && row.isDeleted && (
+                                                {canSoftDeleteSale && row.isDeleted && (
                                                     <button
                                                         type="button"
                                                         onClick={() => handleRestoreSaleRow(row)}
@@ -1760,7 +1789,7 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                                                                         Edit
                                                                     </button>
                                                                 )}
-                                                                {canDeleteSale && (
+                                                                {canSoftDeleteSale && (
                                                                     <button
                                                                         type="button"
                                                                         disabled={itemSubmitting}

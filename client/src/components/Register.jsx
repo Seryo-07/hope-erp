@@ -100,7 +100,19 @@ export function Register({ onNavigate, onRegister }) {
                     email: trimmedEmail,
                     password,
                 });
-                setSubmittedMessage('Registration submitted. Pending Administrator approval before sign-in.');
+                const registeredUser = {
+                ...(data?.user && typeof data.user === 'object' ? data.user : {}),
+                full_name: data?.user?.full_name || trimmedName || trimmedEmail.split('@')[0],
+                name: data?.user?.name || data?.user?.full_name || trimmedName || trimmedEmail.split('@')[0],
+                email: data?.user?.email || trimmedEmail,
+                role: data?.user?.role || 'User',
+            };
+            try {
+                localStorage.setItem('hope_user', JSON.stringify(registeredUser));
+            } catch {
+                // Ignore storage write error
+            }
+            setSubmittedMessage('Registration submitted. Pending Administrator approval before sign-in.');
                 return;
             }
 

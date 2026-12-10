@@ -111,7 +111,7 @@ export default function Customers({ onNavigate, currentUser }) {
             full_name:
                 currentUser?.full_name ||
                 stored?.full_name ||
-                (((currentUser?.role || stored?.role || '').toLowerCase() === 'admin') ? 'Maria Clara' : ((currentUser?.role || stored?.role || '').toLowerCase() === 'user' ? 'Jade Jenner' : 'Jose Marie')),
+                currentUser?.name || stored?.name || currentUser?.email || stored?.email || 'User',
             email:
                 currentUser?.email ||
                 stored?.email ||
@@ -133,11 +133,30 @@ export default function Customers({ onNavigate, currentUser }) {
     const isAdmin = role === 'admin';
     const isRegularUser = role === 'user';
 
-    const customerRights = loggedInUser.rights?.customers || {};
+    const rawRights = loggedInUser.rights || {};
+    const customerRights = rawRights.customers || rawRights.customerManagement || {};
+    const hasCreateRight = Boolean(
+        customerRights.create ??
+        customerRights['Add Customer'] ??
+        rawRights['Add Customer'] ??
+        rawRights.customers?.create
+    );
+    const hasEditRight = Boolean(
+        customerRights.edit ??
+        customerRights['Edit Customer'] ??
+        rawRights['Edit Customer'] ??
+        rawRights.customers?.edit
+    );
+    const hasDeleteRight = Boolean(
+        customerRights.delete ??
+        customerRights['Delete Customer'] ??
+        rawRights['Delete Customer'] ??
+        rawRights.customers?.delete
+    );
     const canView = isSuperadmin || isAdmin || customerRights.view !== false;
-    const canCreate = isSuperadmin || isAdmin || Boolean(customerRights.create);
-    const canEdit = isSuperadmin || isAdmin || isRegularUser || Boolean(customerRights.edit);
-    const canDelete = isSuperadmin || isAdmin || (!isRegularUser && Boolean(customerRights.delete));
+    const canCreate = isSuperadmin || isAdmin || hasCreateRight;
+    const canEdit = isSuperadmin || isAdmin || isRegularUser || hasEditRight;
+    const canDelete = isSuperadmin || isAdmin || hasDeleteRight;
 
     const [customers, setCustomers] = useState([]);
     const [activeTab, setActiveTab] = useState('Active');
@@ -460,7 +479,6 @@ export default function Customers({ onNavigate, currentUser }) {
                             <span>Products</span>
                         </button>
 
-{!isRegularUser && (
                         <button type="button" onClick={() => onNavigate?.('hr')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                 <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
@@ -468,7 +486,6 @@ export default function Customers({ onNavigate, currentUser }) {
                             </svg>
                             <span>Human Resources</span>
                         </button>
-                        )}
 
                         <button type="button" onClick={() => onNavigate?.('sales')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
@@ -576,7 +593,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                 textOverflow: 'ellipsis',
                             }}
                         >
-                            {(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : loggedInUser.full_name}
+                            {loggedInUser.full_name || loggedInUser.name || loggedInUser.email || 'User'}
                         </div>
                         <span
                             style={{
@@ -792,12 +809,12 @@ export default function Customers({ onNavigate, currentUser }) {
                                             borderBottom: '1px solid #E2E8F0',
                                         }}
                                     >
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>CUST NO</th>
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>CUSTOMER NAME</th>
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>ADDRESS</th>
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>PAY TERMS</th>
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>STATUS</th>
-                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>STAMP</th>
+                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap', textAlign: 'left' }}>CUST NO</th>
+                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap', textAlign: 'left' }}>CUSTOMER NAME</th>
+                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap', textAlign: 'left' }}>ADDRESS</th>
+                                        <th style={{ padding: '14px 20px', whiteSpace: 'nowrap', textAlign: 'left' }}>PAY TERMS</th>
+                                        {!isRegularUser && <th style={{ padding: '14px 20px', whiteSpace: 'nowrap', textAlign: 'left' }}>STATUS</th>}
+                                        {!isRegularUser && <th style={{ padding: '14px 20px', whiteSpace: 'nowrap', textAlign: 'left' }}>STAMP</th>}
                                         {(canEdit || canDelete) && <th style={{ padding: '14px 20px', whiteSpace: 'nowrap' }}>ACTIONS</th>}
                                     </tr>
                                     </thead>
@@ -805,7 +822,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                     {isLoadingCustomers ? (
                                         <tr>
                                             <td
-                                                colSpan={(canEdit || canDelete) ? 7 : 6}
+                                                colSpan={(isRegularUser ? 4 : 6) + ((canEdit || canDelete) ? 1 : 0)}
                                                 style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}
                                             >
                                                 Loading customers...
@@ -814,7 +831,7 @@ export default function Customers({ onNavigate, currentUser }) {
                                     ) : filteredCustomers.length === 0 ? (
                                         <tr>
                                             <td
-                                                colSpan={(canEdit || canDelete) ? 7 : 6}
+                                                colSpan={(isRegularUser ? 4 : 6) + ((canEdit || canDelete) ? 1 : 0)}
                                                 style={{ padding: '24px 20px', color: '#64748B', textAlign: 'center' }}
                                             >
                                                 No customers found.
@@ -843,24 +860,16 @@ export default function Customers({ onNavigate, currentUser }) {
                                                     <td style={{ padding: '16px 20px', color: '#334155', whiteSpace: 'nowrap' }}>
                                                         {cust.pay_terms}
                                                     </td>
-                                                    <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                        <span
-                                                            style={{
-                                                                background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                                color: isInactive ? '#B91C1C' : '#15803D',
-                                                                padding: '3px 10px',
-                                                                borderRadius: '999px',
-                                                                fontSize: '0.72rem',
-                                                                fontWeight: 700,
-                                                                display: 'inline-block',
-                                                            }}
-                                                        >
+                                                    {!isRegularUser && (
+                                                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
                                                             {cust.status}
-                                                        </span>
                                                     </td>
-                                                    <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
+                                                    )}
+                                                    {!isRegularUser && (
+                                                        <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>
                                                         {cust.stamp}
                                                     </td>
+                                                    )}
                                                     {(canEdit || canDelete) && (
                                                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
                                                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -916,8 +925,7 @@ export default function Customers({ onNavigate, currentUser }) {
                 customer={editingCustomer}
                 nextCustNo={getNextCustNo()}
                 userId={loggedInUser.id}
-                currentUserName={(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : loggedInUser.full_name}
-                actorName={(isRegularUser || ['user'].includes((loggedInUser.full_name || '').trim().toLowerCase())) ? 'Jade Jenner' : loggedInUser.full_name}
+                currentUserName={loggedInUser.full_name || loggedInUser.name || loggedInUser.email || 'User'}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveCustomer}
             />

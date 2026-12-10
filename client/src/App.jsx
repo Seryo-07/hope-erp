@@ -151,19 +151,51 @@ export default function App() {
     });
     const [selectedPriceHistoryProduct, setSelectedPriceHistoryProduct] = useState(null);
 
+    const refreshUserRights = async (activeUserObj) => {
+        if (!activeUserObj?.email) return;
+        try {
+            const res = await fetch('http://localhost:5000/api/auth/users');
+            if (!res.ok) return;
+            const list = await res.json();
+            if (!Array.isArray(list)) return;
+            const matched = list.find(
+                (u) =>
+                    (activeUserObj.id && u.id === activeUserObj.id) ||
+                    ((u.email || '').trim().toLowerCase() === activeUserObj.email.trim().toLowerCase())
+            );
+            if (matched && matched.rights) {
+                setCurrentUser((prev) => {
+                    const updated = { ...prev, rights: matched.rights, role: matched.role || prev.role };
+                    try {
+                        localStorage.setItem('hope_user', JSON.stringify(updated));
+                    } catch (_) {}
+                    return updated;
+                });
+            }
+        } catch (_) {
+            // Keep existing rights if backend is unreachable
+        }
+    };
+
     const handleNavigate = (view, payload) => {
         if (view === 'product-price-history' && payload) {
             setSelectedPriceHistoryProduct(payload);
         }
         setCurrentView(view);
+        if (currentUser?.email) {
+            refreshUserRights(currentUser);
+        }
     };
 
-    const handleLogin = ({ email }) => {
+    const handleLogin = async ({ email }) => {
         const trimmed = (email || '').trim();
         const normalized = trimmed.toLowerCase();
+        const lookupEmail = trimmed || 'user@hope.com';
 
         let role = 'User';
-        let fullName = 'Jade Jenner';
+        let fullName = trimmed ? trimmed.split('@')[0] : 'User';
+        let userId = null;
+        let rights = {};
 
         if (normalized.includes('superadmin') || normalized.includes('ceo')) {
             role = 'Superadmin';
@@ -173,14 +205,67 @@ export default function App() {
             fullName = 'Maria Clara';
         } else {
             role = 'User';
-            fullName = 'Jade Jenner';
+            fullName = trimmed ? trimmed.split('@')[0] : 'User';
         }
 
-        setCurrentUser({
+        try {
+            const sessionRaw = JSON.parse(localStorage.getItem('hope_session') || 'null');
+            const sessionUser = sessionRaw?.user || sessionRaw?.session?.user || null;
+            if (sessionUser) {
+                const metaName = String(
+                    sessionUser.full_name ||
+                    sessionUser.user_metadata?.full_name ||
+                    sessionUser.user_metadata?.name ||
+                    ''
+                ).trim();
+                if (metaName) {
+                    fullName = metaName;
+                }
+                userId = userId || sessionUser.id || null;
+            }
+        } catch (_) {}
+
+        try {
+            const res = await fetch('http://localhost:5000/api/auth/users');
+            if (res.ok) {
+                const users = await res.json();
+                const matched = Array.isArray(users)
+                    ? users.find((u) => (u.email || '').trim().toLowerCase() === lookupEmail.toLowerCase())
+                    : null;
+                if (matched) {
+                    userId = matched.id ?? null;
+                    fullName = matched.full_name || [matched.first_name, matched.last_name].filter(Boolean).join(' ') || fullName;
+                    role = matched.role || role;
+                    rights = matched.rights || {};
+                }
+            }
+        } catch (_) {
+            // Fallback if backend is unreachable
+        }
+
+        if (!Object.keys(rights).length) {
+            try {
+                const savedUser = JSON.parse(localStorage.getItem('hope_user') || 'null');
+                if (savedUser && (savedUser.email || '').toLowerCase() === lookupEmail.toLowerCase() && savedUser.rights) {
+                    rights = savedUser.rights;
+                    userId = userId || savedUser.id || null;
+                }
+            } catch (_) {}
+        }
+
+        const nextUser = {
+            id: userId,
             full_name: fullName,
-            email: trimmed || 'user@hope.com',
+            email: lookupEmail,
             role,
-        });
+            rights,
+        };
+
+        try {
+            localStorage.setItem('hope_user', JSON.stringify(nextUser));
+        } catch (_) {}
+
+        setCurrentUser(nextUser);
         setCurrentView('dashboard');
     };
 
@@ -202,7 +287,7 @@ export default function App() {
                 } else if (parsed.isSignupConfirmation && !parsed.error && !parsed.error_description) {
                     setCurrentView('login');
                 } else if (parsed.error || parsed.error_description) {
-                    setCurrentView('reset-password');
+                    setCurrentView('login');
                 } else {
                     setCurrentView('login');
                 }
@@ -235,9 +320,6 @@ export default function App() {
 
     if (currentView === 'hr' || currentView === 'human-resources') {
         const role = currentUser?.role?.toLowerCase();
-        if (role === 'user') {
-            return <UserDashboard onNavigate={handleNavigate} user={currentUser} />;
-        }
         return <HumanResources onNavigate={handleNavigate} currentUser={currentUser} />;
     }
 
