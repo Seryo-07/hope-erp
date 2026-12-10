@@ -79,13 +79,13 @@ Counted by merge date, including carry-over and non-task pull requests. Carry-ov
  
 | Member | Role | Sprint 1 (Oct 21 to Nov 4) | Sprint 2 (Nov 17 to Dec 1) | Sprint 3 (Dec 2 to Dec 6) | Sprint 4 (Dec 7 to Dec 10) | Total |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| Eraño A. Lomibao (Seryo-07) | Scrum Master | 7 | 6 | 4 + 5 carry over from Sprint 2 | 6 + 1 carry over from Sprint 3 | 29 |
+| Eraño A. Lomibao (Seryo-07) | Scrum Master | 7 | 6 | 4 + 5 carry over from Sprint 2 | 7 + 1 carry over from Sprint 3 | 30 |
 | Eraño A. Lomibao (Seryo-07) | UI/UX Designer | 0 | 2 + 4 carry over from Sprint 1 | 4 + 1 carry over from Sprint 1 + 1 carry over from Sprint 2 | 5 + 1 carry over from Sprint 2 + 1 carry over from Sprint 3 | 19 |
 | Brean Shein I. Ibañez (brnshl) | Developer | 9 | 6 | 13 + 4 carry over from Sprint 2 | 17 | 49 |
 | Mark Angel D. Tugade (markdtugade-cloud) | DB Admin | 7 | 0 | 4 + 6 carry over from Sprint 2 | 6 + 1 carry over from Sprint 3 | 24 |
 | Jian Dominic M. Delos Reyes (Jdominic-commits) | Tester | 0 | 0 | 0 | 6 + 6 carry over from Sprint 2 + 6 carry over from Sprint 3 | 18 |
 | Jhadenn Cypher Alejo | Tester (Sprint 1) | 5 | 0 | 0 | 0 | 5 |
-| **Total** | | **28** | **18** | **42** | **56** | **144** |
+| **Total** | | **28** | **18** | **42** | **57** | **145** |
  
 ---
  
