@@ -107,12 +107,24 @@ function parseAuthCallbackParams() {
         hashParams.get('error_description') || searchParams.get('error_description') || '';
     const errorDescription = rawErrorDesc ? decodeURIComponent(rawErrorDesc.replace(/\+/g, ' ')) : '';
 
+    const isRecoveryCallback = type === 'recovery';
+    const hasAuthError = Boolean(error || errorDescription);
+    const isSignupConfirmation =
+        !isRecoveryCallback &&
+        !hasAuthError &&
+        (type === 'signup' ||
+            type === 'email' ||
+            type === 'email_confirmation' ||
+            Boolean(accessToken) ||
+            Boolean(code));
     const hasAuthCallback = Boolean(
-        accessToken || code || type === 'recovery' || error || errorDescription
+        isRecoveryCallback || isSignupConfirmation || hasAuthError
     );
 
     return {
         hasAuthCallback,
+        isRecoveryCallback,
+        isSignupConfirmation,
         access_token: accessToken,
         refresh_token: refreshToken,
         code,
@@ -184,7 +196,16 @@ export default function App() {
                     error_code: parsed.error_code,
                     error_description: parsed.error_description,
                 });
-                setCurrentView('reset-password');
+
+                if (parsed.isRecoveryCallback) {
+                    setCurrentView('reset-password');
+                } else if (parsed.isSignupConfirmation && !parsed.error && !parsed.error_description) {
+                    setCurrentView('login');
+                } else if (parsed.error || parsed.error_description) {
+                    setCurrentView('reset-password');
+                } else {
+                    setCurrentView('login');
+                }
             }
         };
 
