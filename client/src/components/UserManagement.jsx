@@ -83,6 +83,14 @@ export default function UserManagement({ onNavigate, currentUser }) {
     const [isLoading, setIsLoading] = useState(true);
     const [selectedUser, setSelectedUser] = useState(null);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [newFirstName, setNewFirstName] = useState('');
+    const [newLastName, setNewLastName] = useState('');
+    const [newEmail, setNewEmail] = useState('');
+    const [newRole, setNewRole] = useState('User');
+    const [newStatus, setNewStatus] = useState('Active');
+    const [isCreatingUser, setIsCreatingUser] = useState(false);
+    const [addUserError, setAddUserError] = useState('');
     const [rightsUser, setRightsUser] = useState(null);
     const [isRightsModalOpen, setIsRightsModalOpen] = useState(false);
 
@@ -141,6 +149,49 @@ export default function UserManagement({ onNavigate, currentUser }) {
     const handleRightsClick = (user) => {
         setRightsUser(user);
         setIsRightsModalOpen(true);
+    };
+
+    const openAddUserModal = () => {
+        setNewFirstName('');
+        setNewLastName('');
+        setNewEmail('');
+        setNewRole('User');
+        setNewStatus('Active');
+        setAddUserError('');
+        setIsAddModalOpen(true);
+    };
+
+    const handleCreateUser = async (e) => {
+        e.preventDefault();
+        setIsCreatingUser(true);
+        setAddUserError('');
+        try {
+            const res = await fetch('http://localhost:5000/api/auth/users', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    first_name: newFirstName,
+                    last_name: newLastName,
+                    email: newEmail,
+                    role: newRole,
+                    status: newStatus,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to create user');
+            }
+            if (data.user) {
+                setUsers((prev) => [data.user, ...prev]);
+            } else {
+                await fetchUsers();
+            }
+            setIsAddModalOpen(false);
+        } catch (err) {
+            setAddUserError(err.message || 'Failed to create user');
+        } finally {
+            setIsCreatingUser(false);
+        }
     };
 
     const handleUserUpdated = (updatedUser) => {
@@ -213,7 +264,7 @@ export default function UserManagement({ onNavigate, currentUser }) {
         const targetStatus = targetUser.status?.toUpperCase();
         const isSelf = isSelfAccount(targetUser);
 
-        if (!isSuperadmin && (targetRole === 'superadmin' || targetRole === 'admin')) {
+        if (!isSuperadmin && targetRole === 'superadmin') {
             return <span style={{ color: '#CBD5E1', fontWeight: 600, letterSpacing: '2px' }}>──────</span>;
         }
 
@@ -412,10 +463,34 @@ export default function UserManagement({ onNavigate, currentUser }) {
                 </header>
 
                 <div style={{ padding: '32px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
-                    <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0F172A', margin: '0 0 4px 0', letterSpacing: '-0.5px' }}>User Management</h1>
-                    <p style={{ color: '#64748B', fontSize: '0.85rem', margin: '0 0 24px 0' }}>
-                        Superadmin: manage all accounts, assign Admin role, and set rights for Users.
-                    </p>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
+                        <div>
+                            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0F172A', margin: '0 0 4px 0', letterSpacing: '-0.5px' }}>User Management</h1>
+                            <p style={{ color: '#64748B', fontSize: '0.85rem', margin: 0 }}>
+                                {isSuperadmin
+                                    ? 'Superadmin: manage all accounts, assign Admin role, and set rights for Users.'
+                                    : 'Admin: add users, edit roles, and manage user accounts.'}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={openAddUserModal}
+                            style={{
+                                background: '#4F46E5',
+                                color: '#FFFFFF',
+                                border: 'none',
+                                borderRadius: '8px',
+                                padding: '10px 16px',
+                                fontFamily: 'inherit',
+                                fontSize: '0.84rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            + Add User
+                        </button>
+                    </div>
 
                     <div style={{ background: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', overflowX: 'auto', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', width: '100%', boxSizing: 'border-box' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
@@ -467,6 +542,125 @@ export default function UserManagement({ onNavigate, currentUser }) {
                     onClose={() => setIsEditModalOpen(false)}
                     onUserUpdated={handleUserUpdated}
                 />
+                {isAddModalOpen && (
+                    <div style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(15, 23, 42, 0.45)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 1000,
+                        padding: '16px',
+                    }}>
+                        <div style={{
+                            background: '#FFFFFF',
+                            borderRadius: '16px',
+                            padding: '28px 32px',
+                            width: '100%',
+                            maxWidth: '480px',
+                            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.12)',
+                        }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
+                                <div>
+                                    <h3 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>Add User</h3>
+                                    <p style={{ fontSize: '0.86rem', color: '#64748B', margin: '4px 0 0 0' }}>Create a new account and assign role</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsAddModalOpen(false)}
+                                    style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#64748B', cursor: 'pointer' }}
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                            {addUserError && (
+                                <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '10px 12px', borderRadius: '8px', fontSize: '0.84rem', marginBottom: '16px' }}>
+                                    {addUserError}
+                                </div>
+                            )}
+                            <form onSubmit={handleCreateUser}>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>First Name</label>
+                                        <input
+                                            type="text"
+                                            value={newFirstName}
+                                            onChange={(e) => setNewFirstName(e.target.value)}
+                                            style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.92rem', color: '#0F172A', boxSizing: 'border-box' }}
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Last Name</label>
+                                        <input
+                                            type="text"
+                                            value={newLastName}
+                                            onChange={(e) => setNewLastName(e.target.value)}
+                                            style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.92rem', color: '#0F172A', boxSizing: 'border-box' }}
+                                            required
+                                        />
+                                    </div>
+                                </div>
+                                <div style={{ marginBottom: '16px' }}>
+                                    <label style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email</label>
+                                    <input
+                                        type="email"
+                                        value={newEmail}
+                                        onChange={(e) => setNewEmail(e.target.value)}
+                                        style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.92rem', color: '#0F172A', boxSizing: 'border-box' }}
+                                        required
+                                    />
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Role</label>
+                                        <select
+                                            value={newRole}
+                                            onChange={(e) => setNewRole(e.target.value)}
+                                            style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.92rem', background: '#FFF', color: '#0F172A', boxSizing: 'border-box' }}
+                                        >
+                                            <option value="User">User</option>
+                                            <option value="Admin">Admin</option>
+                                            {isSuperadmin && (<option value="Superadmin">Superadmin</option>)}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Status</label>
+                                        <select
+                                            value={newStatus}
+                                            onChange={(e) => setNewStatus(e.target.value)}
+                                            style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.92rem', background: '#FFF', color: '#0F172A', boxSizing: 'border-box' }}
+                                        >
+                                            <option value="Active">Active</option>
+                                            <option value="Pending">Pending</option>
+                                            <option value="Blocked">Blocked</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div style={{ display: 'flex', gap: '12px' }}>
+                                    <button
+                                        type="submit"
+                                        disabled={isCreatingUser}
+                                        style={{ flex: 1, padding: '11px', background: '#4F46E5', color: '#FFF', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer' }}
+                                    >
+                                        {isCreatingUser ? 'Adding...' : 'Create User'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsAddModalOpen(false)}
+                                        style={{ padding: '11px 20px', background: '#F1F5F9', color: '#0F172A', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer' }}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
                 <ManageRightsModal
                     user={rightsUser}
                     isOpen={isRightsModalOpen}

@@ -146,7 +146,6 @@ export default function HumanResources({ onNavigate, currentUser }) {
     const role = loggedInUser.role?.toLowerCase();
     const isSuperadmin = role === 'superadmin';
     const isAdmin = role === 'admin';
-    const canAccessJobHistory = isSuperadmin;
 
     const [activeSection, setActiveSection] = useState('departments');
     const isEmployeeSection = activeSection === 'employees';
@@ -189,6 +188,14 @@ export default function HumanResources({ onNavigate, currentUser }) {
 
     const isRegularUser = role === 'user';
     const rawRights = loggedInUser?.rights || {};
+    const jobHistoryRights = rawRights?.jobHistory || rawRights?.job_history || {};
+    const canViewJobHistory = Boolean(
+        isSuperadmin ||
+        isAdmin ||
+        jobHistoryRights.view ||
+        rawRights?.['View Job History']
+    );
+    const canAccessJobHistory = canViewJobHistory;
     const sectionRights = rawRights?.[sectionConfig.key] || rawRights?.hr || {};
     const singularLabel = sectionConfig.singular || 'Record';
     const pluralLabel = sectionConfig.plural || (singularLabel + 's');

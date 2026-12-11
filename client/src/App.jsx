@@ -135,11 +135,32 @@ function parseAuthCallbackParams() {
 }
 
 export default function App() {
-    const [currentView, setCurrentView] = useState('landing');
-    const [currentUser, setCurrentUser] = useState({
-        full_name: 'Jose Marie',
-        email: 'superadmin@hope.com',
-        role: 'Superadmin',
+    const [currentView, setCurrentView] = useState(() => {
+        try {
+            const parsed = parseAuthCallbackParams();
+            if (parsed.hasAuthCallback) {
+                return parsed.isRecoveryCallback ? 'reset-password' : 'login';
+            }
+            const savedUser = JSON.parse(localStorage.getItem('hope_user') || 'null');
+            const savedView = localStorage.getItem('hope_view') || localStorage.getItem('hope_active_view');
+            if (savedUser && (savedUser.email || savedUser.id) && savedView && savedView !== 'login' && savedView !== 'register' && savedView !== 'forgot-password' && savedView !== 'reset-password') {
+                return savedView;
+            }
+        } catch (_) {}
+        return 'landing';
+    });
+    const [currentUser, setCurrentUser] = useState(() => {
+        try {
+            const savedUser = JSON.parse(localStorage.getItem('hope_user') || 'null');
+            if (savedUser && typeof savedUser === 'object' && (savedUser.email || savedUser.id)) {
+                return savedUser;
+            }
+        } catch (_) {}
+        return {
+            full_name: 'Jose Marie',
+            email: 'superadmin@hope.com',
+            role: 'Superadmin',
+        };
     });
     const [resetPayload, setResetPayload] = useState({
         access_token: '',
@@ -163,9 +184,17 @@ export default function App() {
                     (activeUserObj.id && u.id === activeUserObj.id) ||
                     ((u.email || '').trim().toLowerCase() === activeUserObj.email.trim().toLowerCase())
             );
-            if (matched && matched.rights) {
+            if (matched) {
                 setCurrentUser((prev) => {
-                    const updated = { ...prev, rights: matched.rights, role: matched.role || prev.role };
+                    const nextRights = matched.rights || prev.rights || {};
+                    const nextFullName = matched.full_name || [matched.first_name, matched.last_name].filter(Boolean).join(' ') || prev.full_name;
+                    const updated = {
+                        ...prev,
+                        id: matched.id ?? prev.id,
+                        full_name: nextFullName,
+                        role: matched.role || prev.role,
+                        rights: nextRights,
+                    };
                     try {
                         localStorage.setItem('hope_user', JSON.stringify(updated));
                     } catch (_) {}
@@ -177,11 +206,39 @@ export default function App() {
         }
     };
 
+    useEffect(() => {
+        try {
+            if (currentView) {
+                localStorage.setItem('hope_view', currentView);
+            }
+        } catch (_) {}
+    }, [currentView]);
+
+    useEffect(() => {
+        const parsed = parseAuthCallbackParams();
+        if (!parsed.hasAuthCallback && currentUser?.email && currentView !== 'login' && currentView !== 'landing') {
+            refreshUserRights(currentUser);
+        }
+        const onFocus = () => {
+            const pNow = parseAuthCallbackParams();
+            if (!pNow.hasAuthCallback && currentUser?.email && currentView !== 'login' && currentView !== 'landing') {
+                refreshUserRights(currentUser);
+            }
+        };
+        window.addEventListener('focus', onFocus);
+        return () => window.removeEventListener('focus', onFocus);
+    }, [currentUser?.email, currentUser?.id, currentView]);
+
     const handleNavigate = (view, payload) => {
         if (view === 'product-price-history' && payload) {
             setSelectedPriceHistoryProduct(payload);
         }
         setCurrentView(view);
+        try {
+            if (view) {
+                localStorage.setItem('hope_view', view);
+            }
+        } catch (_) {}
         if (currentUser?.email) {
             refreshUserRights(currentUser);
         }

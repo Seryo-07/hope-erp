@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-export function EditUserModal({ user, isOpen, onClose, onUserUpdated }) {
+export function EditUserModal({ user, isOpen, onClose, onUserUpdated, currentUserRole = 'Admin' }) {
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
@@ -11,7 +11,7 @@ export function EditUserModal({ user, isOpen, onClose, onUserUpdated }) {
 
     useEffect(() => {
         if (user) {
-            const names = (user.full_name || '').trim().split(' ');
+            const names = (user.full_name || '').trim().split(/\s+/);
             setFirstName(names[0] || '');
             setLastName(names.slice(1).join(' ') || '');
             setEmail(user.email || '');
@@ -157,7 +157,7 @@ export function EditUserModal({ user, isOpen, onClose, onUserUpdated }) {
                             >
                                 <option value="User">User</option>
                                 <option value="Admin">Admin</option>
-                                <option value="Superadmin">Superadmin</option>
+                                {String(currentUserRole || '').toLowerCase() === 'superadmin' && (<option value="Superadmin">Superadmin</option>)}
                             </select>
                         </div>
                         <div>

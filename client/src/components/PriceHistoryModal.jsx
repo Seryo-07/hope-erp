@@ -9,6 +9,7 @@ export function PriceHistoryModal({
                                       canCreate = true,
                                       canEdit = true,
                                       canDelete = true,
+                                      showStatusAndStamp = true,
                                       onUpdateProductPrice
                                   }) {
     const [activeTab, setActiveTab] = useState('Active');
@@ -297,8 +298,8 @@ export function PriceHistoryModal({
                         <tr style={theadRowStyle}>
                             <th style={thStyle}>EFFECTIVE DATE</th>
                             <th style={thStyle}>UNIT PRICE</th>
-                            <th style={thStyle}>STATUS</th>
-                            <th style={thStyle}>STAMP</th>
+                            {showStatusAndStamp && <th style={thStyle}>STATUS</th>}
+                            {showStatusAndStamp && <th style={thStyle}>STAMP</th>}
                             {(allowEditPrice || allowDeletePrice) && (
                                 <th style={thStyle}>ACTIONS</th>
                             )}
@@ -315,24 +316,28 @@ export function PriceHistoryModal({
                                     <td style={{ ...tdStyle, color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap' }}>
                                         {formatPeso(entry.unit_price)}
                                     </td>
-                                    <td style={tdStyle}>
-                                        <span
-                                            style={{
-                                                background: isInactive ? '#FEE2E2' : '#DCFCE7',
-                                                color: isInactive ? '#B91C1C' : '#15803D',
-                                                padding: '3px 10px',
-                                                borderRadius: '999px',
-                                                fontSize: '0.72rem',
-                                                fontWeight: 700,
-                                                display: 'inline-block'
-                                            }}
-                                        >
-                                            {entry.status}
-                                        </span>
-                                    </td>
-                                    <td style={{ ...tdStyle, color: '#475569', fontSize: '0.75rem', lineHeight: 1.4 }}>
-                                        {entry.stamp}
-                                    </td>
+                                    {showStatusAndStamp && (
+                                        <td style={tdStyle}>
+                                            <span
+                                                style={{
+                                                    background: isInactive ? '#FEE2E2' : '#DCFCE7',
+                                                    color: isInactive ? '#B91C1C' : '#15803D',
+                                                    padding: '3px 10px',
+                                                    borderRadius: '999px',
+                                                    fontSize: '0.72rem',
+                                                    fontWeight: 700,
+                                                    display: 'inline-block'
+                                                }}
+                                            >
+                                                {entry.status}
+                                            </span>
+                                        </td>
+                                    )}
+                                    {showStatusAndStamp && (
+                                        <td style={{ ...tdStyle, color: '#475569', fontSize: '0.75rem', lineHeight: 1.4 }}>
+                                            {entry.stamp}
+                                        </td>
+                                    )}
                                     {(allowEditPrice || allowDeletePrice) && (
                                         <td style={tdStyle}>
                                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>

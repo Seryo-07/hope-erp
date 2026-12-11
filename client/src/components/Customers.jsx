@@ -153,7 +153,15 @@ export default function Customers({ onNavigate, currentUser }) {
         rawRights['Delete Customer'] ??
         rawRights.customers?.delete
     );
-    const canView = isSuperadmin || isAdmin || customerRights.view !== false;
+    const hasAnyCustomerRight =
+        Boolean(rawRights['Add Customer']) ||
+        Boolean(rawRights['Edit Customer']) ||
+        Boolean(rawRights['Delete Customer']) ||
+        Boolean(customerRights.view === true) ||
+        Boolean(customerRights.create) ||
+        Boolean(customerRights.edit) ||
+        Boolean(customerRights.delete);
+    const canView = isSuperadmin || isAdmin || customerRights.view === true || hasAnyCustomerRight;
     const canCreate = isSuperadmin || isAdmin || hasCreateRight;
     const canEdit = isSuperadmin || isAdmin || isRegularUser || hasEditRight;
     const canDelete = isSuperadmin || isAdmin || hasDeleteRight;
@@ -665,10 +673,26 @@ export default function Customers({ onNavigate, currentUser }) {
                 <div style={{ padding: '32px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
                     {!canView ? (
                         <div style={{ background: '#FFFFFF', border: '1px solid #FECACA', borderRadius: '12px', padding: '40px', textAlign: 'center' }}>
-                            <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>Access Restricted</h3>
-                            <p style={{ color: '#64748B', fontSize: '0.9rem', margin: 0 }}>
-                                You do not have permission to view Customer Management. Please contact an Admin to request access.
+                            <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>Access Denied</h3>
+                            <p style={{ color: '#64748B', fontSize: '0.9rem', margin: '0 0 18px 0' }}>
+                                You do not have permission to view Customer Management.
                             </p>
+                            <button
+                                type="button"
+                                onClick={() => onNavigate?.('dashboard')}
+                                style={{
+                                    background: '#312E81',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    padding: '10px 18px',
+                                    borderRadius: '8px',
+                                    fontFamily: 'inherit',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Back to Dashboard
+                            </button>
                         </div>
                     ) : (
                         <>
@@ -861,9 +885,9 @@ export default function Customers({ onNavigate, currentUser }) {
                                                         {cust.pay_terms}
                                                     </td>
                                                     {!isRegularUser && (
-                                                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                                                            {cust.status}
-                                                    </td>
+                                                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap', fontWeight: 600, color: isInactive ? '#64748B' : '#15803D' }}>
+                                                            {cust.status || 'Active'}
+                                                        </td>
                                                     )}
                                                     {!isRegularUser && (
                                                         <td style={{ padding: '16px 20px', color: '#64748B', fontSize: '0.75rem', maxWidth: '190px', lineHeight: 1.4 }}>

@@ -295,6 +295,50 @@ router.patch('/users/:id/block', async (req, res) => {
     }
 });
 
+// Create New User (Admin / Superadmin User Management)
+router.post('/users', async (req, res) => {
+    const { first_name, last_name, email, role, status } = req.body || {};
+    const cleanFirst = String(first_name || '').trim();
+    const cleanLast = String(last_name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const fullName = [cleanFirst, cleanLast].filter(Boolean).join(' ').trim() || (cleanEmail ? cleanEmail.split('@')[0] : 'User');
+    const nextRole = String(role || 'User').trim() || 'User';
+    const nextStatus = String(status || 'Active').trim() || 'Active';
+
+    if (!cleanEmail) {
+        return res.status(400).json({ error: 'Email is required' });
+    }
+
+    try {
+        const newId = crypto.randomUUID();
+        const { data, error } = await supabase
+            .from('app_user')
+            .insert([
+                {
+                    id: newId,
+                    email: cleanEmail,
+                    full_name: fullName,
+                    role: nextRole,
+                    status: nextStatus,
+                    rights: {},
+                },
+            ])
+            .select()
+            .single();
+
+        if (error) {
+            return res.status(400).json({ error: error.message });
+        }
+
+        return res.status(201).json({
+            message: 'User created successfully',
+            user: data,
+        });
+    } catch (err) {
+        return res.status(500).json({ error: 'Server error creating user' });
+    }
+});
+
 // Update Full User Details (First Name, Last Name, Email, Role, Status)
 router.put('/users/:id', async (req, res) => {
     const { id } = req.params;
@@ -329,20 +373,71 @@ router.put('/users/:id', async (req, res) => {
 router.put('/users/:id/rights', async (req, res) => {
     const { id } = req.params;
     const { rights } = req.body;
+    const normalizedRights = rights && typeof rights === 'object' ? rights : {};
 
     try {
         const { data, error } = await supabase
             .from('app_user')
-            .update({ rights: rights || {} })
+            .update({ rights: normalizedRights })
             .eq('id', id)
             .select();
 
         if (error) return res.status(400).json({ error: error.message });
 
+        const { data: modulesList, error: modErr } = await supabase
+            .from('module')
+            .select('id, name');
+
+        if (!modErr && Array.isArray(modulesList) && modulesList.length > 0) {
+            const norm = (s) => String(s || '').trim().toLowerCase();
+            const activeRights = Object.entries(normalizedRights)
+                .filter(([, val]) => Boolean(val))
+                .map(([key]) => norm(key));
+
+            const permRows = modulesList.map((mod) => {
+                const modKey = norm(mod.name).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+                const matched = activeRights.filter((rightName) => {
+                    if (modKey.includes('customer') && rightName.includes('customer')) return true;
+                    if (modKey.includes('product') && (rightName.includes('product') || rightName.includes('price'))) return true;
+                    if (modKey.includes('department') && rightName.includes('department')) return true;
+                    if (modKey.includes('job_history') && rightName.includes('job history')) return true;
+                    if (modKey.includes('job') && !modKey.includes('history') && rightName.includes('job') && !rightName.includes('history')) return true;
+                    if (modKey.includes('employee') && !modKey.includes('history') && rightName.includes('employee') && !rightName.includes('history')) return true;
+                    if ((modKey === 'hr' || modKey === 'human_resources') && (rightName.includes('job') || rightName.includes('department') || rightName.includes('employee'))) return true;
+                    if (modKey.includes('sale') && rightName.includes('sale')) return true;
+                    if (modKey.includes('report') && ['top customers', 'product master list', 'top products', 'active employees', 'all employees', 'employee job history', 'top sales'].includes(rightName)) return true;
+                    return false;
+                });
+
+                const canView = matched.length > 0;
+                const canSearch = matched.length > 0;
+                const canCreate = matched.some((r) => r.startsWith('add ') || r.includes('create'));
+                const canEdit = matched.some((r) => r.startsWith('edit ') || r.includes('update'));
+                const canDelete = matched.some((r) => r.startsWith('delete ') || r.includes('remove'));
+
+                return {
+                    user_id: id,
+                    module_id: mod.id,
+                    can_view: canView,
+                    can_search: canSearch,
+                    can_create: canCreate,
+                    can_edit: canEdit,
+                    can_delete: canDelete,
+                    status: canView || canSearch || canCreate || canEdit || canDelete ? 'active' : 'revoked',
+                };
+            });
+
+            if (permRows.length > 0) {
+                await supabase
+                    .from('user_permission')
+                    .upsert(permRows, { onConflict: 'user_id,module_id' });
+            }
+        }
+
         return res.status(200).json({
             message: 'User rights updated successfully',
             user: data?.[0] || null,
-            rights: data?.[0]?.rights ?? (rights || {})
+            rights: data?.[0]?.rights ?? normalizedRights
         });
     } catch (err) {
         return res.status(500).json({ error: 'Server error updating user rights' });

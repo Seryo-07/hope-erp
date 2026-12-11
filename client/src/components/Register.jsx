@@ -63,7 +63,8 @@ const EyeIcon = ({ visible }) => (
 );
 
 export function Register({ onNavigate, onRegister }) {
-    const [fullName, setFullName] = useState('');
+    const [firstName, setFirstName] = useState('');
+    const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -77,8 +78,15 @@ export function Register({ onNavigate, onRegister }) {
         setErrorMessage('');
         setSubmittedMessage('');
 
-        const trimmedName = fullName.trim();
+        const trimmedFirstName = firstName.trim();
+        const trimmedLastName = lastName.trim();
+        const trimmedName = [trimmedFirstName, trimmedLastName].filter(Boolean).join(' ').trim();
         const trimmedEmail = email.trim();
+
+        if (!trimmedFirstName || !trimmedLastName) {
+            setErrorMessage('First name and last name are required.');
+            return;
+        }
 
         if (!trimmedEmail || !password) {
             setErrorMessage('Email and password are required.');
@@ -100,13 +108,13 @@ export function Register({ onNavigate, onRegister }) {
                     email: trimmedEmail,
                     password,
                 });
+                const regResult = typeof arguments !== "undefined" ? null : null;
                 const registeredUser = {
-                ...(data?.user && typeof data.user === 'object' ? data.user : {}),
-                full_name: data?.user?.full_name || trimmedName || trimmedEmail.split('@')[0],
-                name: data?.user?.name || data?.user?.full_name || trimmedName || trimmedEmail.split('@')[0],
-                email: data?.user?.email || trimmedEmail,
-                role: data?.user?.role || 'User',
-            };
+                    full_name: trimmedName || trimmedEmail.split('@')[0],
+                    name: trimmedName || trimmedEmail.split('@')[0],
+                    email: trimmedEmail,
+                    role: 'User',
+                };
             try {
                 localStorage.setItem('hope_user', JSON.stringify(registeredUser));
             } catch {
@@ -250,42 +258,89 @@ export function Register({ onNavigate, onRegister }) {
                 </div>
 
                 <form onSubmit={handleSubmit} style={{ width: '100%', display: 'block' }}>
-                    <div style={{ width: '100%', marginBottom: '16px' }}>
-                        <label
-                            htmlFor="register-fullname"
-                            style={{
-                                display: 'block',
-                                fontSize: '0.84rem',
-                                fontWeight: 600,
-                                color: '#334155',
-                                marginBottom: '7px',
-                            }}
-                        >
-                            Full Name
-                        </label>
-                        <input
-                            id="register-fullname"
-                            type="text"
-                            value={fullName}
-                            onChange={(e) => {
-                                setFullName(e.target.value);
-                                if (errorMessage) setErrorMessage('');
-                            }}
-                            placeholder="Enter your full name"
-                            required
-                            style={{
-                                width: '100%',
-                                height: '44px',
-                                padding: '0 14px',
-                                borderRadius: '8px',
-                                border: '1px solid #CBD5E1',
-                                fontSize: '0.9rem',
-                                color: '#0F172A',
-                                background: '#FFFFFF',
-                                boxSizing: 'border-box',
-                                outline: 'none',
-                            }}
-                        />
+                    <div
+                        style={{
+                            width: '100%',
+                            marginBottom: '16px',
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 1fr',
+                            gap: '12px',
+                        }}
+                    >
+                        <div style={{ width: '100%' }}>
+                            <label
+                                htmlFor="register-firstname"
+                                style={{
+                                    display: 'block',
+                                    fontSize: '0.84rem',
+                                    fontWeight: 600,
+                                    color: '#334155',
+                                    marginBottom: '7px',
+                                }}
+                            >
+                                First Name
+                            </label>
+                            <input
+                                id="register-firstname"
+                                type="text"
+                                value={firstName}
+                                onChange={(e) => {
+                                    setFirstName(e.target.value);
+                                    if (errorMessage) setErrorMessage('');
+                                }}
+                                placeholder="Enter your first name"
+                                required
+                                style={{
+                                    width: '100%',
+                                    height: '44px',
+                                    padding: '0 14px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #CBD5E1',
+                                    fontSize: '0.9rem',
+                                    color: '#0F172A',
+                                    background: '#FFFFFF',
+                                    boxSizing: 'border-box',
+                                    outline: 'none',
+                                }}
+                            />
+                        </div>
+                        <div style={{ width: '100%' }}>
+                            <label
+                                htmlFor="register-lastname"
+                                style={{
+                                    display: 'block',
+                                    fontSize: '0.84rem',
+                                    fontWeight: 600,
+                                    color: '#334155',
+                                    marginBottom: '7px',
+                                }}
+                            >
+                                Last Name
+                            </label>
+                            <input
+                                id="register-lastname"
+                                type="text"
+                                value={lastName}
+                                onChange={(e) => {
+                                    setLastName(e.target.value);
+                                    if (errorMessage) setErrorMessage('');
+                                }}
+                                placeholder="Enter your last name"
+                                required
+                                style={{
+                                    width: '100%',
+                                    height: '44px',
+                                    padding: '0 14px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #CBD5E1',
+                                    fontSize: '0.9rem',
+                                    color: '#0F172A',
+                                    background: '#FFFFFF',
+                                    boxSizing: 'border-box',
+                                    outline: 'none',
+                                }}
+                            />
+                        </div>
                     </div>
 
                     <div style={{ width: '100%', marginBottom: '16px' }}>
@@ -413,29 +468,56 @@ export function Register({ onNavigate, onRegister }) {
                         >
                             Confirm Password
                         </label>
-                        <input
-                            id="register-confirm-password"
-                            type="password"
-                            value={confirmPassword}
-                            onChange={(e) => {
-                                setConfirmPassword(e.target.value);
-                                if (errorMessage) setErrorMessage('');
-                            }}
-                            placeholder="Re-enter password"
-                            required
+                        <div
                             style={{
+                                position: 'relative',
                                 width: '100%',
-                                height: '44px',
-                                padding: '0 14px',
-                                borderRadius: '8px',
-                                border: '1px solid #CBD5E1',
-                                fontSize: '0.9rem',
-                                color: '#0F172A',
-                                background: '#FFFFFF',
-                                boxSizing: 'border-box',
-                                outline: 'none',
+                                display: 'flex',
+                                alignItems: 'center',
                             }}
-                        />
+                        >
+                            <input
+                                id="register-confirm-password"
+                                type={showPassword ? 'text' : 'password'}
+                                value={confirmPassword}
+                                onChange={(e) => {
+                                    setConfirmPassword(e.target.value);
+                                    if (errorMessage) setErrorMessage('');
+                                }}
+                                placeholder="Re-enter password"
+                                required
+                                style={{
+                                    width: '100%',
+                                    height: '44px',
+                                    padding: '0 42px 0 14px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #CBD5E1',
+                                    fontSize: '0.9rem',
+                                    color: '#0F172A',
+                                    background: '#FFFFFF',
+                                    boxSizing: 'border-box',
+                                    outline: 'none',
+                                }}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword((prev) => !prev)}
+                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                style={{
+                                    position: 'absolute',
+                                    right: '12px',
+                                    background: 'none',
+                                    border: 'none',
+                                    padding: '4px',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}
+                            >
+                                <EyeIcon visible={showPassword} />
+                            </button>
+                        </div>
                     </div>
 
                     {errorMessage && (
