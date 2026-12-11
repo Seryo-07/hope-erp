@@ -5,44 +5,90 @@ const checkPermission = require('../middleware/checkPermission');
 
 const MODULE_NAME = 'Job History';
 
-const resolveUserRole = async (req) => {
+const parseRightsHeader = (rawHeader) => {
+    if (!rawHeader) return {};
+    if (typeof rawHeader === 'object') return rawHeader;
+    try {
+        const parsed = JSON.parse(String(rawHeader));
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_) {
+        return {};
+    }
+};
+
+const hasAnyJobHistoryRight = (rights) => {
+    if (!rights || typeof rights !== 'object') return false;
+    const jhObj = rights.jobHistory || rights.job_history || {};
+    return Boolean(
+        rights['View Job History'] ||
+        rights['Add Job History'] ||
+        rights['Edit Job History'] ||
+        rights['Delete Job History'] ||
+        rights['Employee Job History'] ||
+        jhObj.view ||
+        jhObj.create ||
+        jhObj.add ||
+        jhObj.edit ||
+        jhObj.delete
+    );
+};
+
+const resolveUserContext = async (req) => {
     const headerRole = String(
         req.headers['x-user-role'] || req.headers['x-role'] || req.user?.role || ''
     )
         .trim()
         .toLowerCase();
 
-    if (headerRole === 'superadmin') {
-        return 'superadmin';
-    }
+    const headerEmail = String(
+        req.headers['x-user-email'] || req.user?.email || ''
+    )
+        .trim()
+        .toLowerCase();
 
-    const userId = String(req.headers['x-user-id'] || '').trim();
+    const userId = String(req.headers['x-user-id'] || req.user?.id || '').trim();
+    let role = headerRole;
+    let rights = parseRightsHeader(req.headers['x-user-rights'] || req.user?.rights);
+
     if (userId) {
         const { data, error } = await supabase
             .from('app_user')
-            .select('role')
+            .select('role, rights')
             .eq('id', userId)
             .maybeSingle();
 
-        if (!error && data?.role) {
-            return String(data.role).trim().toLowerCase();
+        if (!error && data) {
+            if (data.role) role = String(data.role).trim().toLowerCase();
+            if (data.rights && typeof data.rights === 'object') rights = data.rights;
+        }
+    } else if (headerEmail) {
+        const { data, error } = await supabase
+            .from('app_user')
+            .select('role, rights')
+            .ilike('email', headerEmail)
+            .maybeSingle();
+
+        if (!error && data) {
+            if (data.role) role = String(data.role).trim().toLowerCase();
+            if (data.rights && typeof data.rights === 'object') rights = data.rights;
         }
     }
 
-    return headerRole;
+    return { role, rights };
 };
 
 const guardJobHistoryRole = async (req, res, next) => {
     try {
-        const role = await resolveUserRole(req);
+        const { role, rights } = await resolveUserContext(req);
         req.resolvedRole = role;
+        req.resolvedRights = rights;
 
-        if (role === 'superadmin') {
+        if (role === 'superadmin' || role === 'admin' || hasAnyJobHistoryRight(rights)) {
             return next();
         }
 
         return res.status(403).json({
-            error: 'Forbidden: Only Superadmin can view or manage job history.',
+            error: 'Forbidden: You do not have permission to view or manage job history.',
         });
     } catch (err) {
         return res.status(500).json({

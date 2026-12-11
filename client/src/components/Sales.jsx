@@ -199,9 +199,18 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
         salesRawRights['Delete Sale Detail'] ??
         hasDeleteSaleRight
     );
-    const canAddSale = true;
-    const canSeeDetails = true;
-    const canEditSale = true;
+    const canView = Boolean(
+        isSuperadmin ||
+        isAdmin ||
+        salesSectionRights.view === true ||
+        hasAddSaleRight ||
+        hasEditSaleRight ||
+        hasDeleteSaleRight ||
+        hasDeleteSaleDetailRight
+    );
+    const canAddSale = Boolean(isSuperadmin || isAdmin || hasAddSaleRight);
+    const canSeeDetails = Boolean(canView);
+    const canEditSale = Boolean(isSuperadmin || isAdmin || hasEditSaleRight);
     const canDeleteSale = Boolean(isSuperadmin || isAdmin || hasDeleteSaleRight);
     const canSoftDeleteSale = Boolean(isSuperadmin || isAdmin || hasDeleteSaleRight || hasDeleteSaleDetailRight);
 
@@ -249,6 +258,10 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
     };
 
     const loadSalesData = async () => {
+        if (!canView) {
+            setLoading(false);
+            return;
+        }
         setLoading(true);
         setErrorBanner('');
         try {
@@ -1022,7 +1035,42 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                 </header>
 
                 <div style={{ padding: '28px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
-                    {errorBanner && (
+                    {!canView ? (
+                        <div
+                            style={{
+                                background: '#FFFFFF',
+                                border: '1px solid #FECACA',
+                                borderRadius: '12px',
+                                padding: '40px',
+                                textAlign: 'center',
+                            }}
+                        >
+                            <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>
+                                Access Denied
+                            </h3>
+                            <p style={{ color: '#64748B', margin: '0 0 18px 0', fontSize: '0.9rem' }}>
+                                You do not have permission to view Sales Management.
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => onNavigate?.('dashboard')}
+                                style={{
+                                    background: '#312E81',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    padding: '10px 18px',
+                                    borderRadius: '8px',
+                                    fontFamily: 'inherit',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Back to Dashboard
+                            </button>
+                        </div>
+                    ) : (
+                        <>
+{errorBanner && (
                         <div
                             style={{
                                 background: '#FEE2E2',
@@ -1330,6 +1378,8 @@ export default function Sales({ onNavigate, currentUser, onLogout }) {
                             </tbody>
                         </table>
                     </div>
+                        </>
+                    )}
                 </div>
             </main>
 

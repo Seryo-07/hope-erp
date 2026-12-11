@@ -112,10 +112,13 @@ export default function Products({ onNavigate, currentUser }) {
         Boolean(productRights.edit) ||
         Boolean(productRights.delete);
 
-    const canView = isSuperadmin || isAdmin || productRights.view !== false || hasAnyProductRight;
+    const canView = isSuperadmin || isAdmin || productRights.view === true || hasAnyProductRight;
     const canCreate = isSuperadmin || isAdmin || Boolean(userRights['Add Product'] ?? productRights.create);
     const canEdit = isSuperadmin || isAdmin || Boolean(userRights['Edit Product'] ?? productRights.edit);
     const canDelete = isSuperadmin || isAdmin || Boolean(userRights['Delete Product'] ?? productRights.delete);
+    const canPriceCreate =
+        Boolean(userRights['Add Price']) ||
+        Boolean(productRights.create);
     const canPriceEdit =
         isSuperadmin ||
         isAdmin ||
@@ -741,10 +744,26 @@ export default function Products({ onNavigate, currentUser }) {
                 <div style={{ padding: '32px 40px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
                     {!canView ? (
                         <div style={{ background: '#FFFFFF', border: '1px solid #FECACA', borderRadius: '12px', padding: '40px', textAlign: 'center' }}>
-                            <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>Access Restricted</h3>
-                            <p style={{ color: '#64748B', fontSize: '0.9rem', margin: 0 }}>
-                                You do not have permission to view Product Management. Please contact an Admin to request access.
+                            <h3 style={{ color: '#991B1B', margin: '0 0 8px 0', fontWeight: 800 }}>Access Denied</h3>
+                            <p style={{ color: '#64748B', fontSize: '0.9rem', margin: '0 0 18px 0' }}>
+                                You do not have permission to view Product Management.
                             </p>
+                            <button
+                                type="button"
+                                onClick={() => onNavigate?.('dashboard')}
+                                style={{
+                                    background: '#312E81',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    padding: '10px 18px',
+                                    borderRadius: '8px',
+                                    fontFamily: 'inherit',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Back to Dashboard
+                            </button>
                         </div>
                     ) : (
                         <>
@@ -1012,9 +1031,10 @@ export default function Products({ onNavigate, currentUser }) {
                 product={priceHistoryTarget}
                 userId={activeUserId}
                 currentUserName={(loggedInUser.full_name || loggedInUser.name || loggedInUser.email || (isAdmin ? 'Maria Clara' : (isSuperadmin ? 'Jose Marie' : 'User')))}
-                canCreate={canCreate}
+                canCreate={canPriceCreate}
                 canEdit={canPriceEdit}
                 canDelete={canPriceDelete}
+                showStatusAndStamp={Boolean(isAdmin || isSuperadmin)}
                 onUpdateProductPrice={handleUpdateProductPriceFromHistory}
             />
 

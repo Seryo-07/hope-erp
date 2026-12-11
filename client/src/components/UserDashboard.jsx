@@ -129,19 +129,36 @@ export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats: 
     const activeUser = useMemo(() => {
         const stored = getStoredUser() || {};
         const provided = user || currentUser || {};
+        const rawFirst = String(
+            provided.first_name || provided.firstName || stored.first_name || stored.firstName || ''
+        ).trim();
+        const rawLast = String(
+            provided.last_name || provided.lastName || stored.last_name || stored.lastName || ''
+        ).trim();
+        const combinedFirstLast = [rawFirst, rawLast].filter(Boolean).join(' ').trim();
         const resolvedName =
-            String(extractFullName(provided) || extractFullName(stored) || '').trim() || 'Jade Jenner';
+            combinedFirstLast ||
+            String(extractFullName(provided) || extractFullName(stored) || '').trim() ||
+            'Jade Jenner';
+
+        const nameParts = resolvedName.split(/\s+/).filter(Boolean);
+        const resolvedFirst = rawFirst || nameParts[0] || resolvedName;
+        const resolvedLast = rawLast || (nameParts.length > 1 ? nameParts.slice(1).join(' ') : '');
+        const profileDisplayName = [resolvedFirst, resolvedLast].filter(Boolean).join(' ').trim() || resolvedName;
 
         return {
             id: provided.id || provided.user_id || stored.id || stored.user_id || FALLBACK_APP_USER_ID,
+            first_name: resolvedFirst,
+            last_name: resolvedLast,
             full_name: resolvedName,
+            profile_name: profileDisplayName,
             email: provided.email || stored.email || 'user@hope.com',
             role: provided.role || stored.role || 'User',
         };
     }, [user, currentUser]);
     const isRegularUser = (activeUser.role || 'User').toLowerCase() === 'user';
 
-    const firstName = getFirstName(activeUser.full_name);
+    const firstName = activeUser.first_name || getFirstName(activeUser.full_name);
 
     const getInitials = (name) => {
         const parts = String(name || 'JJ').trim().split(' ').filter(Boolean);
@@ -388,7 +405,7 @@ export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats: 
                                 textOverflow: 'ellipsis',
                             }}
                         >
-                            {activeUser.full_name}
+                            {activeUser.profile_name || activeUser.full_name}
                         </div>
                         <span
                             style={{
@@ -469,7 +486,7 @@ export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats: 
                                 lineHeight: 1.2,
                             }}
                         >
-                            Welcome back, {activeUser.full_name}
+                            Welcome back, {firstName}
                         </h1>
                         <p style={{ color: '#64748B', fontSize: '0.84rem', margin: 0 }}>
                             You can access the modules and actions assigned to your account. Contact an Admin if you need additional permissions.
