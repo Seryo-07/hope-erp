@@ -277,10 +277,36 @@ export default function Reports({ onNavigate, currentUser }) {
   const canViewReport = useCallback(
     (reportKey) => {
       if (isSuperadmin) return true;
-      if (isAdmin) return reportKey !== 'Balance View' && reportKey !== 'Employee Job History';
-      return reportKey === 'Top Products' || reportKey === 'Top Sales';
+
+      if (isAdmin) {
+        return reportKey !== 'Balance View' &&
+          reportKey !== 'Employee Job History';
+      }
+
+      const rawRights = loggedInUser?.rights || {};
+      const reportsObj = rawRights.reports || {};
+
+      const hasFlatRight = Boolean(
+        rawRights[reportKey] || reportsObj[reportKey]
+      );
+
+      const hasDbRight = Array.isArray(dbPermissions) &&
+        dbPermissions.some((p) => {
+          if (typeof p === 'string') return p === reportKey;
+
+          const name =
+            p?.permission_name ||
+            p?.name ||
+            p?.key ||
+            p?.label ||
+            '';
+
+          return name === reportKey;
+        });
+
+      return hasFlatRight || hasDbRight;
     },
-    [isSuperadmin, isAdmin]
+    [isSuperadmin, isAdmin, loggedInUser?.rights, dbPermissions]
   );
 
   const allowedTabs = useMemo(

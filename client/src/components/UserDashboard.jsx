@@ -84,6 +84,21 @@ const getStoredUser = () => {
                 return parsed;
             }
         }
+        const sessionRaw = localStorage.getItem('hope_session');
+        if (sessionRaw) {
+            const parsedSession = JSON.parse(sessionRaw);
+            const sessUser = parsedSession?.user || parsedSession?.session?.user;
+            if (sessUser && typeof sessUser === 'object') {
+                return {
+                    ...sessUser,
+                    full_name:
+                        sessUser.full_name ||
+                        sessUser.user_metadata?.full_name ||
+                        sessUser.user_metadata?.name ||
+                        '',
+                };
+            }
+        }
     } catch {
         // Ignore storage read error
     }
@@ -301,7 +316,6 @@ export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats: 
                             <span>Products</span>
                         </button>
 
-                        {!isRegularUser && (
                             <button type="button" onClick={() => onNavigate?.('hr')} style={navItemStyle}>
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                     <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
@@ -309,7 +323,6 @@ export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats: 
                                 </svg>
                                 <span>Human Resources</span>
                             </button>
-                        )}
 
                         <button type="button" onClick={() => onNavigate?.('sales')} style={navItemStyle}>
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
@@ -456,7 +469,7 @@ export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats: 
                                 lineHeight: 1.2,
                             }}
                         >
-                            Welcome back, {firstName}
+                            Welcome back, {activeUser.full_name}
                         </h1>
                         <p style={{ color: '#64748B', fontSize: '0.84rem', margin: 0 }}>
                             You can access the modules and actions assigned to your account. Contact an Admin if you need additional permissions.
@@ -514,11 +527,9 @@ export function UserDashboard({ onNavigate, onLogout, user, currentUser, stats: 
                                 <span>Manage Products</span>
                             </button>
 
-                            {!isRegularUser && (
                                 <button type="button" onClick={() => onNavigate?.('hr')} style={quickActionButtonStyle}>
                                     <span>Human Resources</span>
                                 </button>
-                            )}
 
                             <button type="button" onClick={() => onNavigate?.('sales')} style={quickActionButtonStyle}>
                                 <span>Sales Management</span>

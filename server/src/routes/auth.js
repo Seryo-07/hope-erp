@@ -234,4 +234,28 @@ router.put('/users/:id', async (req, res) => {
     }
 });
 
+// Update User Rights (ManageRightsModal)
+router.put('/users/:id/rights', async (req, res) => {
+    const { id } = req.params;
+    const { rights } = req.body;
+
+    try {
+        const { data, error } = await supabase
+            .from('app_user')
+            .update({ rights: rights || {} })
+            .eq('id', id)
+            .select();
+
+        if (error) return res.status(400).json({ error: error.message });
+
+        return res.status(200).json({
+            message: 'User rights updated successfully',
+            user: data?.[0] || null,
+            rights: data?.[0]?.rights ?? (rights || {})
+        });
+    } catch (err) {
+        return res.status(500).json({ error: 'Server error updating user rights' });
+    }
+});
+
 module.exports = router;

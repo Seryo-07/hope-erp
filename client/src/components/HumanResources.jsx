@@ -187,15 +187,26 @@ export default function HumanResources({ onNavigate, currentUser }) {
         };
     }, [activeSection]);
 
-    const sectionRights =
-        loggedInUser.rights?.[sectionConfig.key] ||
-        loggedInUser.rights?.hr ||
-        {};
-
-    const canView = Boolean(isSuperadmin || isAdmin || sectionRights.view);
-    const canCreate = Boolean(isSuperadmin || isAdmin || sectionRights.create);
-    const canEdit = Boolean(isSuperadmin || isAdmin || sectionRights.edit);
-    const canDelete = Boolean(isSuperadmin || isAdmin || sectionRights.delete);
+    const isRegularUser = role === 'user';
+    const rawRights = loggedInUser?.rights || {};
+    const sectionRights = rawRights?.[sectionConfig.key] || rawRights?.hr || {};
+    const singularLabel = sectionConfig.singular || 'Record';
+    const pluralLabel = sectionConfig.plural || (singularLabel + 's');
+    const hasFlatPerm = (verb) => {
+        const keys = [
+            verb + ' ' + singularLabel,
+            verb + ' ' + pluralLabel,
+            verb + ' HR ' + singularLabel,
+            verb + ' HR ' + pluralLabel,
+            verb.toLowerCase() + '_' + singularLabel.toLowerCase(),
+            verb.toLowerCase() + '_' + pluralLabel.toLowerCase()
+        ];
+        return keys.some((k) => Boolean(rawRights?.[k] || sectionRights?.[k]));
+    };
+    const canCreate = Boolean(isSuperadmin || isAdmin || sectionRights.create || hasFlatPerm('Add'));
+    const canEdit = Boolean(isSuperadmin || isAdmin || sectionRights.edit || hasFlatPerm('Edit'));
+    const canDelete = Boolean(isSuperadmin || isAdmin || sectionRights.delete || hasFlatPerm('Delete'));
+    const canView = Boolean(isSuperadmin || isAdmin || sectionRights.view || hasFlatPerm('View') || canCreate || canEdit || canDelete);
 
     const [records, setRecords] = useState([]);
     const [activeTab, setActiveTab] = useState('Active');
@@ -441,9 +452,9 @@ export default function HumanResources({ onNavigate, currentUser }) {
 
     const avatarColors = getAvatarStyle();
     const hasActionsCol = canEdit || canDelete || isEmployeeSection;
-    const emptyColSpan = isEmployeeSection
-        ? hasActionsCol ? 9 : 8
-        : hasActionsCol ? 5 : 4;
+    const showAuditAndStatusCols = !isRegularUser;
+    const baseVisibleCols = isEmployeeSection ? (showAuditAndStatusCols ? 8 : 5) : (showAuditAndStatusCols ? 4 : 2);
+    const emptyColSpan = baseVisibleCols + (hasActionsCol ? 1 : 0);
 
     const isDeleteAction = confirmModal.actionType === 'delete';
     const targetRecord = confirmModal.record;
@@ -992,10 +1003,12 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                 <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Gender</th>
                                                 <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Birth Date</th>
                                                 <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Hire Date</th>
-                                                <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Sep Date</th>
+                                                {showAuditAndStatusCols && (<>
+<th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Sep Date</th>
                                                 <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Status</th>
                                                 <th style={{ padding: '12px 16px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>Stamp</th>
-                                            </>
+</>)} 
+</>
                                         ) : (
                                             <>
                                                 <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
@@ -1004,12 +1017,14 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                 <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
                                                     {sectionConfig.singular} Name
                                                 </th>
-                                                <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+                                                {showAuditAndStatusCols && (<>
+<th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
                                                     Status
                                                 </th>
                                                 <th style={{ padding: '12px 18px', fontWeight: 700, color: '#475569', fontSize: '0.74rem', textTransform: 'uppercase' }}>
                                                     Stamp
                                                 </th>
+</>)} 
                                             </>
                                         )}
                                         {hasActionsCol && (
@@ -1031,7 +1046,7 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                             <td colSpan={emptyColSpan} style={{ padding: '32px', textAlign: 'center', color: '#64748B' }}>
                                                 No {sectionConfig.plural.toLowerCase()} found.
                                             </td>
-                                        </tr>
+</tr>
                                     ) : (
                                         filteredRecords.map((item, idx) => {
                                             const isInactive = item.status?.toLowerCase() === 'inactive';
@@ -1091,7 +1106,8 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                             <td style={{ padding: '12px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
                                                                 {formatDateDisplay(item.hiredate)}
                                                             </td>
-                                                            <td style={{ padding: '12px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
+                                                            {showAuditAndStatusCols && (<>
+<td style={{ padding: '12px 16px', color: '#334155', whiteSpace: 'nowrap' }}>
                                                                 {formatDateDisplay(item.sepdate)}
                                                             </td>
                                                             <td style={{ padding: '12px 16px' }}>
@@ -1112,7 +1128,8 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                             <td style={{ padding: '12px 16px', color: '#64748B', fontSize: '0.78rem' }}>
                                                                 {item.stamp || '—'}
                                                             </td>
-                                                        </>
+</>)} 
+</>
                                                     ) : (
                                                         <>
                                                             <td style={{ padding: '13px 18px', fontWeight: 700, color: '#0F172A' }}>
@@ -1121,7 +1138,8 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                             <td style={{ padding: '13px 18px', color: '#334155', fontWeight: 500 }}>
                                                                 {nameVal}
                                                             </td>
-                                                            <td style={{ padding: '13px 18px' }}>
+                                                            {showAuditAndStatusCols && (<>
+<td style={{ padding: '13px 18px' }}>
                                                                 <span
                                                                     style={{
                                                                         display: 'inline-block',
@@ -1139,7 +1157,8 @@ export default function HumanResources({ onNavigate, currentUser }) {
                                                             <td style={{ padding: '13px 18px', color: '#64748B', fontSize: '0.78rem' }}>
                                                                 {item.stamp || '—'}
                                                             </td>
-                                                        </>
+</>)} 
+</>
                                                     )}
 
                                                     {hasActionsCol && (
