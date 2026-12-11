@@ -65,6 +65,40 @@ const getLatestActivePriceMap = async () => {
     return { latestPriceByProd, priceError: null };
 };
 
+const isRegularUserRole = (user) => String(user?.role || '').trim().toLowerCase() === 'user';
+
+const deactivateProductRelatedRecords = async (prodcode, stamp) => {
+    const tables = ['pricehist', 'salesdetail'];
+    for (const tbl of tables) {
+        const { error } = await supabase
+            .from(tbl)
+            .update({ is_deleted: true, stamp })
+            .eq('prodcode', prodcode)
+            .eq('is_deleted', false);
+
+        if (error) {
+            throw error;
+        }
+    }
+};
+
+const isRegularUserRole = (user) => String(user?.role || '').trim().toLowerCase() === 'user';
+
+const deactivateProductRelatedRecords = async (prodcode, stamp) => {
+    const tables = ['pricehist', 'salesdetail'];
+    for (const tbl of tables) {
+        const { error } = await supabase
+            .from(tbl)
+            .update({ is_deleted: true, stamp })
+            .eq('prodcode', prodcode)
+            .eq('is_deleted', false);
+
+        if (error) {
+            throw error;
+        }
+    }
+};
+
 const mapSupabaseStatusError = (err, fallbackMessage) => {
     const message = err?.message || fallbackMessage;
     const lower = message.toLowerCase();
