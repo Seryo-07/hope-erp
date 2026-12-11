@@ -68,7 +68,7 @@ The components work together to process user requests and manage business inform
 | Member | Name | Role |
 | :---: | :--- | :--- |
 | **M1** | **Eraño A. Lomibao** | Scrum Master, UI/UX Designer |
-| **M2** | **Jian Dominic M. Delos Reyes** | Tester (Sprint 2, 3 & 4 |
+| **M2** | **Jian Dominic M. Delos Reyes** | Tester |
 | **M3** | **Brean Shein I. Ibañez** | Developer |
 | **M4** | **Mark Angel D. Tugade** | DB Admin |
 | **M5** | **Jhadenn Cypher Alejo** | Tester (Sprint 1) |
@@ -77,15 +77,15 @@ The components work together to process user requests and manage business inform
  
 Counted by merge date, including carry-over and non-task pull requests. Carry-over means a task pull request from an earlier sprint that was merged in a later sprint. Eraño A. Lomibao holds two roles, so the pull requests are shown separately for each role.
  
-| Member | Role | Sprint 1 (Oct 21 to Nov 4) | Sprint 2 (Nov 17 to Dec 1) | Sprint 3 (Dec 2 to Dec 6) | Sprint 4 (Dec 7 to Dec 10) | Total |
+| Member | Role | Sprint 1 (Oct 21 to Nov 4) | Sprint 2 (Nov 10 to Dec 1) | Sprint 3 (Dec 2 to Dec 6) | Sprint 4 (Dec 7 to Dec 11) | Total |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| Eraño A. Lomibao (Seryo-07) | Scrum Master | 7 | 6 | 4 + 5 carry over from Sprint 2 | 7 + 1 carry over from Sprint 3 | 30 |
-| Eraño A. Lomibao (Seryo-07) | UI/UX Designer | 0 | 2 + 4 carry over from Sprint 1 | 4 + 1 carry over from Sprint 1 + 1 carry over from Sprint 2 | 5 + 1 carry over from Sprint 2 + 1 carry over from Sprint 3 | 19 |
-| Brean Shein I. Ibañez (brnshl) | Developer | 9 | 6 | 13 + 4 carry over from Sprint 2 | 17 | 49 |
-| Mark Angel D. Tugade (markdtugade-cloud) | DB Admin | 7 | 0 | 4 + 6 carry over from Sprint 2 | 6 + 1 carry over from Sprint 3 | 24 |
+| Eraño A. Lomibao (Seryo-07) | Scrum Master | 7 | 7 | 4 + 5 carry over from Sprint 2 | 7 + 1 carry over from Sprint 3 | 31 |
+| Eraño A. Lomibao (Seryo-07) | UI/UX Designer | 0 | 2 + 4 carry over from Sprint 1 | 4 + 1 carry over from Sprint 1 + 2 carry over from Sprint 2 | 5 + 1 carry over from Sprint 2 + 1 carry over from Sprint 3 | 20 |
+| Brean Shein I. Ibañez (brnshl) | Developer | 9 | 6 | 13 + 4 carry over from Sprint 2 | 20 | 52 |
+| Mark Angel D. Tugade (markdtugade-cloud) | DB Admin | 3 | 0 | 4 + 6 carry over from Sprint 2 | 6 + 1 carry over from Sprint 3 | 20 |
 | Jian Dominic M. Delos Reyes (Jdominic-commits) | Tester | 0 | 0 | 0 | 6 + 6 carry over from Sprint 2 + 6 carry over from Sprint 3 | 18 |
 | Jhadenn Cypher Alejo | Tester (Sprint 1) | 5 | 0 | 0 | 0 | 5 |
-| **Total** | | **28** | **18** | **42** | **57** | **145** |
+| **Total** | | **24** | **19** | **43** | **60** | **146** |
  
 ---
  
