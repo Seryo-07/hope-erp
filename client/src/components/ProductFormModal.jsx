@@ -16,11 +16,13 @@ export function ProductFormModal({
                                      userId = DEFAULT_USER_ID,
                                      currentUserName = 'Jose Marie',
                                      canSubmit = true,
+                                     allowEditProdNo = false,
                                      onSave
                                  }) {
     const isEdit = mode === 'edit';
     const isInactiveEdit = isEdit && product?.status?.toLowerCase() === 'inactive';
     const isActionAllowed = Boolean(canSubmit) && !isInactiveEdit;
+    const isProdNoEditable = Boolean(allowEditProdNo) && isActionAllowed;
 
     const [formData, setFormData] = useState({
         id: nextProdNo,
@@ -111,8 +113,12 @@ export function ProductFormModal({
         const prevPrice = isEdit && product?.unit_price !== undefined ? Number(product.unit_price) : nextPrice;
         const priceChanged = isEdit && prevPrice !== nextPrice;
 
+        const targetProdCode = isEdit ? String(product?.prodcode ?? product?.id ?? formData.id).trim() : String(formData.id).trim();
+        const nextProdCode = String(formData.id).trim();
         const payload = {
-            id: formData.id,
+            id: nextProdCode,
+            prodcode: nextProdCode,
+            ...(isEdit ? { original_prodcode: targetProdCode, previous_prodcode: targetProdCode } : {}),
             prodcode: formData.id,
             name: formData.name.trim(),
             description: formData.name.trim(),

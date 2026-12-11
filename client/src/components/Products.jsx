@@ -1020,7 +1020,10 @@ export default function Products({ onNavigate, currentUser }) {
                 mode={formMode}
                 product={editingProduct}
                 nextProdNo={getNextProdNo()}
-                actorName={(loggedInUser.full_name || loggedInUser.name || loggedInUser.email || (isAdmin ? 'Maria Clara' : (isSuperadmin ? 'Jose Marie' : 'User')))}
+                userId={activeUserId}
+                currentUserName={(loggedInUser.full_name || loggedInUser.name || loggedInUser.email || (isAdmin ? 'Maria Clara' : (isSuperadmin ? 'Jose Marie' : 'User')))}
+                canSubmit={formMode === 'edit' ? canEdit : canCreate}
+                allowEditProdNo={isRegularUser}
                 onClose={() => setIsFormOpen(false)}
                 onSave={handleSaveProduct}
             />

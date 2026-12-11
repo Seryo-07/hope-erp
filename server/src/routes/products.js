@@ -526,4 +526,147 @@ router.patch('/:prodcode/status', checkPermission('Product', 'can_edit'), async 
     }
 });
 
+
+// PUT /api/products/:prodcode (update product details & optional prodcode rename)
+router.put('/:prodcode', checkPermission('Product', 'can_edit'), async (req, res) => {
+    try {
+        const currentCode = (req.params.prodcode || '').trim();
+        if (!currentCode) {
+            return res.status(400).json({ error: 'Product code (prodcode) is required' });
+        }
+
+        const nextCode = String(req.body.prodcode ?? req.body.id ?? currentCode).trim();
+        if (!nextCode) {
+            return res.status(400).json({ error: 'Product No. cannot be empty' });
+        }
+
+        const { data: existing, error: fetchError } = await supabase
+            .from('product')
+            .select('prodcode, description, unit, is_deleted, stamp')
+            .eq('prodcode', currentCode)
+            .single();
+
+        if (fetchError || !existing) {
+            return res.status(404).json({ error: `Product '${currentCode}' not found` });
+        }
+
+        if (nextCode !== currentCode) {
+            const { data: duplicate } = await supabase
+                .from('product')
+                .select('prodcode')
+                .eq('prodcode', nextCode)
+                .maybeSingle();
+
+            if (duplicate) {
+                return res.status(409).json({ error: `Product No. '${nextCode}' already exists` });
+            }
+        }
+
+        const description = String(req.body.description ?? req.body.name ?? existing.description ?? '').trim();
+        if (!description) {
+            return res.status(400).json({ error: 'Product name/description is required' });
+        }
+
+        const unit = String(req.body.unit ?? existing.unit ?? 'pc').trim() || 'pc';
+        let isDeleted = Boolean(existing.is_deleted);
+        if (typeof req.body.is_deleted === 'boolean') {
+            isDeleted = req.body.is_deleted;
+        } else if (typeof req.body.status === 'string') {
+            isDeleted = req.body.status.trim().toLowerCase() === 'inactive';
+        }
+
+        const stamp = req.body.stamp || formatPriceStamp('EDITED', req.user);
+
+        const { data: updated, error: updateError } = await supabase
+            .from('product')
+            .update({
+                prodcode: nextCode,
+                description,
+                unit,
+                is_deleted: isDeleted,
+                stamp
+            })
+            .eq('prodcode', currentCode)
+            .select('prodcode, description, unit, is_deleted, stamp')
+            .single();
+
+        if (updateError) {
+            console.error('[products] update error:', updateError);
+            const mapped = mapSupabaseStatusError(updateError, 'Failed to update product');
+            return res.status(mapped.status).json({ error: mapped.error });
+        }
+
+        const { latestPriceByProd } = await getLatestActivePriceMap();
+        const latestPrice = latestPriceByProd?.get(updated.prodcode);
+
+        return res.status(200).json({
+            id: updated.prodcode,
+            prodcode: updated.prodcode,
+            name: updated.description,
+            description: updated.description,
+            unit: updated.unit || 'pc',
+            status: updated.is_deleted ? 'Inactive' : 'Active',
+            is_deleted: Boolean(updated.is_deleted),
+            unit_price: latestPrice ? Number(latestPrice.unitprice) : Number(req.body.unit_price ?? 0) || 0,
+            unitprice: latestPrice ? Number(latestPrice.unitprice) : Number(req.body.unit_price ?? 0) || 0,
+            stamp: updated.stamp || stamp
+        });
+    } catch (err) {
+        console.error('[products] unexpected update error:', err);
+        const mapped = mapSupabaseStatusError(err, 'Server error updating product');
+        return res.status(mapped.status).json({ error: mapped.error });
+    }
+});
+
+// DELETE /api/products/:prodcode (soft delete: marks is_deleted = true)
+router.delete('/:prodcode', checkPermission('Product', 'can_delete'), async (req, res) => {
+    try {
+        const prodcode = (req.params.prodcode || '').trim();
+        if (!prodcode) {
+            return res.status(400).json({ error: 'Product code (prodcode) is required' });
+        }
+
+        const { data: existing, error: fetchError } = await supabase
+            .from('product')
+            .select('prodcode, description, unit, is_deleted, stamp')
+            .eq('prodcode', prodcode)
+            .single();
+
+        if (fetchError || !existing) {
+            return res.status(404).json({ error: `Product '${prodcode}' not found` });
+        }
+
+        const stamp = formatPriceStamp('DELETED', req.user);
+        const { data: updated, error: updateError } = await supabase
+            .from('product')
+            .update({ is_deleted: true, stamp })
+            .eq('prodcode', prodcode)
+            .select('prodcode, description, unit, is_deleted, stamp')
+            .single();
+
+        if (updateError) {
+            console.error('[products] soft delete error:', updateError);
+            const mapped = mapSupabaseStatusError(updateError, 'Failed to soft delete product');
+            return res.status(mapped.status).json({ error: mapped.error });
+        }
+
+        return res.status(200).json({
+            message: `Product '${prodcode}' marked as Inactive`,
+            product: {
+                id: updated.prodcode,
+                prodcode: updated.prodcode,
+                name: updated.description,
+                description: updated.description,
+                unit: updated.unit || 'pc',
+                status: 'Inactive',
+                is_deleted: true,
+                stamp: updated.stamp || stamp
+            }
+        });
+    } catch (err) {
+        console.error('[products] unexpected soft delete error:', err);
+        const mapped = mapSupabaseStatusError(err, 'Server error soft deleting product');
+        return res.status(mapped.status).json({ error: mapped.error });
+    }
+});
 module.exports = router;
