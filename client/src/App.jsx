@@ -137,13 +137,31 @@ function parseAuthCallbackParams() {
 export default function App() {
     const [currentView, setCurrentView] = useState(() => {
         try {
-            const parsed = parseAuthCallbackParams();
-            if (parsed.hasAuthCallback) {
-                return parsed.isRecoveryCallback ? 'reset-password' : 'login';
-            }
             const savedUser = JSON.parse(localStorage.getItem('hope_user') || 'null');
             const savedView = localStorage.getItem('hope_view') || localStorage.getItem('hope_active_view');
-            if (savedUser && (savedUser.email || savedUser.id) && savedView && savedView !== 'login' && savedView !== 'register' && savedView !== 'forgot-password' && savedView !== 'reset-password') {
+            const hasValidSavedSession = Boolean(
+                savedUser &&
+                typeof savedUser === 'object' &&
+                (savedUser.email || savedUser.id) &&
+                savedView &&
+                savedView !== 'login' &&
+                savedView !== 'register' &&
+                savedView !== 'forgot-password' &&
+                savedView !== 'reset-password'
+            );
+
+            const parsed = parseAuthCallbackParams();
+            if (parsed.hasAuthCallback) {
+                if (parsed.isRecoveryCallback) {
+                    return 'reset-password';
+                }
+                if (hasValidSavedSession) {
+                    return savedView;
+                }
+                return 'login';
+            }
+
+            if (hasValidSavedSession) {
                 return savedView;
             }
         } catch (_) {}
@@ -339,14 +357,35 @@ export default function App() {
                     error_description: parsed.error_description,
                 });
 
+                
                 if (parsed.isRecoveryCallback) {
                     setCurrentView('reset-password');
-                } else if (parsed.isSignupConfirmation && !parsed.error && !parsed.error_description) {
-                    setCurrentView('login');
-                } else if (parsed.error || parsed.error_description) {
-                    setCurrentView('login');
                 } else {
-                    setCurrentView('login');
+                    try {
+                        const savedUser = JSON.parse(localStorage.getItem('hope_user') || 'null');
+                        const savedView = localStorage.getItem('hope_view') || localStorage.getItem('hope_active_view');
+                        if (
+                            savedUser &&
+                            typeof savedUser === 'object' &&
+                            (savedUser.email || savedUser.id) &&
+                            savedView &&
+                            savedView !== 'login' &&
+                            savedView !== 'register' &&
+                            savedView !== 'forgot-password' &&
+                            savedView !== 'reset-password'
+                        ) {
+                            setCurrentView(savedView);
+                        } else {
+                            setCurrentView('login');
+                        }
+                    } catch (_) {
+                        setCurrentView('login');
+                    }
+
+                    try {
+                        const cleanUrl = `${window.location.pathname}${window.location.search}`;
+                        window.history.replaceState(null, '', cleanUrl);
+                    } catch (_) {}
                 }
             }
         };
