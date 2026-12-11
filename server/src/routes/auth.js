@@ -6,6 +6,79 @@ const supabase = require('../config/supabaseClient');
 // 1. AUTHENTICATION ROUTES
 // ==========================================
 
+const resolveFullName = (authUser, explicitName = '') => {
+    const candidates = [
+        explicitName,
+        authUser?.user_metadata?.full_name,
+        authUser?.user_metadata?.fullName,
+        authUser?.user_metadata?.name,
+        authUser?.full_name,
+        authUser?.name,
+    ];
+    for (const val of candidates) {
+        if (typeof val === 'string' && val.trim()) {
+            return val.trim();
+        }
+    }
+    if (typeof authUser?.email === 'string' && authUser.email.includes('@')) {
+        return authUser.email.split('@')[0].trim();
+    }
+    return 'User';
+};
+
+const syncAppUser = async (authUser, explicitName = '') => {
+    if (!authUser?.id || !authUser?.email) return null;
+    const resolvedName = resolveFullName(authUser, explicitName);
+
+    const { data: existing, error: lookupError } = await supabase
+        .from('app_user')
+        .select('*')
+        .eq('id', authUser.id)
+        .maybeSingle();
+
+    if (lookupError) {
+        console.error('[syncAppUser] lookup error:', lookupError.message);
+    }
+
+    if (existing) {
+        const nextFullName =
+            (typeof existing.full_name === 'string' && existing.full_name.trim())
+                ? existing.full_name.trim()
+                : resolvedName;
+        if (nextFullName !== existing.full_name) {
+            const { data: updated, error: updateErr } = await supabase
+                .from('app_user')
+                .update({ full_name: nextFullName, email: authUser.email })
+                .eq('id', authUser.id)
+                .select()
+                .maybeSingle();
+            if (!updateErr && updated) return updated;
+        }
+        return existing;
+    }
+
+    const { data: inserted, error: insertError } = await supabase
+        .from('app_user')
+        .insert([
+            {
+                id: authUser.id,
+                email: authUser.email,
+                full_name: resolvedName,
+                role: 'USER',
+                status: 'Pending',
+            },
+        ])
+        .select()
+        .maybeSingle();
+
+    if (insertError) {
+        console.error('[syncAppUser] insert error:', insertError.message);
+        return null;
+    }
+
+    return inserted;
+};
+
 // Login Route (With Demo Accounts Bypass)
 router.post('/login', async (req, res) => {
     const { email, password } = req.body;
@@ -50,7 +123,15 @@ router.post('/login', async (req, res) => {
 
         if (error) return res.status(400).json({ error: error.message });
 
-        return res.status(200).json({ message: 'Login successful', session: data.session, user: data.user });
+        const syncedUser = await syncAppUser(data.user);
+        const enrichedUser = {
+            ...data.user,
+            full_name: syncedUser?.full_name || resolveFullName(data.user),
+            role: syncedUser?.role || data.user?.user_metadata?.role || 'USER',
+            status: syncedUser?.status || data.user?.user_metadata?.status || 'Pending',
+        };
+
+        return res.status(200).json({ message: 'Login successful', session: data.session, user: enrichedUser });
     } catch (err) {
         return res.status(500).json({ error: 'Server error during login' });
     }
@@ -84,9 +165,19 @@ router.post('/register', async (req, res) => {
             return res.status(400).json({ error: error.message });
         }
 
+        const syncedUser = await syncAppUser(data.user, fullName);
+        const enrichedUser = data.user
+            ? {
+                  ...data.user,
+                  full_name: syncedUser?.full_name || fullName || resolveFullName(data.user),
+                  role: syncedUser?.role || 'USER',
+                  status: syncedUser?.status || 'Pending',
+              }
+            : null;
+
         return res.status(200).json({
             message: 'Registration successful! Please check your email to confirm your account.',
-            user: data.user
+            user: enrichedUser
         });
     } catch (err) {
         console.error('[register] unexpected error:', err);

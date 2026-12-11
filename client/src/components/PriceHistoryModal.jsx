@@ -198,6 +198,18 @@ export function PriceHistoryModal({
         syncCurrentPrice(updatedList);
     };
 
+    const handleRestorePriceEntry = (entry) => {
+        if (!allowEditPrice && !allowDeletePrice) return;
+        const stamp = formatStamp('RESTORED');
+        const updatedList = entries.map((item) =>
+            item.id === entry.id
+                ? { ...item, status: 'Active', stamp }
+                : item
+        );
+        setEntries(updatedList);
+        syncCurrentPrice(updatedList);
+    };
+
     return (
         <div style={backdropStyle} data-user-id={userId}>
             <div style={modalCardStyle}>
@@ -331,6 +343,20 @@ export function PriceHistoryModal({
                                                         style={smallBtnStyle}
                                                     >
                                                         Edit
+                                                    </button>
+                                                )}
+                                                {isInactive && (allowEditPrice || allowDeletePrice) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRestorePriceEntry(entry)}
+                                                        style={{
+                                                            ...smallBtnStyle,
+                                                            borderColor: '#BBF7D0',
+                                                            background: '#F0FDF4',
+                                                            color: '#15803D',
+                                                        }}
+                                                    >
+                                                        Restore
                                                     </button>
                                                 )}
                                                 {allowDeletePrice && !isInactive && (
